@@ -46,6 +46,8 @@ export interface Deal {
   status: 'done' | 'in_progress';
   source: 'manual' | 'g2g';
   created_by: string | null;
+  /** When the row was entered; orders operations within a day. */
+  created_at?: string;
 }
 
 export type ExpenseKind = 'sub' | 'inv' | 'other' | 'fee';
@@ -61,6 +63,7 @@ export interface Expense {
   /** The payout that returned this expense to whoever paid it; null while it waits. */
   payout_id: string | null;
   created_by: string | null;
+  created_at?: string;
 }
 
 /** Money Vlad withdrew from G2G: what reached his account, after all fees. */
@@ -70,6 +73,7 @@ export interface Payout {
   amount_eur: number;
   note: string;
   created_by: string | null;
+  created_at?: string;
 }
 
 /** `parts` maps a profile id to that partner's percentage. */

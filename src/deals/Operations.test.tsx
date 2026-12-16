@@ -67,3 +67,12 @@ test('a payout row lists what it returned', () => {
   render(<Operations onEditDeal={() => {}} />);
   expect(screen.getByText('returned: Max · Bot subscription €5.00 · entered by Vlad')).toBeInTheDocument();
 });
+
+test('operations of the same day are listed by when they were entered, newest first', () => {
+  data.deals = [{ ...deal('d1', '2026-12-17', 35.6), created_at: '2026-12-17T08:00:00Z' }];
+  data.expenses = [{ id: 'x1', date: '2026-12-17', amount_eur: 6, kind: 'sub', note: 'WoW subscription', paid_by: M, payout_id: 'po1', created_by: V, created_at: '2026-12-17T09:00:00Z' }];
+  data.payouts = [{ id: 'po1', date: '2026-12-17', amount_eur: 35.6, note: 'December', created_by: V, created_at: '2026-12-17T10:00:00Z' }];
+  render(<Operations onEditDeal={() => {}} />);
+  const ops = [...document.querySelectorAll('#ctab tbody tr')].map((r) => r.querySelector('td:nth-child(2)')!.textContent);
+  expect(ops).toEqual(['Payout', 'Expense', 'Income']);
+});

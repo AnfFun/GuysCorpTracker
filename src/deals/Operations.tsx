@@ -16,6 +16,8 @@ import { PayoutDialog } from './PayoutDialog';
 interface Row {
   key: string;
   date: string;
+  /** When it was entered, to order operations of the same day. */
+  at: string;
   kind: 'income' | 'expense' | 'payout';
   amount: number;
   text: string;
@@ -40,14 +42,14 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
 
   const rows: Row[] = [
     ...doneDeals(data.deals).map((d): Row => ({
-      key: d.occurred_at + d.id, date: kyivDateOf(d.occurred_at), kind: 'income', amount: d.amount_eur, deal: d,
+      key: d.id, date: kyivDateOf(d.occurred_at), at: d.created_at ?? d.occurred_at, kind: 'income', amount: d.amount_eur, deal: d,
       text: `Gold · ${whereN(data.bots.find((b) => b.id === d.bot_id)?.name ?? '')}${d.gold_qty ? ` · ${int(d.gold_qty)}g` : ''}`,
       sub: `final amount after commission · entered by ${by(d.created_by)}`,
     })),
     ...data.expenses.map((x): Row => {
       const p = data.payouts.find((q) => q.id === x.payout_id);
       return {
-        key: x.date + 'T99' + x.id, date: x.date, kind: 'expense', amount: x.amount_eur, expense: x,
+        key: x.id, date: x.date, at: x.created_at ?? '', kind: 'expense', amount: x.amount_eur, expense: x,
         text: `${what(x)} (${by(x.paid_by)})`,
         sub: `${p ? `returned in payout of ${dm(p.date)}` : `invested by ${by(x.paid_by)}, to return`} · ${KIND[x.kind]} · entered by ${by(x.created_by)}`,
       };
@@ -55,12 +57,12 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
     ...data.payouts.map((p): Row => {
       const back = data.expenses.filter((x) => x.payout_id === p.id);
       return {
-        key: p.date + 'T98' + p.id, date: p.date, kind: 'payout', amount: -p.amount_eur, payout: p,
+        key: p.id, date: p.date, at: p.created_at ?? '', kind: 'payout', amount: -p.amount_eur, payout: p,
         text: 'Payout' + (p.note ? ` · ${p.note}` : ''),
         sub: `${back.length ? 'returned: ' + back.map((x) => `${by(x.paid_by)} · ${what(x)} ${eur(x.amount_eur)}`).join(', ') : 'no expenses returned'} · entered by ${by(p.created_by)}`,
       };
     }),
-  ].sort((a, b) => b.key.localeCompare(a.key));
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || b.key.localeCompare(a.key));
   const page = useShowMore(rows);
 
   async function remove(x: Expense) {
