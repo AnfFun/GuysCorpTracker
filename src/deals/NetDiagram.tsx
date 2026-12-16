@@ -93,7 +93,9 @@ export function NetDiagram({ pulse }: { pulse: number }) {
           <path className="bl" stroke="var(--redl)" d={`M${xm} ${yc}H${xg}`} />
           {people.map((p, j) => {
             const y = Math.round(yc + (j - 1) * gT), dy = Math.abs(y - yc), x1 = xg + 28, own = p.id === me?.id;
-            const d = dy ? `M${xg} ${yc}H${x1}L${x1 + dy} ${y}H${xt}` : `M${xg} ${yc}H${xt}`;
+            // On a phone the branches are spread further apart than there is room to run diagonally, so the diagonal gets steeper.
+            const run = Math.min(dy, xt - x1 - 12);
+            const d = dy ? `M${xg} ${yc}H${x1}L${x1 + run} ${y}H${xt}` : `M${xg} ${yc}H${xt}`;
             const amt = share[p.id] ?? 0, put = inv[p.id] ?? 0, on = hot === p.id;
             return (
               <g

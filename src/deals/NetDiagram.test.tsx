@@ -24,3 +24,12 @@ test('the G2G station shows the money on G2G now, and an investment shows as + u
   expect(texts).toContain('+ €20.00 invested');
   expect(texts.some((t) => t?.includes('expenses'))).toBe(false);
 });
+
+test('on a phone, no partner branch runs past its dot into the label', () => {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 330, height: 300, top: 0, left: 0, right: 330, bottom: 300, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+  const { container } = render(<NetDiagram pulse={0} />);
+  const dots = [...container.querySelectorAll('circle.tdot')].map((c) => Number(c.getAttribute('cx')));
+  const reach = [...container.querySelectorAll('path.br')].map((p) => Math.max(...[...p.getAttribute('d')!.matchAll(/[MHL](\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]))));
+  expect(reach).toHaveLength(3);
+  reach.forEach((x, i) => expect(x).toBeLessThanOrEqual(dots[i]));
+});
