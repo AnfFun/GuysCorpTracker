@@ -56,7 +56,7 @@ export function ProfilePage() {
   }
 
   return (
-    <>
+    <section>
       <div className="vh">
         <div>
           <h1>Profile</h1>
@@ -89,6 +89,6 @@ export function ProfilePage() {
           <p className="hint">Forgot it later? Max can set a new one in Supabase.</p>
         </form>
       </div>
-    </>
+    </section>
   );
 }

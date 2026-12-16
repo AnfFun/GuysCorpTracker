@@ -31,7 +31,7 @@ export function FarmPage() {
   };
 
   return (
-    <>
+    <section>
       <div className="vh">
         <div>
           <h1>Gold farm</h1>
@@ -76,6 +76,6 @@ export function FarmPage() {
 
       <HistoryTable onEdit={(e) => log(e.bot_id, e.date)} />
       <NewBotDialog open={newBot} onClose={() => setNewBot(false)} onAdded={(id) => log(id)} />
-    </>
+    </section>
   );
 }

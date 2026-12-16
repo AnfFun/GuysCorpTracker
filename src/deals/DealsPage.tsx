@@ -24,7 +24,7 @@ export function DealsPage() {
   const edit = (deal: Deal) => setDlg({ open: true, deal });
 
   return (
-    <>
+    <section>
       <div className="vh">
         <div>
           <h1>G2G deals</h1>
@@ -50,6 +50,6 @@ export function DealsPage() {
       <Operations onEditDeal={edit} />
       <DealsTable onEdit={edit} />
       <DealDialog open={dlg.open} deal={dlg.deal} onClose={() => setDlg({ open: false, deal: null })} onSaved={() => setPulse((n) => n + 1)} />
-    </>
+    </section>
   );
 }
