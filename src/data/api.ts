@@ -41,7 +41,7 @@ export async function loadAll(): Promise<AllData> {
   const [profiles, lines, bots, farm, deals, expenses, periods] = await Promise.all([
     supabase.from('profiles').select('*').order('slug'),
     supabase.from('lines').select('*'),
-    supabase.from('bots').select('*').order('created_at'),
+    supabase.from('bots').select('*').order('created_at').order('name'),
     supabase.from('farm_entries').select('*').order('date', { ascending: false }),
     supabase.from('deals').select('*').order('occurred_at', { ascending: false }),
     supabase.from('expenses').select('*').order('date', { ascending: false }),

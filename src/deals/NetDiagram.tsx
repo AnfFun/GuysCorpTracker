@@ -64,7 +64,7 @@ export function NetDiagram({ pulse }: { pulse: number }) {
   let H = nar ? 0 : Math.round(Math.min(480, Math.max(380, W * 0.66)));
   let gB = nar ? 84 : Math.min(92, (H - 110) / Math.max(1, nB - 1));
   if (nB > 1) gB = Math.min(gB, (xm - xb - 40) / ((nB - 1) / 2));
-  const gT = nar ? Math.max(42, Math.min(66, xt - xg - 48)) : Math.max(42, Math.min(128, (H - 100) / 2, xt - xg - 48));
+  const gT = nar ? Math.max(60, Math.min(66, xt - xg - 48)) : Math.max(42, Math.min(128, (H - 100) / 2, xt - xg - 48));
   if (nar) H = Math.round(Math.max(2 * gT + 92, (nB - 1) * gB + 112));
   const yc = Math.round(H / 2);
   const ready = W >= 10;
