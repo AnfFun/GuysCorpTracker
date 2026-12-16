@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "clipped-overflow-container",
+        "value": "*",
+        "files": [
+          "/Users/maxprokofiev/Library/Application Support/Claude/scratch-workspaces/f44d2f38-29b1-4560-b1dc-34ee36bfdef8/46ff182a-65da-45ec-8de5-56cec6bae78c/scratch-2026-12-15-12e599/index.html"
+        ],
+        "createdAt": "2026-12-15T13:21:26.509Z",
+        "reason": "Claude: .steps li clips its own ::before progress fill on purpose (rounded bar), no menu or tooltip inside"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "/Users/maxprokofiev/Library/Application Support/Claude/scratch-workspaces/f44d2f38-29b1-4560-b1dc-34ee36bfdef8/46ff182a-65da-45ec-8de5-56cec6bae78c/scratch-2026-12-15-12e599/index.html"
+        ],
+        "createdAt": "2026-12-15T13:23:12.572Z",
+        "reason": "Claude: full-width .hero/.band get side gutters from inner .wrap (max(16px,3vw)) and vertical band padding; checked in browser screenshots"
+      }
+    ]
+  }
+}

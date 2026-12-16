@@ -1,0 +1,568 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T14:04:24+00:00",
+  "title": "Design System: WoWForever Farm",
+  "extensions": {
+    "colorMeta": {
+      "enamel-black": {
+        "role": "neutral",
+        "displayName": "Enamel Black",
+        "canonical": "oklch(18.5% 0.006 301.0)",
+        "purpose": "Page ground, input fill, station halos.",
+        "tonalRamp": [
+          "#0c0b0d",
+          "#242327",
+          "#403f43",
+          "#5e5d61",
+          "#7e7c80",
+          "#9f9da2",
+          "#c5c3c7",
+          "#efedf2"
+        ]
+      },
+      "panel-enamel": {
+        "role": "neutral",
+        "displayName": "Panel Enamel",
+        "canonical": "oklch(21.6% 0.008 297.2)",
+        "purpose": "The one panel layer.",
+        "tonalRamp": [
+          "#0b0a0e",
+          "#242327",
+          "#403f43",
+          "#5e5d62",
+          "#7e7c81",
+          "#9f9da3",
+          "#c4c3c9",
+          "#efedf3"
+        ]
+      },
+      "panel-raised": {
+        "role": "neutral",
+        "displayName": "Panel Raised",
+        "canonical": "oklch(24.8% 0.012 300.7)",
+        "purpose": "Selected rail row, hover inside panels.",
+        "tonalRamp": [
+          "#0c0a0f",
+          "#252329",
+          "#413e45",
+          "#5e5c63",
+          "#7e7c83",
+          "#9f9da5",
+          "#c5c2cb",
+          "#f0edf5"
+        ]
+      },
+      "frame-line": {
+        "role": "neutral",
+        "displayName": "Frame Line",
+        "canonical": "oklch(29.0% 0.013 298.6)",
+        "purpose": "1px panel frames and dividers.",
+        "tonalRamp": [
+          "#0c0a10",
+          "#25232a",
+          "#403e46",
+          "#5e5c64",
+          "#7e7c84",
+          "#9f9da6",
+          "#c5c2cb",
+          "#efedf6"
+        ]
+      },
+      "frame-line-strong": {
+        "role": "neutral",
+        "displayName": "Frame Line Strong",
+        "canonical": "oklch(35.5% 0.016 300.8)",
+        "purpose": "Control borders, table header rule.",
+        "tonalRamp": [
+          "#0c0a11",
+          "#25222b",
+          "#413e47",
+          "#5f5c65",
+          "#7f7b85",
+          "#a09ca7",
+          "#c6c2cd",
+          "#f0ecf8"
+        ]
+      },
+      "porcelain-ink": {
+        "role": "neutral",
+        "displayName": "Porcelain Ink",
+        "canonical": "oklch(90.0% 0.010 72.7)",
+        "purpose": "Primary text, station dots, interchange rings.",
+        "tonalRamp": [
+          "#0e0b07",
+          "#27231f",
+          "#433f3a",
+          "#615d58",
+          "#817c77",
+          "#a29e98",
+          "#c8c3bd",
+          "#f3eee7"
+        ]
+      },
+      "porcelain-ink-soft": {
+        "role": "neutral",
+        "displayName": "Porcelain Ink Soft",
+        "canonical": "oklch(76.7% 0.011 67.7)",
+        "purpose": "Secondary text, outline-button border.",
+        "tonalRamp": [
+          "#0e0a07",
+          "#28231e",
+          "#443f3a",
+          "#625d57",
+          "#827c77",
+          "#a39d97",
+          "#c9c3bd",
+          "#f4ede7"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(64.0% 0.010 62.5)",
+        "purpose": "Labels, metadata, dashed planned lines.",
+        "tonalRamp": [
+          "#0e0a07",
+          "#28231f",
+          "#443f3a",
+          "#625c58",
+          "#827c77",
+          "#a39d98",
+          "#c9c3bd",
+          "#f4ede8"
+        ]
+      },
+      "signal-scarlet": {
+        "role": "primary",
+        "displayName": "Signal Scarlet",
+        "canonical": "oklch(58.8% 0.190 21.6)",
+        "purpose": "The active route and 'you'. Strokes and dots only, never text or a fill under light text.",
+        "tonalRamp": [
+          "#300000",
+          "#590000",
+          "#85000d",
+          "#b00728",
+          "#d73d48",
+          "#ff6368",
+          "#ff8f90",
+          "#ffc3c0"
+        ]
+      },
+      "button-scarlet": {
+        "role": "primary",
+        "displayName": "Button Scarlet",
+        "canonical": "oklch(54.7% 0.181 21.7)",
+        "purpose": "Primary button fill only (cited deviation: light text reaches ~5.1:1 here vs ~4.3:1 on Signal Scarlet).",
+        "tonalRamp": [
+          "#2f0000",
+          "#580000",
+          "#830010",
+          "#ac162b",
+          "#d3424a",
+          "#fb676a",
+          "#ff9292",
+          "#ffc5c2"
+        ]
+      },
+      "scarlet-text": {
+        "role": "primary",
+        "displayName": "Scarlet Text",
+        "canonical": "oklch(69.9% 0.156 19.0)",
+        "purpose": "The only red text tint; also the focus ring.",
+        "tonalRamp": [
+          "#2c0000",
+          "#530006",
+          "#7c001d",
+          "#a32b39",
+          "#c94f57",
+          "#ef7177",
+          "#ff999d",
+          "#ffcacb"
+        ]
+      },
+      "bone-line": {
+        "role": "secondary",
+        "displayName": "Bone Line",
+        "canonical": "oklch(83.3% 0.016 73.7)",
+        "purpose": "Second line ink, completed-departure dots.",
+        "tonalRamp": [
+          "#0f0a05",
+          "#29231b",
+          "#453f36",
+          "#635c54",
+          "#837c73",
+          "#a59d94",
+          "#cbc3b9",
+          "#f5ede3"
+        ]
+      },
+      "dimmed-track": {
+        "role": "neutral",
+        "displayName": "Dimmed Track",
+        "canonical": "oklch(39.3% 0.015 300.9)",
+        "purpose": "Other partners' branches and untraced routes. No text.",
+        "tonalRamp": [
+          "#0c0a11",
+          "#25222a",
+          "#413e47",
+          "#5f5c65",
+          "#7f7b85",
+          "#a09ca7",
+          "#c5c2cd",
+          "#f0ecf8"
+        ]
+      },
+      "service-amber": {
+        "role": "tertiary",
+        "displayName": "Service Amber",
+        "canonical": "oklch(76.5% 0.137 77.2)",
+        "purpose": "Service alerts only.",
+        "tonalRamp": [
+          "#210000",
+          "#421500",
+          "#663000",
+          "#874f00",
+          "#aa7000",
+          "#cd9221",
+          "#f5b851",
+          "#ffe490"
+        ]
+      },
+      "coin-gold": {
+        "role": "tertiary",
+        "displayName": "Coin Gold",
+        "canonical": "oklch(75.1% 0.130 79.8)",
+        "purpose": "The 'g' unit letter.",
+        "tonalRamp": [
+          "#1f0100",
+          "#3f1700",
+          "#623300",
+          "#835200",
+          "#a57300",
+          "#c8942e",
+          "#f0ba59",
+          "#ffe694"
+        ]
+      },
+      "coin-silver": {
+        "role": "tertiary",
+        "displayName": "Coin Silver",
+        "canonical": "oklch(72.4% 0.012 76.6)",
+        "purpose": "The 's' unit letter.",
+        "tonalRamp": [
+          "#0e0b06",
+          "#27231e",
+          "#433f39",
+          "#615d57",
+          "#817c76",
+          "#a39e97",
+          "#c8c3bc",
+          "#f3eee6"
+        ]
+      },
+      "coin-copper": {
+        "role": "tertiary",
+        "displayName": "Coin Copper",
+        "canonical": "oklch(65.2% 0.110 53.3)",
+        "purpose": "The 'c' unit letter.",
+        "tonalRamp": [
+          "#240000",
+          "#470d00",
+          "#6a2a00",
+          "#8c4915",
+          "#b06939",
+          "#d48b5a",
+          "#fcb07f",
+          "#ffdcae"
+        ]
+      },
+      "on-scarlet": {
+        "role": "neutral",
+        "displayName": "On-Scarlet",
+        "canonical": "oklch(98.0% 0.010 32.5)",
+        "purpose": "Text on the primary button.",
+        "tonalRamp": [
+          "#0f0a09",
+          "#292221",
+          "#453e3c",
+          "#635c5a",
+          "#837b79",
+          "#a49c9a",
+          "#cac2c0",
+          "#f5ecea"
+        ]
+      }
+    },
+    "lineInks": [
+      {
+        "value": "#8f8197",
+        "purpose": "Line ink for bots added after the first two (station lines, legends, chart stacks, tags)."
+      },
+      {
+        "value": "#b5835f",
+        "purpose": "Line ink for bots added after the first two (station lines, legends, chart stacks, tags)."
+      },
+      {
+        "value": "#6f93a6",
+        "purpose": "Line ink for bots added after the first two (station lines, legends, chart stacks, tags)."
+      },
+      {
+        "value": "#9aa36d",
+        "purpose": "Line ink for bots added after the first two (station lines, legends, chart stacks, tags)."
+      }
+    ],
+    "typographyMeta": {
+      "display": {
+        "displayName": "Balance",
+        "purpose": "Your own balance on Каса; 64px under 640px."
+      },
+      "headline": {
+        "displayName": "View Title",
+        "purpose": "Uppercase view title; 32px under 640px."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Station, partner and farm-line totals."
+      },
+      "title": {
+        "displayName": "Panel Heading",
+        "purpose": "Uppercase panel headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Prose, inputs, table cells (15px); tabular numerals."
+      },
+      "body-sm": {
+        "displayName": "Metadata",
+        "purpose": "Captions, hints, sub-lines."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, table headers, definition terms, tags."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Buttons and link actions."
+      }
+    },
+    "shadows": [
+      {
+        "name": "station-halo",
+        "value": "0 0 0 3px var(--bg)",
+        "purpose": "Knocks a station dot out of its line; use the surface colour (--panel inside panels)."
+      },
+      {
+        "name": "focus-glow",
+        "value": "0 0 0 3px rgba(239,113,119,.18)",
+        "purpose": "Input focus, with a Scarlet Text border."
+      },
+      {
+        "name": "toast-lift",
+        "value": "0 14px 34px rgba(0,0,0,.5)",
+        "purpose": "The only cast shadow, for the toast."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "background-color .16s, border-color .16s, transform .12s",
+        "purpose": "Button state changes."
+      },
+      {
+        "name": "trace",
+        "value": "stroke .2s",
+        "purpose": "Branch trace on terminal hover or focus."
+      },
+      {
+        "name": "train-run",
+        "value": "1100ms ease-out-cubic (1-(1-k)^3), 140ms stagger per branch",
+        "purpose": "Оновити з G2G: dot runs interchange to terminal."
+      },
+      {
+        "name": "count-up",
+        "value": "900ms ease-out-cubic after 500ms",
+        "purpose": "Каса balance counts up during sync."
+      },
+      {
+        "name": "row-flash",
+        "value": "2.6s cubic-bezier(.16,1,.3,1) from rgba(214,60,71,.22)",
+        "purpose": "New or edited row highlight."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Disables trains, count-up, trace transition, row flash and busy spin."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "640px",
+        "purpose": "Below: table rows reflow to grid rows, 16px panel padding, 64px balance."
+      },
+      {
+        "name": "net-narrow",
+        "value": "560px",
+        "purpose": "Network diagram switches to its narrow geometry."
+      },
+      {
+        "name": "farm-line",
+        "value": "760px",
+        "purpose": "Below: farm line turns vertical."
+      },
+      {
+        "name": "rail",
+        "value": "1024px",
+        "purpose": "At and above: left network rail; below: bottom station bar."
+      },
+      {
+        "name": "hero-split",
+        "value": "1100px",
+        "purpose": "Каса hero and three-panel row split."
+      },
+      {
+        "name": "side-split",
+        "value": "1180px",
+        "purpose": "Фарм and Угоди side columns."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one scarlet action per view (ВИВЕСТИ, dialog submit). Button Scarlet fill, never Signal Scarlet.",
+      "html": "<button class=\"ds-btn ds-btn-pri\">Вивести</button>",
+      "css": ":root{--bg:#131215;--panel:#1a191d;--panel2:#222026;--line:#2c2a31;--line2:#3d3a43;--ink:#e2ddd7;--ink2:#b8b2ac;--mut:#918b86;--red:#c4333e;--redl:#d63c47;--redt:#ef7177;--bone:#cfc7bd;--dim:#47444d;--amber:#e3a63d;--cg:#d9a441;--cs:#aaa59e;--cc:#c47c4c;--r:14px;--cond:'Fira Sans Condensed','Roboto Condensed','Arial Narrow',sans-serif;--sans:'Fira Sans',system-ui,sans-serif} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:0 20px;border-radius:10px;border:1px solid var(--ink2,#b8b2ac);background:none;color:var(--ink,#e2ddd7);font:600 15.5px/1 var(--cond);text-transform:uppercase;letter-spacing:.09em;cursor:pointer;transition:background-color .16s,border-color .16s,transform .12s} .ds-btn:hover{border-color:var(--ink,#e2ddd7);background:rgba(226,221,215,.06)} .ds-btn:active{transform:translateY(1px)} .ds-btn:focus-visible{outline:2px solid var(--redt,#ef7177);outline-offset:2px} .ds-btn-pri{background:#c4333e;border-color:#c4333e;color:#fff6f4} .ds-btn-pri:hover{background:#c4333e linear-gradient(rgba(0,0,0,.14),rgba(0,0,0,.14));border-color:#c4333e} .ds-btn-pri:active{background-image:linear-gradient(rgba(0,0,0,.24),rgba(0,0,0,.24))}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary actions (РУХ КОШТІВ, Оновити з G2G).",
+      "html": "<button class=\"ds-btn\">Рух коштів</button>",
+      "css": ":root{--bg:#131215;--panel:#1a191d;--panel2:#222026;--line:#2c2a31;--line2:#3d3a43;--ink:#e2ddd7;--ink2:#b8b2ac;--mut:#918b86;--red:#c4333e;--redl:#d63c47;--redt:#ef7177;--bone:#cfc7bd;--dim:#47444d;--amber:#e3a63d;--cg:#d9a441;--cs:#aaa59e;--cc:#c47c4c;--r:14px;--cond:'Fira Sans Condensed','Roboto Condensed','Arial Narrow',sans-serif;--sans:'Fira Sans',system-ui,sans-serif} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:48px;padding:0 20px;border-radius:10px;border:1px solid var(--ink2,#b8b2ac);background:none;color:var(--ink,#e2ddd7);font:600 15.5px/1 var(--cond);text-transform:uppercase;letter-spacing:.09em;cursor:pointer;transition:background-color .16s,border-color .16s,transform .12s} .ds-btn:hover{border-color:var(--ink,#e2ddd7);background:rgba(226,221,215,.06)} .ds-btn:active{transform:translateY(1px)} .ds-btn:focus-visible{outline:2px solid var(--redt,#ef7177);outline-offset:2px} "
+    },
+    {
+      "name": "Link Action",
+      "kind": "button",
+      "refersTo": "link-action",
+      "description": "Inline caps action in Scarlet Text.",
+      "html": "<button class=\"ds-lnk\">Записати фарм</button>",
+      "css": ".ds-lnk{display:inline-flex;align-items:center;gap:6px;min-height:44px;background:none;border:0;padding:0;cursor:pointer;color:#ef7177;font:600 14px/1 'Fira Sans Condensed',sans-serif;text-transform:uppercase;letter-spacing:.09em} .ds-lnk:hover{color:#e2ddd7} .ds-lnk:focus-visible{outline:2px solid #ef7177;outline-offset:2px}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Condensed caps label over a ground-filled field; Scarlet Text border and soft glow on focus.",
+      "html": "<label class=\"ds-label\">Золото в сумках<input class=\"ds-input\" value=\"1380.1783\"></label>",
+      "css": ".ds-label{display:grid;gap:6px;font:600 13px/1.2 'Fira Sans Condensed',sans-serif;text-transform:uppercase;letter-spacing:.09em;color:#918b86;background:#1a191d;padding:16px} .ds-input{font:400 16px/1.3 'Fira Sans',sans-serif;font-variant-numeric:tabular-nums;text-transform:none;letter-spacing:0;min-height:48px;padding:10px 14px;border:1px solid #3d3a43;border-radius:10px;background:#131215;color:#e2ddd7;width:100%;box-sizing:border-box} .ds-input:hover{border-color:#918b86} .ds-input:focus{outline:none;border-color:#ef7177;box-shadow:0 0 0 3px rgba(239,113,119,.18)}"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Pill filters with a bot line swatch; pressed inverts to porcelain.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">Усі</button><button class=\"ds-chip\" aria-pressed=\"false\"><i style=\"background:#d63c47\"></i>ПВП</button><button class=\"ds-chip\" aria-pressed=\"false\"><i style=\"background:#cfc7bd\"></i>ПВЕ</button></div>",
+      "css": ".ds-chips{display:flex;gap:8px;flex-wrap:wrap} .ds-chip{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #3d3a43;background:none;font:600 14px/1 'Fira Sans Condensed',sans-serif;text-transform:uppercase;letter-spacing:.06em;cursor:pointer;display:inline-flex;align-items:center;gap:8px;color:#b8b2ac} .ds-chip i{width:14px;height:5px;border-radius:3px} .ds-chip:hover{border-color:#918b86;color:#e2ddd7} .ds-chip[aria-pressed=true]{background:#e2ddd7;border-color:#e2ddd7;color:#131215} .ds-chip:focus-visible{outline:2px solid #ef7177;outline-offset:2px}"
+    },
+    {
+      "name": "Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "The single panel layer: enamel fill, 1px frame, 14px radius, condensed caps heading.",
+      "html": "<section class=\"ds-pn\"><h2>Надходження</h2><p>Угода 1720391 · 120<b class=\"ds-g\">g</b> · €28.08</p></section>",
+      "css": ".ds-pn{background:#1a191d;border:1px solid #2c2a31;border-radius:14px;padding:20px 22px;color:#e2ddd7;font:400 15px/1.5 'Fira Sans',sans-serif;font-variant-numeric:tabular-nums} .ds-pn h2{margin:0 0 14px;font:600 15px/1.25 'Fira Sans Condensed',sans-serif;text-transform:uppercase;letter-spacing:.1em} .ds-pn p{margin:0} .ds-g{color:#d9a441;font-size:.82em}"
+    },
+    {
+      "name": "Rail Station Navigation",
+      "kind": "nav",
+      "refersTo": "rail-stations",
+      "description": "Vertical scarlet line with porcelain station dots; the current station becomes a ring.",
+      "html": "<ul class=\"ds-stns\"><li><a href=\"#\" aria-current=\"page\">Каса</a></li><li><a href=\"#\">Фарм голди</a></li><li><a href=\"#\">Угоди G2G</a></li></ul>",
+      "css": ".ds-stns{list-style:none;margin:0;padding:4px 0;position:relative;display:grid;gap:2px;background:#131215;width:230px} .ds-stns::before{content:'';position:absolute;left:15px;top:22px;bottom:22px;width:5px;border-radius:3px;background:#d63c47} .ds-stns a{position:relative;display:flex;align-items:center;min-height:46px;padding:0 10px 0 36px;border-radius:10px;text-decoration:none;font:600 16px/1.2 'Fira Sans Condensed',sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#b8b2ac} .ds-stns a::before{content:'';position:absolute;left:10px;top:50%;width:15px;height:15px;margin-top:-7.5px;border-radius:50%;background:#e2ddd7;box-shadow:0 0 0 3px #131215} .ds-stns a:hover{color:#e2ddd7;background:#1a191d} .ds-stns a:focus-visible{outline:2px solid #ef7177;outline-offset:2px} .ds-stns a[aria-current=page]{color:#e2ddd7} .ds-stns a[aria-current=page]::before{left:6px;width:23px;height:23px;margin-top:-11.5px;background:#131215;border:4px solid #e2ddd7;box-sizing:border-box}"
+    },
+    {
+      "name": "Route Strip",
+      "kind": "custom",
+      "refersTo": "route-strip",
+      "description": "Fee arithmetic as a vertical route: stations, an interchange ring, a scarlet dot on your share.",
+      "html": "<ul class=\"ds-route\"><li><span>Продажі</span><b>€300.00</b></li><li class=\"x\"><span>Комісія G2G −10%</span><b>−€30.00</b></li><li><span>Команді</span><b>€270.00</b></li><li class=\"you\"><span>Твоя частка 25%</span><b>€67.50</b></li></ul>",
+      "css": ".ds-route{list-style:none;margin:0;padding:16px;position:relative;background:#1a191d;color:#e2ddd7;font:400 15px/1.4 'Fira Sans',sans-serif;font-variant-numeric:tabular-nums;width:300px} .ds-route::before{content:'';position:absolute;left:25px;top:30px;bottom:30px;width:5px;border-radius:3px;background:#d63c47} .ds-route li{position:relative;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0 9px 36px} .ds-route li::before{content:'';position:absolute;left:4px;top:50%;width:15px;height:15px;margin-top:-7.5px;border-radius:50%;background:#e2ddd7;box-shadow:0 0 0 3px #1a191d} .ds-route li.x::before{left:0;width:23px;height:23px;margin-top:-11.5px;background:#1a191d;border:4px solid #e2ddd7;box-shadow:none;box-sizing:border-box} .ds-route li.you{font-weight:600} .ds-route li.you::before{background:#d63c47} .ds-route b{font:600 17px/1.2 'Fira Sans Condensed',sans-serif}"
+    },
+    {
+      "name": "Network Diagram Fragment",
+      "kind": "custom",
+      "refersTo": "network-diagram",
+      "description": "G2G interchange ring branching at 45° to partner terminals; own branch scarlet, others dimmed track.",
+      "html": "<svg class=\"ds-net\" viewBox=\"0 0 340 160\" width=\"340\" height=\"160\"><path d=\"M10 80H90\" stroke=\"#d63c47\"/><path class=\"b\" d=\"M90 80H118L158 40H250\" stroke=\"#47444d\"/><path class=\"b\" d=\"M90 80H250\" stroke=\"#d63c47\"/><path class=\"b\" d=\"M90 80H118L158 120H250\" stroke=\"#47444d\"/><circle cx=\"90\" cy=\"80\" r=\"15\" fill=\"#131215\" stroke=\"#e2ddd7\" stroke-width=\"5\"/><circle cx=\"250\" cy=\"40\" r=\"8\" fill=\"#131215\" stroke=\"#b8b2ac\" stroke-width=\"4\"/><circle cx=\"250\" cy=\"80\" r=\"10\" fill=\"#e2ddd7\" stroke=\"#131215\" stroke-width=\"3\"/><circle cx=\"250\" cy=\"120\" r=\"8\" fill=\"#131215\" stroke=\"#b8b2ac\" stroke-width=\"4\"/><text x=\"268\" y=\"44\">ВЛАД</text><text x=\"268\" y=\"84\">МАКС</text><text x=\"268\" y=\"124\">БОГДАН</text></svg>",
+      "css": ".ds-net{background:#131215;display:block} .ds-net path{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round} .ds-net text{fill:#e2ddd7;font:600 14px 'Fira Sans Condensed',sans-serif;letter-spacing:.06em}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Midnight Transit Diagram",
+    "overview": "Money and gold travel like a metro network after dark. Each project is a line, each bot a station, G2G a ringed interchange, and the three partners are terminals at the ends of the branches. The ground is enamel black with one panel layer; ink is porcelain softened well below white, so the red-and-black brief reads calm rather than alarming. One scarlet is the active route: the reader's own branch, the line being travelled, the \"you\" marker. Everything else is bone, porcelain or dimmed track.\n\nDensity is that of a transit map legend: condensed uppercase station labels, tabular figures, thin 1px enamel frames, and fat 5-6px route strokes with round caps. Structure is drawn as lines and stations rather than tiles: the rail navigation is a vertical line with station dots, the fee arithmetic is a route strip, the farm totals sit on a horizontal line, the login is three terminals on one red line. Future projects (\"biomes\") appear as dashed lines labelled \"будується\".\n\nThe red and black are pinned by the brand commitment with soft contrast: body ink measures about 13.8:1 on the ground and muted ink about 5.5:1, so nothing is pure white on pure black.",
+    "keyCharacteristics": [
+      "Enamel-black ground, one panel layer, 1px frames, 14px panel radius.",
+      "One signal scarlet for the active route and \"you\"; everything else neutral.",
+      "Fira Sans Condensed caps for labels and figures, Fira Sans with tabular numerals for prose.",
+      "Lines with round caps, filled station dots with a ground-coloured halo, ringed interchanges, bends only at 45° and 90°.",
+      "Gold amounts in WoW coin units with gold, silver and copper letters."
+    ],
+    "rules": [
+      {
+        "name": "The One Route Rule",
+        "body": "Signal Scarlet marks the active route and \"you\", and nothing decorative. If a red stroke does not answer \"whose money, which way\", it should be bone, porcelain or dimmed track.",
+        "section": "colors"
+      },
+      {
+        "name": "The Scarlet Split Rule",
+        "body": "Fills behind light text use Button Scarlet; strokes and dots use Signal Scarlet; red text uses Scarlet Text. No fourth red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Coin Letter Rule",
+        "body": "Gold reads as g/s/c, and only the unit letters take the coin metals.",
+        "section": "colors"
+      },
+      {
+        "name": "The Amber Is Service Rule",
+        "body": "Amber means a service alert. It never decorates and never marks money.",
+        "section": "colors"
+      },
+      {
+        "name": "The Signage Caps Rule",
+        "body": "Condensed text is uppercase and tracked (0.04-0.1em; tighter for names, wider for labels and headings). Fira Sans is never uppercased.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Ledger Rule",
+        "body": "Every number uses tabular figures; amounts align right in tables.",
+        "section": "typography"
+      },
+      {
+        "name": "The Single Layer Rule",
+        "body": "One panel layer on the ground. Panels do not nest inside panels; inside a panel, separation is a frame line.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do draw structure as lines and stations: 5-6px round-capped strokes, filled dots with a surface-coloured halo, rings for interchanges and the current station.",
+      "Do keep Signal Scarlet for the active route and \"you\", Button Scarlet for fills under light text, Scarlet Text for red words.",
+      "Do write gold as g/s/c with coin-metal unit letters, and every number in tabular figures.",
+      "Do set labels, headings and figures in Fira Sans Condensed caps tracked 0.04-0.1em, prose in Fira Sans.",
+      "Do keep contrast soft: porcelain ink on enamel black, never pure white on pure black.",
+      "Do give every interactive target at least 44px and a 2px Scarlet Text focus outline.",
+      "Do turn off trains, count-ups and flashes under reduced motion."
+    ],
+    "donts": [
+      "Don't put light text on Signal Scarlet; it falls to about 4.3:1.",
+      "Don't use amber for anything but service alerts.",
+      "Don't nest panels or add cast shadows to panels and cards.",
+      "Don't bend network lines at angles other than 45° and 90°.",
+      "Don't build the view from KPI tiles under an icon sidebar; the navigation is the network rail."
+    ]
+  }
+}

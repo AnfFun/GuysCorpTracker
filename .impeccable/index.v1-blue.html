@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WoWForever Farm</title>
+<meta name="claude:search" content="A clickable prototype of a small team dashboard for in-game gold farming. One tab logs daily gold snapshots per bot with growth charts and history, another lists marketplace sales with fees and splits the income between partners by share. Each partner has a personal balance page with a ledger and a manual withdrawal form. Blue and gold look, like a revenue-split or bookkeeping tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a1024);--ink:light-dark(#121826,#e8edf8);--mut:light-dark(#566078,#9ca7c1);
+--line:light-dark(#e1e6f0,#1f2a47);--pan:light-dark(#f1f5fc,#111a34);
+--hb:light-dark(#1b45a6,#122c70);--hb2:light-dark(#163a8e,#0c2158);
+--gold:light-dark(#8f6200,#f2c64f);--goldh:#ffd35c;--link:light-dark(#1b45a6,#9db8ff);
+--ok:light-dark(#0f7446,#55d496);--wait:light-dark(#9a5800,#f5b24e);--neg:light-dark(#b42318,#ff8f85)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:88px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+button,input,select{font-family:inherit}
+:focus-visible{outline:3px solid #ffb400;outline-offset:2px}
+.wrap{max-width:1288px;margin:0 auto;padding-inline:max(16px,3vw)}
+h1{font:400 clamp(32px,5vw,48px)/1.05 Marcellus,Georgia,serif;margin:6px 0 8px}
+h2{font:800 20px/1.25 Manrope,system-ui,sans-serif;margin:0 0 14px}
+.mut{color:var(--mut)}.sm{font-size:14px;margin:-8px 0 14px}
+.neg{color:var(--neg)}.pos{color:var(--ok)}
+
+/* gold coins */
+.gd{white-space:nowrap}.gd i{font-style:normal;font-weight:800;margin-left:1px;font-size:.85em}
+.gd small{font-size:.8em;color:var(--mut);font-weight:600}
+.cg{color:var(--gold)}.cs{color:#8a96ad}.cc{color:#b46d34}
+
+/* header */
+.hd{background:var(--hb);color:#fff;position:sticky;top:0;z-index:20}
+.bar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 28px;min-height:68px}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font:400 22px/1 Marcellus,Georgia,serif;white-space:nowrap}
+.tabs{display:flex;gap:4px}
+.tabs a{color:#fff;text-decoration:none;padding:0 16px;border-radius:10px;font-weight:700;opacity:.78;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.tabs a:hover{opacity:1}
+.tabs a[aria-current=page]{background:rgba(255,255,255,.16);opacity:1}
+.who{position:relative;display:flex;gap:8px;align-items:center}
+.ib{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;cursor:pointer}
+.me{display:flex;align-items:center;gap:8px;min-height:44px;padding:3px 14px 3px 3px;border-radius:99px;border:0;background:rgba(255,255,255,.12);color:#fff;font:700 15px Manrope,sans-serif;cursor:pointer}
+.avc{width:38px;height:38px;border-radius:50%;background:var(--c);display:inline-grid;place-items:center;font-weight:800;flex:none}
+.menu{position:absolute;right:0;top:calc(100% + 8px);background:var(--bg);color:var(--ink);border-radius:14px;box-shadow:0 16px 40px rgba(0,0,0,.28);padding:8px;width:260px;display:grid;z-index:30}
+.menu a,.menu button{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:10px;border:0;background:none;color:inherit;font:600 15px Manrope,sans-serif;text-decoration:none;text-align:left;cursor:pointer;width:100%}
+.menu a:hover,.menu button:hover{background:var(--pan)}
+.menu .avc{width:28px;height:28px;font-size:13px}
+.menu p{margin:8px 12px 2px;font-size:13px;color:var(--mut)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0;width:100%}
+.chk{margin-left:auto;color:var(--ok);font-weight:800}
+@media(max-width:680px){.bar{grid-template-columns:1fr auto;padding-block:8px}.tabs{grid-column:1/-1;grid-row:2}.tabs a{flex:1}}
+@media(max-width:420px){.me .mn{display:none}.me{padding:3px}.brand{font-size:19px}}
+
+/* hero */
+.hero{background:var(--hb);color:#fff;padding-block:4px clamp(28px,4vw,44px)}
+.proto{margin:0 0 6px;font-size:13px;opacity:.78}
+.sub{margin:0;opacity:.86;max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:22px}
+.kpi{background:var(--hb2);border-radius:14px;padding:16px 18px;display:grid;gap:2px;align-content:start}
+.kpi>span{font-size:14px;opacity:.86}
+.kpi b{font-size:clamp(24px,3vw,30px);font-weight:800;line-height:1.2}
+.kpi em{font-style:normal;font-size:13px;opacity:.8}
+.hero .cg{color:var(--goldh)}.hero .gd small{color:rgba(255,255,255,.78)}.hero .cs{color:#dfe5f0}.hero .cc{color:#f3ad7a}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.acts .sync{font-size:14px;opacity:.86;margin-right:auto}
+.who-h{display:flex;gap:16px;align-items:center}
+.who-h .avc{width:64px;height:64px;font-size:26px}
+
+/* buttons, forms */
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 15px/1 Manrope,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--hb);color:#fff;border-color:transparent}
+.btn.gold{background:#ffd35c;color:#1d1600;border-color:transparent}
+.btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+.btn:disabled{opacity:.55;cursor:default}
+.lnk{background:none;border:0;color:var(--link);font:700 15px Manrope,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0;min-height:44px;display:inline-flex;align-items:center}
+label{display:grid;gap:4px;font-size:14px;font-weight:700;color:var(--mut)}
+input,select{font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.err{color:var(--neg);margin:0;font-size:14px;font-weight:600}
+.err:empty{display:none}
+.hint{margin:0;font-size:13px;color:var(--mut)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+
+/* bands */
+.band{padding-block:clamp(28px,4vw,52px)}
+.alt{background:var(--pan)}
+.farm,.acc{display:grid;gap:32px}
+@media(min-width:980px){.farm,.acc{grid-template-columns:minmax(0,1fr) minmax(0,380px);align-items:start}.side{position:sticky;top:92px}}
+.card{background:var(--pan);border-radius:16px;padding:20px;display:grid;gap:14px}
+.prev{background:var(--bg);border-radius:12px;padding:12px 14px}
+.prev p{margin:0;font-size:14px}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px}
+dt{font-size:13px;color:var(--mut)}dd{margin:0;font-weight:700}
+dd small{display:block;font-weight:500}
+
+/* bots */
+.bots{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-bottom:36px}
+.bot{background:var(--pan);border-radius:16px;padding:18px;display:grid;gap:10px;align-content:start}
+.bot.add{border:2px dashed var(--line);background:transparent;color:var(--mut);font:700 16px Manrope,sans-serif;place-content:center;justify-items:center;min-height:140px;cursor:pointer;gap:2px}
+.bot.add span{font-size:30px;line-height:1}
+.bh{display:flex;gap:10px;align-items:center}.bh b{display:block;line-height:1.3}.bh span{font-size:13px;color:var(--mut)}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--c);display:inline-block;flex:none}
+.big{font-size:28px;font-weight:800;line-height:1.15}
+.bf{margin:0;font-size:14px;display:flex;flex-wrap:wrap;gap:0 12px;align-items:center}
+.warn{color:var(--wait);font-weight:600}.okt{color:var(--ok);font-weight:600}
+
+/* chart */
+.chart{display:flex;align-items:flex-end;gap:6px;height:230px;background:var(--pan);border-radius:16px;padding:16px 12px 10px}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.col b{font-size:13px;font-weight:700;color:var(--mut)}
+.stk{width:100%;max-width:46px;display:flex;flex-direction:column-reverse;border-radius:6px 6px 2px 2px;overflow:hidden}
+.col em{font-style:normal;font-size:13px;color:var(--mut)}
+.col.td em{color:var(--ink);font-weight:800}
+.col.td .stk:empty{height:0!important;border-top:3px dashed var(--mut);border-radius:0;opacity:.6}
+@media(max-width:560px){.col b{display:none}.chart{gap:3px;padding-inline:8px}}
+
+/* tables */
+.th{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.th h2{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:700 14px Manrope,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto;background:var(--bg);border-radius:16px;padding:4px 8px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13px;font-weight:700;color:var(--mut);text-align:left;padding:12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tfoot td{font-weight:800;border-top:2px solid var(--line);border-bottom:0}
+.n{text-align:right}
+td.note{white-space:normal;min-width:160px;color:var(--mut);font-size:14px}
+td small{display:block;color:var(--mut);font-size:13px}
+#ftab{min-width:1080px}#dtab{min-width:920px}#ltab{min-width:520px}
+#ltab td:nth-child(2){white-space:normal}
+.act{display:flex;gap:4px;justify-content:flex-end}
+.act button{width:44px;height:44px;border-radius:10px;border:0;background:none;color:var(--mut);cursor:pointer;display:grid;place-items:center}
+.act button:hover{background:var(--pan);color:var(--ink)}
+.bt{display:inline-flex;align-items:center;gap:8px}
+.pill{display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700}
+.pill::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.pill.wait{color:var(--wait);background:color-mix(in srgb,var(--wait) 15%,transparent)}
+.tag{font-size:13px;padding:2px 8px;border-radius:6px;background:var(--pan);color:var(--mut);font-weight:700}
+tr.pend td{color:var(--mut)}
+@keyframes fl{from{background:color-mix(in srgb,#ffd35c 50%,transparent)}to{background:transparent}}
+tr.flash td{animation:fl 2.6s ease-out}
+
+/* split */
+.split{display:flex;height:60px;border-radius:14px;overflow:hidden;margin-bottom:16px}
+.split div{background:var(--c);display:flex;align-items:center;padding:0 16px;gap:6px;font-size:16px;white-space:nowrap;overflow:hidden}
+.pcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.pc{background:var(--pan);border-radius:16px;padding:18px;display:grid;gap:10px;align-content:start}
+.pc.mine{box-shadow:inset 0 0 0 2px var(--link)}
+.ph{display:flex;gap:12px;align-items:center}.ph b{display:block}.ph div span{display:block;font-size:13px;color:var(--mut)}
+.pc .big{margin-bottom:-6px}
+
+/* account steps */
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.steps li{position:relative;display:flex;justify-content:space-between;gap:12px;padding:11px 14px;border-radius:10px;overflow:hidden;background:var(--bg)}
+.steps li::before{content:'';position:absolute;inset:0 auto 0 0;width:var(--w);background:color-mix(in srgb,var(--c,#1b45a6) 18%,transparent)}
+.steps li>*{position:relative}
+.steps b{white-space:nowrap}
+
+/* dialogs, toast, login */
+dialog{border:0;border-radius:18px;padding:0;width:min(470px,calc(100% - 32px));background:var(--bg);color:var(--ink);box-shadow:0 24px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(6,12,30,.55)}
+dialog form{padding:22px;display:grid;gap:14px}
+dialog h2{margin:0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;z-index:50;width:max-content;max-width:calc(100% - 32px);box-shadow:0 12px 30px rgba(0,0,0,.3);font-weight:600;font-size:15px}
+.toast button{background:none;border:0;color:light-dark(#ffd35c,#1b45a6);font:800 15px Manrope,sans-serif;min-height:44px;padding:0 12px;cursor:pointer;flex:none}
+.login{min-height:100vh;background:var(--hb);color:#fff;display:grid;place-items:center;padding:24px}
+.lg{max-width:560px;width:100%;text-align:center}
+.lg .brand{justify-content:center;margin-bottom:28px}
+.ppl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:26px 0 16px}
+.ppl button{background:var(--hb2);border:0;border-radius:16px;padding:22px 8px;color:#fff;display:grid;justify-items:center;gap:10px;font:700 16px Manrope,sans-serif;cursor:pointer}
+.ppl button:hover{background:rgba(255,255,255,.14)}
+.ppl .avc{width:60px;height:60px;font-size:24px}
+.ppl span span{font-weight:500;font-size:13px;opacity:.8}
+@media(prefers-reduced-motion:reduce){tr.flash td{animation:none}}
+</style>
+</head>
+<body>
+
+<div id="login" class="login" hidden>
+ <div class="lg">
+  <p class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#f2c14e"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="#a8740a" stroke-width="2"/><path d="M16 9.5l4.5 6.5-4.5 6.5-4.5-6.5z" fill="#a8740a"/></svg>WoWForever Farm</p>
+  <h1>Хто заходить?</h1>
+  <p class="sub" style="margin:0 auto">Доступ лише для трьох учасників проєкту.</p>
+  <div class="ppl" id="ppl"></div>
+  <p class="proto">У прототипі без пароля: просто обери себе.</p>
+ </div>
+</div>
+
+<div id="app">
+<header class="hd">
+ <div class="bar wrap">
+  <a class="brand" href="#farm"><svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#f2c14e"/><circle cx="16" cy="16" r="10.5" fill="none" stroke="#a8740a" stroke-width="2"/><path d="M16 9.5l4.5 6.5-4.5 6.5-4.5-6.5z" fill="#a8740a"/></svg>WoWForever Farm</a>
+  <nav class="tabs" aria-label="Розділи"><a href="#farm" data-v="farm">Фарм голди</a><a href="#deals" data-v="deals">Угоди G2G</a></nav>
+  <div class="who">
+   <button id="gear" class="ib" type="button" aria-label="Налаштування комісій"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button>
+   <button id="me" class="me" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Акаунт"></button>
+   <div id="menu" class="menu" hidden>
+    <a href="#account">Мій кабінет</a>
+    <button type="button" data-cfg="1">Налаштування комісій</button>
+    <hr>
+    <p>Увійти як (тільки в прототипі)</p>
+    <div id="as"></div>
+    <hr>
+    <button type="button" id="reset">Скинути тестові дані</button>
+    <button type="button" id="logout">Вийти</button>
+   </div>
+  </div>
+ </div>
+</header>
+
+<main>
+<section id="v-farm">
+ <div class="hero"><div class="wrap">
+  <p class="proto">Прототип на тестових даних: синхронізація з G2G імітується, зміни живуть до перезавантаження сторінки.</p>
+  <h1>Фарм голди</h1>
+  <p class="sub" id="fh-sub"></p>
+  <div class="kpis" id="fh-k"></div>
+ </div></div>
+ <div class="band"><div class="wrap farm">
+  <div>
+   <h2>Боти</h2>
+   <div class="bots" id="bots"></div>
+   <h2>Фарм за день, g</h2>
+   <p class="mut sm">Приріст разом із голдою, проданою того дня, щоб продажі не з’їдали графік.</p>
+   <div class="chart" id="chart" role="img" aria-label="Фарм голди по днях за два тижні"></div>
+  </div>
+  <form id="ef" class="card side" novalidate>
+   <h2 id="ef-h" style="margin:0">Новий запис</h2>
+   <div class="g2">
+    <label>Бот<select id="f-bot"></select></label>
+    <label>Дата<input type="date" id="f-date"></label>
+   </div>
+   <label>Золото в сумках, g<input id="f-bags" inputmode="decimal" autocomplete="off" placeholder="1380,1783"></label>
+   <div class="g2">
+    <label>На аукціоні, g<input id="f-sale" inputmode="decimal" autocomplete="off" placeholder="140,9"></label>
+    <label>Pending, g<input id="f-pend" inputmode="decimal" autocomplete="off" placeholder="8,2399"></label>
+   </div>
+   <label>Нотатка<input id="f-note" autocomplete="off" placeholder="Необов’язково"></label>
+   <div class="prev" id="f-prev"></div>
+   <p class="err" id="f-err"></p>
+   <div class="row"><button class="btn pri" type="submit" id="f-go">Зберегти запис</button><button class="btn" type="button" id="f-clr">Очистити</button></div>
+   <p class="hint">Числа як у таблиці: 1380,1783 = 1380g 17s 83c. Реальна = в сумках + pending, потенційна = на аукціоні; з обох знято <span class="ahv">5%</span> комісії аукціону.</p>
+  </form>
+ </div></div>
+ <div class="band alt"><div class="wrap">
+  <div class="th"><h2>Історія записів</h2><div class="chips" id="fchips"></div></div>
+  <div class="scroll"><table id="ftab"></table></div>
+ </div></div>
+</section>
+
+<section id="v-deals" hidden>
+ <div class="hero"><div class="wrap">
+  <p class="proto">Прототип на тестових даних: синхронізація з G2G імітується, зміни живуть до перезавантаження сторінки.</p>
+  <h1>Угоди G2G</h1>
+  <p class="sub">Продажі голди з G2G. Після комісії G2G сума одразу ділиться між нами за частками.</p>
+  <div class="kpis" id="dh-k"></div>
+  <div class="acts"><span class="sync" id="dh-sync"></span><button class="btn gold" type="button" id="sync">Оновити з G2G</button><button class="btn ghost" type="button" id="md-open">Додати угоду вручну</button></div>
+ </div></div>
+ <div class="band"><div class="wrap">
+  <h2>Розподіл після комісії G2G</h2>
+  <div class="split" id="split"></div>
+  <div class="pcs" id="pcs"></div>
+ </div></div>
+ <div class="band alt"><div class="wrap">
+  <div class="th"><h2>Усі угоди</h2><div class="chips" id="dchips"></div></div>
+  <div class="scroll"><table id="dtab"></table></div>
+ </div></div>
+</section>
+
+<section id="v-account" hidden>
+ <div class="hero"><div class="wrap">
+  <p class="proto">Прототип на тестових даних: синхронізація з G2G імітується, зміни живуть до перезавантаження сторінки.</p>
+  <div class="who-h"><span id="ah-av"></span><div><h1 id="ah-name">Кабінет</h1><p class="sub" id="ah-sub"></p></div></div>
+  <div class="kpis" id="ah-k"></div>
+  <div class="acts"><button class="btn gold" type="button" id="wd-open">Вивести кошти</button><span class="sync">Вивід поки ручний: переказуєте самі, а тут фіксуєте суму.</span></div>
+ </div></div>
+ <div class="band"><div class="wrap acc">
+  <div>
+   <h2>Рух коштів</h2>
+   <div class="scroll" style="padding:0"><table id="ltab"></table></div>
+  </div>
+  <div class="card side">
+   <h2 style="margin:0">Як рахується твоя частка</h2>
+   <div id="steps"></div>
+  </div>
+ </div></div>
+</section>
+</main>
+</div>
+
+<dialog id="dlg-wd"><form id="wd-f" novalidate>
+ <h2>Вивід коштів</h2>
+ <p class="mut" id="wd-av" style="margin:0"></p>
+ <label>Сума, €<input id="wd-amt" inputmode="decimal" autocomplete="off"></label>
+ <label>Куди<select id="wd-m"><option>Банківська карта</option><option>Payoneer</option><option>PayPal</option></select></label>
+ <div class="prev" id="wd-prev"></div>
+ <p class="err" id="wd-err"></p>
+ <div class="row"><button class="btn pri" type="submit">Записати вивід</button><button class="btn" type="button" data-close="1">Скасувати</button></div>
+</form></dialog>
+
+<dialog id="dlg-deal"><form id="md-f" novalidate>
+ <h2>Угода вручну</h2>
+ <p class="hint">Якщо угода не підтягнулась з G2G: вкажи сервер, скільки голди продали і на яку суму.</p>
+ <div class="g2">
+  <label>Сервер<select id="md-bot"></select></label>
+  <label>Дата<input type="date" id="md-date"></label>
+ </div>
+ <div class="g2">
+  <label>Голда, g<input id="md-qty" inputmode="decimal" autocomplete="off" placeholder="150"></label>
+  <label>Сума продажу, €<input id="md-sum" inputmode="decimal" autocomplete="off" placeholder="39,50"></label>
+ </div>
+ <label>Статус<select id="md-st"><option value="done">Завершено, гроші на балансі G2G</option><option value="proc">В процесі</option></select></label>
+ <div class="prev" id="md-prev"></div>
+ <p class="err" id="md-err"></p>
+ <div class="row"><button class="btn pri" type="submit">Додати угоду</button><button class="btn" type="button" data-close="1">Скасувати</button></div>
+</form></dialog>
+
+<dialog id="dlg-cfg"><form id="cfg-f" novalidate>
+ <h2>Налаштування комісій</h2>
+ <div class="g2">
+  <label>Комісія аукціону, %<input id="c-ah" inputmode="decimal"></label>
+  <label>Комісія G2G, %<input id="c-g2g" inputmode="decimal"></label>
+  <label>Комісія виводу, %<input id="c-wdp" inputmode="decimal"></label>
+  <label>+ фіксовано за вивід, €<input id="c-wdf" inputmode="decimal"></label>
+ </div>
+ <h2 style="font-size:17px">Частки, %</h2>
+ <div class="g2" id="c-sh"></div>
+ <p class="hint" id="c-sum"></p>
+ <p class="err" id="c-err"></p>
+ <p class="hint">Тут стоять тестові значення комісій G2G і виводу, справжні треба звірити. У робочій версії комісію G2G брали б з кожної угоди, а тут одна на всі, щоб погратися з цифрами.</p>
+ <div class="row"><button class="btn pri" type="submit">Зберегти і перерахувати</button><button class="btn" type="button" data-close="1">Скасувати</button></div>
+</form></dialog>
+
+<dialog id="dlg-bot"><form id="nb-f" novalidate>
+ <h2>Новий бот</h2>
+ <label>Сервер і фракція<input id="nb-name" autocomplete="off" placeholder="Орда-ПВП-ЄВРОПА"></label>
+ <label>ВМ (Hyper-V)<input id="nb-vm" autocomplete="off" placeholder="Project_12345678"></label>
+ <p class="err" id="nb-err"></p>
+ <div class="row"><button class="btn pri" type="submit">Додати бота</button><button class="btn" type="button" data-close="1">Скасувати</button></div>
+</form></dialog>
+
+<div id="toast" class="toast" role="status" hidden><span></span><button type="button">Повернути</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const pad=n=>String(n).padStart(2,'0');
+const isoOf=t=>`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`;
+const TODAY=isoOf(new Date());
+const addD=(iso,n)=>{const[y,m,d]=iso.split('-').map(Number);return isoOf(new Date(y,m-1,d+n))};
+const D=n=>addD(TODAY,n);
+const dm=s=>s.slice(8,10)+'.'+s.slice(5,7), dmy=s=>dm(s)+'.'+s.slice(0,4);
+const rel=s=>s===TODAY?'сьогодні':s===D(-1)?'вчора':dm(s);
+const nowT=()=>{const t=new Date();return pad(t.getHours())+':'+pad(t.getMinutes())};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r4=x=>Math.round(x*1e4)/1e4, r2=x=>Math.round(x*100)/100;
+const nf=new Intl.NumberFormat('uk-UA',{maximumFractionDigits:0});
+const ef=new Intl.NumberFormat('uk-UA',{style:'currency',currency:'EUR',currencyDisplay:'narrowSymbol'});
+const pf=new Intl.NumberFormat('uk-UA',{style:'currency',currency:'EUR',currencyDisplay:'narrowSymbol',maximumFractionDigits:4});
+const E=(x,sg)=>(sg&&x>=0.005?'+':'')+ef.format(Math.abs(x)<0.005?0:x);
+const num=v=>{const n=parseFloat(String(v).replace(/[\s  ]/g,'').replace(',','.'));return Number.isFinite(n)?n:NaN};
+const pl=(n,f)=>{const a=Math.abs(n)%100,b=a%10;return f[a>10&&a<20?2:b===1?0:b>1&&b<5?1:2]};
+const G=(x,o={})=>{const c=Math.round(Math.abs(x)*1e4),g=Math.floor(c/1e4),s=Math.floor(c%1e4/100),k=c%100;
+ const sg=x<0&&c?'−':o.sign&&c?'+':'';
+ return `<span class="gd">${sg}${nf.format(g)}<i class="cg">g</i>${o.short?'':`<small> ${pad(s)}<i class="cs">s</i>${o.noc?'':` ${pad(k)}<i class="cc">c</i>`}</small>`}</span>`};
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const smooth=()=>matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
+
+const PEOPLE=[{id:'vlad',name:'Влад',ini:'В',col:'#2f63dd',fg:'#fff'},{id:'max',name:'Макс',ini:'М',col:'#f2b51f',fg:'#1d1600'},{id:'bogdan',name:'Богдан',ini:'Б',col:'#13968a',fg:'#fff'}];
+const PAL=['#8b5cf6','#c2410c','#0891b2','#be185d'];
+const PL_DEAL=['угода','угоди','угод'];
+
+function seed(){
+ const deals=[[-14,'pvp',120,.26,'done','09:41'],[-12,'pvp',200,.25,'done','18:20'],[-10,'pvp',300,.24,'done','21:05'],[-8,'pvp',150,.27,'done','12:47'],[-5,'pvp',250,.25,'done','16:33'],[-4,'pve',30,.30,'done','10:12'],[-3,'pvp',180,.26,'done','20:58'],[-2,'pve',25,.30,'done','14:06'],[-1,'pvp',100,.27,'proc','22:31']]
+  .map((a,i)=>({id:'d'+i,no:String(1720391+i*517),date:D(a[0]),time:a[5],bot:a[1],qty:a[2],price:a[3],status:a[4],src:'g2g'}));
+ const soldOn=(b,d)=>sum(deals.filter(x=>x.bot===b&&x.date===d),x=>x.qty);
+ const farm=[];
+ const gen=(bot,last,incs,notes)=>{const k=incs.length;let t=last.bags+(last.pend+last.sale)*.95;const rows=[{bot,date:D(-1),...last}];
+  for(let i=k-1;i>=0;i--){const d=D(-1-(k-1-i));t=t-incs[i]+soldOn(bot,d);
+   const f=.05+.045*Math.abs(Math.sin(i*1.7)),pend=i%3?r4(1.37+i*.61):0,pot=t*f;
+   rows.unshift({bot,date:addD(d,-1),bags:r4(t-pot-pend*.95),sale:r4(pot/.95),pend})}
+  rows.forEach((r,i)=>{r.id=bot+i;r.note=notes[r.date]||''});farm.push(...rows)};
+ gen('pvp',{bags:1380.1783,sale:140.9,pend:8.2399},[104.3121,98.7316,112.441,95.2087,108.9533,101.5142,117.3368,99.8015,106.2274,110.4461,93.6123,105.1937,109.7052],
+  {[D(-10)]:'Після продажу 300g, перевірив пошту',[D(-7)]:'Перезапуск ВМ після оновлення клієнта',[D(-1)]:'Виставив 140g на аукціон'});
+ gen('pve',{bags:38.6728,sale:25.0872,pend:0},[14.2034,15.8121,13.945,16.1187],{[D(-5)]:'Новий бот, перший запис'});
+ return {user:'max',logged:true,cfg:{ah:5,g2g:10,wdp:2,wdf:1,sh:{vlad:50,max:25,bogdan:25}},
+  bots:[{id:'pvp',name:'Альянс-ПВП-ЄВРОПА',vm:'Project_08122258',col:'#e2553f'},{id:'pve',name:'Альянс-ПВЕ-ЄВРОПА',vm:'Project_11120132',col:'#2f8fd8'}],
+  farm,deals,
+  pays:[{id:'p1',user:'vlad',date:D(-7),time:'19:00',amt:80,fee:2.6,method:'Payoneer'},{id:'p2',user:'max',date:D(-6),time:'11:15',amt:40,fee:1.8,method:'Банківська карта'},{id:'p3',user:'bogdan',date:D(-4),time:'20:40',amt:30,fee:1.6,method:'Банківська карта'}],
+  synced:TODAY+' 09:12',syncN:0,fbot:'all',dbot:'all',seq:100,flash:null,flashD:null};
+}
+
+let S;
+const me=()=>PEOPLE.find(p=>p.id===S.user)||PEOPLE[0];
+const botOf=id=>S.bots.find(b=>b.id===id)||{name:id,col:'#888',vm:''};
+const botTag=id=>{const b=botOf(id);return `<span class="bt"><i class="dot" style="--c:${b.col}"></i>${esc(b.name)}</span>`};
+const ahk=()=>1-S.cfg.ah/100;
+const real=r=>r.bags+r.pend*ahk(), pot=r=>r.sale*ahk(), tot=r=>real(r)+pot(r);
+const gross=d=>d.qty*d.price, fee=d=>gross(d)*S.cfg.g2g/100, net=d=>gross(d)-fee(d);
+const share=p=>(S.cfg.sh[p]||0)/100;
+const sold=(b,a,z)=>sum(S.deals.filter(d=>d.bot===b&&d.date>a&&d.date<=z),d=>d.qty);
+const rowsOf=b=>S.farm.filter(r=>r.bot===b).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0);
+const prevOf=(b,date)=>rowsOf(b).filter(x=>x.date<date).pop();
+const gain=r=>{const p=prevOf(r.bot,r.date);if(!p)return null;const s=sold(r.bot,p.date,r.date);return {s,f:tot(r)-tot(p)+s,from:p.date}};
+const lastOf=b=>rowsOf(b).pop();
+const done=()=>S.deals.filter(d=>d.status==='done'), proc=()=>S.deals.filter(d=>d.status==='proc');
+const bal=p=>{const e=sum(done(),net)*share(p),w=sum(S.pays.filter(x=>x.user===p),x=>x.amt),q=sum(proc(),net)*share(p);return {e,w,q,a:r2(e-w)}};
+const wdFee=x=>x>0?x*S.cfg.wdp/100+S.cfg.wdf:0;
+const hand=x=>Math.max(0,x-wdFee(x));
+const avgPrice=()=>{const a=S.deals.filter(d=>d.date>=D(-30)),q=sum(a,d=>d.qty);return q?sum(a,gross)/q:0};
+const kpi=([l,v,m])=>`<div class="kpi"><span>${l}</span><b>${v}</b><em>${m}</em></div>`;
+const avatar=p=>`<span class="avc" style="--c:${p.col};color:${p.fg}">${p.ini}</span>`;
+const pill=s=>s==='done'?'<span class="pill ok">Завершено</span>':'<span class="pill wait">В процесі</span>';
+const IC_EDIT='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+const IC_DEL='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+/* ---------- farm ---------- */
+function rFarm(){
+ const lasts=S.bots.map(b=>lastOf(b.id)).filter(Boolean);
+ const total=sum(lasts,tot),rl=sum(lasts,real),pt=sum(lasts,pot);
+ const maxD=S.farm.reduce((m,r)=>r.date>m?r.date:m,'0000');
+ const fd=d=>sum(S.farm.filter(r=>r.date===d),r=>{const g=gain(r);return g?Math.max(0,g.f):0});
+ const wk=[...Array(7)].map((_,i)=>addD(maxD,i-6)),ws=sum(wk,fd);
+ const n=S.bots.length;
+ $('#fh-sub').textContent=`${n} ${pl(n,['бот','боти','ботів'])} · останній запис ${S.farm.length?rel(maxD):'ще не внесено'}`;
+ $('#fh-k').innerHTML=[
+  ['Голда зараз',G(total,{noc:1}),`реальна ${G(rl,{short:1})} · на аукціоні ${G(pt,{short:1})}`],
+  ['Нафармлено за 7 днів',G(ws,{short:1}),'разом із проданою голдою'],
+  ['Середньо за день',G(ws/7,{noc:1}),'за ті самі 7 днів'],
+  ['≈ Вартість запасу',E(total*avgPrice()*(1-S.cfg.g2g/100)),`за ціною ${pf.format(avgPrice())} за 1g мінус комісія G2G`]].map(kpi).join('');
+
+ $('#bots').innerHTML=S.bots.map(b=>{const l=lastOf(b.id),g=l&&gain(l);return `<article class="bot" style="--c:${b.col}">
+  <div class="bh"><i class="dot"></i><div><b>${esc(b.name)}</b><span>${esc(b.vm||'ВМ не вказано')}</span></div></div>
+  ${l?`<div class="big">${G(tot(l),{noc:1})}</div>
+  <dl><div><dt>Реальна</dt><dd>${G(real(l),{short:1})}</dd></div><div><dt>Потенційна</dt><dd>${G(pot(l),{short:1})}</dd></div><div><dt>За день</dt><dd>${g?G(g.f,{sign:1,short:1}):'—'}</dd></div></dl>
+  <p class="bf">${l.date<TODAY?`<span class="warn">Запис за ${rel(l.date)}, сьогодні ще немає</span>`:'<span class="okt">Сьогодні внесено</span>'}<button class="lnk" type="button" data-add="${b.id}">${l.date<TODAY?'Внести':'Змінити'}</button></p>`
+  :`<p class="bf"><span class="mut">Ще немає записів</span><button class="lnk" type="button" data-add="${b.id}">Внести перший</button></p>`}
+ </article>`}).join('')+'<button class="bot add" id="addbot" type="button"><span>+</span>Додати бота</button>';
+
+ const days=[...Array(14)].map((_,i)=>D(i-13));
+ const cols=days.map(d=>({d,parts:S.bots.map(b=>{const r=S.farm.find(x=>x.bot===b.id&&x.date===d),g=r&&gain(r);return {c:b.col,v:g?Math.max(0,g.f):0,n:b.name}})}));
+ const mx=Math.max(1,...cols.map(x=>sum(x.parts,p=>p.v)));
+ $('#chart').innerHTML=cols.map(x=>{const t=sum(x.parts,p=>p.v);
+  return `<div class="col${x.d===TODAY?' td':''}" title="${dm(x.d)}: ${x.parts.map(p=>esc(p.n)+' '+Math.round(p.v)+'g').join(', ')}"><b>${t?Math.round(t):''}</b><div class="stk" style="height:${t/mx*74}%">${x.parts.filter(p=>p.v).map(p=>`<span style="flex:${p.v};background:${p.c}"></span>`).join('')}</div><em>${x.d.slice(8)}</em></div>`}).join('');
+
+ $('#fchips').innerHTML=[{id:'all',name:'Усі боти'},...S.bots].map(b=>`<button type="button" data-fbot="${b.id}" aria-pressed="${S.fbot===b.id}">${b.col?`<i class="dot" style="--c:${b.col}"></i>`:''}${esc(b.name)}</button>`).join('');
+ const list=S.farm.filter(r=>S.fbot==='all'||r.bot===S.fbot).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.bot<b.bot?-1:1);
+ $('#ftab').innerHTML=`<thead><tr><th>Дата</th><th>Бот</th><th class="n">В сумках</th><th class="n">На аукціоні</th><th class="n">Pending</th><th class="n">Реальна</th><th class="n">Потенційна</th><th class="n">Разом</th><th class="n">Приріст за день</th><th>Нотатка</th><th><span hidden>Дії</span></th></tr></thead><tbody>${
+  list.map(r=>{const g=gain(r);return `<tr class="${r.id===S.flash?'flash':''}"><td>${dmy(r.date)}</td><td>${botTag(r.bot)}</td><td class="n">${G(r.bags)}</td><td class="n">${G(r.sale)}</td><td class="n">${G(r.pend)}</td><td class="n">${G(real(r))}</td><td class="n">${G(pot(r))}</td><td class="n"><b>${G(tot(r))}</b></td><td class="n">${g?G(g.f,{sign:1,noc:1})+(g.s?`<small>з них продано ${nf.format(g.s)}g</small>`:''):'<span class="mut">перший запис</span>'}</td><td class="note">${esc(r.note)}</td><td><div class="act"><button type="button" data-edit="${r.id}" aria-label="Редагувати запис">${IC_EDIT}</button><button type="button" data-del="${r.id}" aria-label="Видалити запис">${IC_DEL}</button></div></td></tr>`}).join('')
+  ||'<tr><td colspan="11" class="mut">Записів ще немає</td></tr>'}</tbody>`;
+ fillSel('#f-bot');fPrev();
+}
+function fillSel(sel){const el=$(sel),v=el.value;el.innerHTML=S.bots.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');if(S.bots.some(b=>b.id===v))el.value=v}
+const readF=()=>({bot:$('#f-bot').value,date:$('#f-date').value||TODAY,bags:num($('#f-bags').value),sale:num($('#f-sale').value)||0,pend:num($('#f-pend').value)||0,note:$('#f-note').value.trim()});
+function fPrev(){
+ if(!$('#f-date').value)$('#f-date').value=TODAY;
+ const f=readF(),ex=S.farm.find(r=>r.bot===f.bot&&r.date===f.date);
+ $('#ef-h').textContent=ex?`Редагування запису за ${dm(f.date)}`:'Новий запис';
+ $('#f-go').textContent=ex?'Оновити запис':'Зберегти запис';
+ if(isNaN(f.bags)){$('#f-prev').innerHTML='<p class="mut">Введи цифри з бота, і тут одразу буде видно реальну, потенційну голду та приріст.</p>';return}
+ const p=prevOf(f.bot,f.date),s=p?sold(f.bot,p.date,f.date):0;
+ $('#f-prev').innerHTML=`<dl><div><dt>Реальна</dt><dd>${G(real(f))}</dd></div><div><dt>Потенційна</dt><dd>${G(pot(f))}</dd></div><div><dt>Разом</dt><dd>${G(tot(f))}</dd></div><div><dt>Приріст${p?' з '+dm(p.date):''}</dt><dd>${p?G(tot(f)-tot(p)+s,{sign:1,noc:1})+(s?`<small class="mut">враховано ${nf.format(s)}g продажів</small>`:''):'перший запис'}</dd></div></dl>`;
+}
+function clearF(){['#f-bags','#f-sale','#f-pend','#f-note'].forEach(s=>$(s).value='');$('#f-date').value=TODAY;$('#f-err').textContent=''}
+const fmtIn=x=>String(x).replace('.',',');
+
+/* ---------- deals ---------- */
+function rDeals(){
+ const dn=done(),pr=proc(),all=S.deals;
+ $('#dh-sync').textContent=`Остання синхронізація з G2G: ${rel(S.synced.slice(0,10))} о ${S.synced.slice(11)}`;
+ $('#dh-k').innerHTML=[
+  ['Отримали після комісії',E(sum(dn,net)),`з ${E(sum(dn,gross))} продажів`],
+  ['Продано голди',G(sum(all,d=>d.qty),{short:1}),`${all.length} ${pl(all.length,PL_DEAL)}`],
+  ['Комісія G2G',E(sum(dn,fee)),`${S.cfg.g2g}% від кожного продажу`],
+  ['Очікується',E(sum(pr,net)),pr.length?`${pr.length} ${pl(pr.length,PL_DEAL)} в процесі`:'усі угоди завершені']].map(kpi).join('');
+ $('#split').innerHTML=PEOPLE.map(p=>`<div style="flex:${S.cfg.sh[p.id]};--c:${p.col};color:${p.fg}"><b>${p.name}</b>${S.cfg.sh[p.id]}%</div>`).join('');
+ $('#pcs').innerHTML=PEOPLE.map(p=>{const b=bal(p.id),mine=p.id===S.user;return `<article class="pc${mine?' mine':''}">
+  <div class="ph">${avatar(p)}<div><b>${p.name}${mine?' (ти)':''}</b><span>частка ${S.cfg.sh[p.id]}%</span></div></div>
+  <div class="big">${E(b.a)}</div><span class="mut" style="font-size:14px">на балансі зараз</span>
+  <dl><div><dt>Нараховано</dt><dd>${E(b.e)}</dd></div><div><dt>Виведено</dt><dd>${E(b.w)}</dd></div><div><dt>Очікується</dt><dd>${E(b.q)}</dd></div></dl>
+  ${mine?'<a class="lnk" href="#account">Відкрити кабінет</a>':''}</article>`}).join('');
+ $('#dchips').innerHTML=[{id:'all',name:'Усі сервери'},...S.bots].map(b=>`<button type="button" data-dbot="${b.id}" aria-pressed="${S.dbot===b.id}">${b.col?`<i class="dot" style="--c:${b.col}"></i>`:''}${esc(b.name)}</button>`).join('');
+ const list=all.filter(d=>S.dbot==='all'||d.bot===S.dbot).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+ $('#dtab').innerHTML=`<thead><tr><th>Дата</th><th>Замовлення</th><th>Сервер</th><th class="n">Голда</th><th class="n">Ціна за 1g</th><th class="n">Сума</th><th class="n">Комісія G2G</th><th class="n">Отримали</th><th>Статус</th></tr></thead><tbody>${
+  list.map(d=>`<tr class="${(S.flashD||[]).includes(d.id)?'flash':''}"><td>${dm(d.date)} <span class="mut">${d.time}</span></td><td>${d.src==='manual'?'<span class="tag">вручну</span>':'#'+esc(d.no)}</td><td>${botTag(d.bot)}</td><td class="n">${G(d.qty,{short:1})}</td><td class="n">${pf.format(d.price)}</td><td class="n">${E(gross(d))}</td><td class="n mut">${E(-fee(d))}</td><td class="n"><b>${E(net(d))}</b></td><td>${pill(d.status)}</td></tr>`).join('')
+  ||'<tr><td colspan="9" class="mut">Угод ще немає</td></tr>'}</tbody><tfoot><tr><td colspan="3">Разом</td><td class="n">${G(sum(list,d=>d.qty),{short:1})}</td><td></td><td class="n">${E(sum(list,gross))}</td><td class="n">${E(-sum(list,fee))}</td><td class="n">${E(sum(list,net))}</td><td></td></tr></tfoot>`;
+}
+function sync(){
+ const b=$('#sync');b.disabled=true;b.textContent='Підтягую з G2G…';
+ setTimeout(()=>{
+  const fin=proc();fin.forEach(d=>d.status='done');
+  const opts=[['pvp',90,.27],['pve',20,.31],['pvp',140,.26],['pvp',60,.28]],n=S.syncN++;
+  const add=[opts[(n*2)%4],opts[(n*2+1)%4]],tm=nowT();
+  const nw=add.map((a,i)=>({id:'d'+(S.seq++),no:String(1725140+S.seq*37),date:TODAY,time:tm,bot:S.bots.some(x=>x.id===a[0])?a[0]:S.bots[0].id,qty:a[1],price:a[2],status:i?'proc':'done',src:'g2g'}));
+  S.deals.push(...nw);S.synced=TODAY+' '+tm;S.flashD=nw.map(d=>d.id);
+  b.disabled=false;b.textContent='Оновити з G2G';
+  toast(`З G2G: ${nw.length} нові угоди${fin.length?`, ${fin.length} ${pl(fin.length,PL_DEAL)} завершено`:''}. Баланси оновлено.`);
+  render();
+ },1100);
+}
+function mdPrev(){
+ const q=num($('#md-qty').value),s=num($('#md-sum').value);
+ if(!(q>0&&s>0)){$('#md-prev').innerHTML='<p class="mut">Тут з’явиться ціна за 1g, комісія G2G і хто скільки отримає.</p>';return}
+ const n=s*(1-S.cfg.g2g/100);
+ $('#md-prev').innerHTML=`<dl><div><dt>Ціна за 1g</dt><dd>${pf.format(s/q)}</dd></div><div><dt>Комісія G2G</dt><dd>${E(-(s-n))}</dd></div><div><dt>Отримали</dt><dd>${E(n)}</dd></div>${PEOPLE.map(p=>`<div><dt>${p.name} ${S.cfg.sh[p.id]}%</dt><dd>${E(n*share(p.id))}</dd></div>`).join('')}</dl>`;
+}
+
+/* ---------- account ---------- */
+function rAcc(){
+ const p=me(),b=bal(p.id),np=S.pays.filter(x=>x.user===p.id).length;
+ $('#ah-av').innerHTML=avatar(p);$('#ah-name').textContent=p.name;
+ $('#ah-sub').textContent=`Частка ${S.cfg.sh[p.id]}% від того, що лишається після комісії G2G`;
+ $('#ah-k').innerHTML=[
+  ['Доступно до виводу',E(b.a),`≈ ${E(hand(b.a))} на руки після комісії виводу`],
+  ['Нараховано всього',E(b.e),'з завершених угод'],
+  ['Виведено',E(b.w),`${np} ${pl(np,['вивід','виводи','виводів'])}`],
+  ['Очікується',E(b.q),'з угод, які ще в процесі']].map(kpi).join('');
+ $('#wd-open').disabled=b.a<0.01;
+ const L=[...done().map(d=>({k:d.date+' '+d.time+' 0',date:d.date,txt:`${d.src==='manual'?'Угода, внесена вручну':'Угода #'+esc(d.no)} · ${esc(botOf(d.bot).name)} · ${nf.format(d.qty)}g`,v:net(d)*share(p.id)})),
+  ...S.pays.filter(x=>x.user===p.id).map(x=>({k:x.date+' '+x.time+' 1',date:x.date,id:x.id,txt:`Вивід · ${esc(x.method)} · на руки ${E(x.amt-x.fee)}, комісія ${E(x.fee)}`,v:-x.amt}))].sort((a,b)=>a.k.localeCompare(b.k));
+ let run=0;L.forEach(e=>e.bal=run+=e.v);L.reverse();
+ const P=proc().map(d=>`<tr class="pend"><td>${dm(d.date)}</td><td>Угода #${esc(d.no)} · ${esc(botOf(d.bot).name)} · ${nf.format(d.qty)}g <span class="pill wait">очікує</span></td><td class="n">${E(net(d)*share(p.id),1)}</td><td class="n">—</td></tr>`).join('');
+ $('#ltab').innerHTML=`<thead><tr><th>Дата</th><th>Операція</th><th class="n">Сума</th><th class="n">Баланс</th></tr></thead><tbody>${P}${L.map(e=>`<tr class="${e.id&&e.id===S.flash?'flash':''}"><td>${dm(e.date)}</td><td>${e.txt}</td><td class="n ${e.v<0?'neg':'pos'}"><b>${E(e.v,1)}</b></td><td class="n">${E(e.bal)}</td></tr>`).join('')||'<tr><td colspan="4" class="mut">Поки порожньо</td></tr>'}</tbody>`;
+ const d=done().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time)).pop();
+ if(!d){$('#steps').innerHTML='<p class="mut">З’явиться після першої завершеної угоди.</p>';return}
+ const g=gross(d),f=fee(d),n=net(d),m=n*share(p.id);
+ $('#steps').innerHTML=`<p class="hint" style="margin-bottom:10px">На прикладі останньої угоди: ${nf.format(d.qty)}g по ${pf.format(d.price)}</p>
+ <ol class="steps">
+  <li style="--w:100%"><span>Продаж на G2G</span><b>${E(g)}</b></li>
+  <li style="--w:${f/g*100}%;--c:#e2553f"><span>Комісія G2G ${S.cfg.g2g}%</span><b class="neg">${E(-f)}</b></li>
+  <li style="--w:${n/g*100}%"><span>Лишається команді</span><b>${E(n)}</b></li>
+  <li style="--w:${m/g*100}%;--c:${p.col}"><span>Твоя частка ${S.cfg.sh[p.id]}%</span><b>${E(m)}</b></li>
+ </ol>
+ <p class="hint" style="margin-top:12px">При виводі знімається ${S.cfg.wdp}% + ${E(S.cfg.wdf)}: із ${E(100)} на руки буде ${E(hand(100))}.</p>`;
+}
+function wdPrev(){
+ const x=num($('#wd-amt').value);
+ $('#wd-prev').innerHTML=!(x>0)?'<p class="mut">Вкажи суму, яку виводиш.</p>':`<dl><div><dt>Комісія виводу</dt><dd>${E(-wdFee(x))}</dd></div><div><dt>Отримаєш на руки</dt><dd>${E(hand(x))}</dd></div><div><dt>Лишиться на балансі</dt><dd>${E(bal(S.user).a-x)}</dd></div></dl>`;
+}
+
+/* ---------- shell ---------- */
+const VIEWS=['farm','deals','account'];
+const view=()=>{const h=location.hash.slice(1);return VIEWS.includes(h)?h:'farm'};
+function render(){
+ const lg=!S.logged;$('#login').hidden=!lg;$('#app').hidden=lg;
+ if(lg){$('#ppl').innerHTML=PEOPLE.map(p=>`<button type="button" data-as="${p.id}">${avatar(p)}<span>${p.name}<br><span>частка ${S.cfg.sh[p.id]}%</span></span></button>`).join('');return}
+ const v=view();
+ VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
+ $$('.tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.v===v?'page':'false'));
+ const p=me();
+ $('#me').innerHTML=`${avatar(p)}<span class="mn">${p.name}</span>`;
+ $('#as').innerHTML=PEOPLE.map(x=>`<button type="button" data-as="${x.id}">${avatar(x)}${x.name}${x.id===S.user?'<span class="chk">✓</span>':''}</button>`).join('');
+ $$('.ahv').forEach(e=>e.textContent=S.cfg.ah+'%');
+ ({farm:rFarm,deals:rDeals,account:rAcc})[v]();
+ if(S.flash||S.flashD)setTimeout(()=>{S.flash=null;S.flashD=null},2700);
+}
+let tt;
+function toast(msg,undo){
+ const t=$('#toast'),b=t.querySelector('button');
+ t.querySelector('span').textContent=msg;b.hidden=!undo;
+ b.onclick=()=>{undo();t.hidden=true;render()};
+ t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,6500);
+}
+const closeMenu=()=>{$('#menu').hidden=true;$('#me').setAttribute('aria-expanded','false')};
+function openCfg(){
+ const c=S.cfg;$('#c-ah').value=fmtIn(c.ah);$('#c-g2g').value=fmtIn(c.g2g);$('#c-wdp').value=fmtIn(c.wdp);$('#c-wdf').value=fmtIn(c.wdf);
+ $('#c-sh').innerHTML=PEOPLE.map(p=>`<label>${p.name}<input id="c-${p.id}" inputmode="decimal" value="${c.sh[p.id]}"></label>`).join('');
+ $('#c-err').textContent='';cfgSum();closeMenu();$('#dlg-cfg').showModal();
+}
+function cfgSum(){const s=sum(PEOPLE,p=>num($('#c-'+p.id).value)||0);$('#c-sum').textContent=`Разом: ${nf.format(s)}%${Math.abs(s-100)>0.001?' (має бути 100%)':''}`}
+
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button,a');
+ if(!e.target.closest('.who'))closeMenu();
+ if(!t)return;
+ const ds=t.dataset;
+ if(ds.as){S.user=ds.as;S.logged=true;closeMenu();render();return}
+ if(ds.close){t.closest('dialog').close();return}
+ if(ds.cfg||t.id==='gear'){openCfg();return}
+ if(ds.fbot){S.fbot=ds.fbot;render();return}
+ if(ds.dbot){S.dbot=ds.dbot;render();return}
+ if(ds.add){$('#f-bot').value=ds.add;clearF();const ex=S.farm.find(r=>r.bot===ds.add&&r.date===TODAY);if(ex)fillEdit(ex);else fPrev();$('#ef').scrollIntoView({behavior:smooth(),block:'start'});$('#f-bags').focus({preventScroll:true});return}
+ if(ds.edit){const r=S.farm.find(x=>x.id===ds.edit);if(r){fillEdit(r);$('#ef').scrollIntoView({behavior:smooth(),block:'start'});$('#f-bags').focus({preventScroll:true})}return}
+ if(ds.del){const i=S.farm.findIndex(x=>x.id===ds.del);if(i<0)return;const old=S.farm[i];S.farm.splice(i,1);toast(`Запис ${botOf(old.bot).name} за ${dm(old.date)} видалено`,()=>S.farm.splice(i,0,old));render();return}
+ if(t.id==='me'){const m=$('#menu');m.hidden=!m.hidden;t.setAttribute('aria-expanded',String(!m.hidden));return}
+ if(t.closest('#menu')&&t.tagName==='A'){closeMenu();return}
+ if(t.id==='addbot'){$('#nb-name').value='';$('#nb-vm').value='';$('#nb-err').textContent='';$('#dlg-bot').showModal();return}
+ if(t.id==='f-clr'){clearF();fPrev();return}
+ if(t.id==='sync'){sync();return}
+ if(t.id==='md-open'){fillSel('#md-bot');$('#md-date').value=TODAY;$('#md-qty').value='';$('#md-sum').value='';$('#md-st').value='done';$('#md-err').textContent='';mdPrev();$('#dlg-deal').showModal();return}
+ if(t.id==='wd-open'){const b=bal(S.user);$('#wd-av').textContent=`Доступно: ${E(b.a)}`;$('#wd-amt').value=fmtIn(Math.floor(b.a*100)/100);$('#wd-err').textContent='';wdPrev();$('#dlg-wd').showModal();return}
+ if(t.id==='logout'){S.logged=false;closeMenu();render();return}
+ if(t.id==='reset'){const u=S.user;S=seed();S.user=u;closeMenu();toast('Тестові дані повернуто до початкових');render();return}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu()});
+function fillEdit(r){$('#f-bot').value=r.bot;$('#f-date').value=r.date;$('#f-bags').value=fmtIn(r.bags);$('#f-sale').value=fmtIn(r.sale);$('#f-pend').value=fmtIn(r.pend);$('#f-note').value=r.note||'';$('#f-err').textContent='';fPrev()}
+
+$('#ef').addEventListener('input',fPrev);
+$('#ef').addEventListener('change',fPrev);
+$('#ef').addEventListener('submit',e=>{
+ e.preventDefault();const f=readF();
+ if(isNaN(f.bags)||f.bags<0){$('#f-err').textContent='Вкажи золото в сумках';$('#f-bags').focus();return}
+ const i=S.farm.findIndex(r=>r.bot===f.bot&&r.date===f.date),old=i>=0?S.farm[i]:null;
+ const rec={...f,bags:r4(f.bags),sale:r4(f.sale),pend:r4(f.pend),id:old?old.id:'f'+(S.seq++)};
+ if(old)S.farm[i]=rec;else S.farm.push(rec);
+ S.flash=rec.id;clearF();
+ const nx=S.bots.find(x=>!S.farm.some(r=>r.bot===x.id&&r.date===TODAY));if(nx)$('#f-bot').value=nx.id;
+ toast(`Запис ${botOf(f.bot).name} за ${dm(f.date)} ${old?'оновлено':'збережено'}`,()=>{const j=S.farm.findIndex(r=>r.id===rec.id);if(j<0)return;if(old)S.farm[j]=old;else S.farm.splice(j,1)});
+ render();
+});
+$('#md-f').addEventListener('input',mdPrev);
+$('#md-f').addEventListener('submit',e=>{
+ e.preventDefault();const q=num($('#md-qty').value),s=num($('#md-sum').value);
+ if(!(q>0&&s>0)){$('#md-err').textContent='Вкажи кількість голди і суму продажу';return}
+ const d={id:'d'+(S.seq++),no:'',date:$('#md-date').value||TODAY,time:nowT(),bot:$('#md-bot').value,qty:r4(q),price:s/q,status:$('#md-st').value,src:'manual'};
+ S.deals.push(d);S.flashD=[d.id];$('#dlg-deal').close();
+ toast(`Угоду на ${E(s)} додано`,()=>{S.deals=S.deals.filter(x=>x.id!==d.id)});render();
+});
+$('#wd-f').addEventListener('input',wdPrev);
+$('#wd-f').addEventListener('submit',e=>{
+ e.preventDefault();const x=num($('#wd-amt').value),b=bal(S.user);
+ if(!(x>0)){$('#wd-err').textContent='Вкажи суму';return}
+ if(x>b.a+0.001){$('#wd-err').textContent=`Це більше, ніж є на балансі (${E(b.a)})`;return}
+ const p={id:'p'+(S.seq++),user:S.user,date:TODAY,time:nowT(),amt:r2(x),fee:r2(wdFee(x)),method:$('#wd-m').value};
+ S.pays.push(p);S.flash=p.id;$('#dlg-wd').close();
+ toast(`Вивід ${E(p.amt)} записано, баланс оновлено`,()=>{S.pays=S.pays.filter(y=>y.id!==p.id)});render();
+});
+$('#cfg-f').addEventListener('input',cfgSum);
+$('#cfg-f').addEventListener('submit',e=>{
+ e.preventDefault();
+ const v={ah:num($('#c-ah').value),g2g:num($('#c-g2g').value),wdp:num($('#c-wdp').value),wdf:num($('#c-wdf').value)};
+ const sh=Object.fromEntries(PEOPLE.map(p=>[p.id,num($('#c-'+p.id).value)]));
+ if([...Object.values(v),...Object.values(sh)].some(x=>isNaN(x)||x<0)||v.ah>=100||v.g2g>=100){$('#c-err').textContent='Перевір числа: усі мають бути від 0, комісії менше 100%';return}
+ if(Math.abs(sum(Object.values(sh),x=>x)-100)>0.001){$('#c-err').textContent='Частки разом мають давати 100%';return}
+ const old=S.cfg;S.cfg={...v,sh};$('#dlg-cfg').close();
+ toast('Налаштування збережено, усе перераховано',()=>{S.cfg=old});render();
+});
+$('#nb-f').addEventListener('submit',e=>{
+ e.preventDefault();const name=$('#nb-name').value.trim();
+ if(!name){$('#nb-err').textContent='Вкажи сервер і фракцію';return}
+ const b={id:'b'+(S.seq++),name,vm:$('#nb-vm').value.trim(),col:PAL[(S.bots.length-2+PAL.length)%PAL.length]};
+ S.bots.push(b);$('#dlg-bot').close();$('#f-bot').value='';fillSel('#f-bot');$('#f-bot').value=b.id;
+ toast(`Бота ${name} додано`,()=>{S.bots=S.bots.filter(x=>x.id!==b.id);S.farm=S.farm.filter(r=>r.bot!==b.id)});render();
+});
+window.addEventListener('hashchange',()=>{closeMenu();render();window.scrollTo(0,0)});
+
+const start=d=>{S=d&&d.farm&&d.cfg?d:seed();$('#f-date').value=TODAY;render()};
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
