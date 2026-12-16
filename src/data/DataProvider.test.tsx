@@ -7,7 +7,7 @@ import * as api from './api';
 vi.mock('./api', () => ({ loadAll: vi.fn() }));
 const loadAll = vi.mocked(api.loadAll);
 
-const empty: api.AllData = { profiles: [], lines: [], bots: [], farm: [], deals: [], expenses: [], periods: [] };
+const empty: api.AllData = { profiles: [], lines: [], bots: [], farm: [], deals: [], expenses: [], payouts: [], periods: [] };
 
 function Probe() {
   const { data } = useData();

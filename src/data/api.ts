@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import { fetchAll } from './paging';
-import type { Bot, Deal, Expense, FarmEntry, Line, Profile, SharePeriod } from '../lib/types';
+import type { Bot, Deal, Expense, FarmEntry, Line, Payout, Profile, SharePeriod } from '../lib/types';
 
 export interface AllData {
   profiles: Profile[];
@@ -9,6 +9,7 @@ export interface AllData {
   farm: FarmEntry[];
   deals: Deal[];
   expenses: Expense[];
+  payouts: Payout[];
   periods: SharePeriod[];
 }
 
@@ -30,7 +31,8 @@ const must = <T>({ data, error }: Res<T>): T => {
 const n = (v: unknown): number => (v == null ? 0 : Number(v));
 const toFarm = (r: any): FarmEntry => ({ ...r, gold_per_hour: n(r.gold_per_hour), hours: n(r.hours), note: r.note ?? '' });
 const toDeal = (r: any): Deal => ({ ...r, gold_qty: n(r.gold_qty), amount_eur: n(r.amount_eur) });
-const toExpense = (r: any): Expense => ({ ...r, amount_eur: n(r.amount_eur), note: r.note ?? '' });
+const toExpense = (r: any): Expense => ({ ...r, amount_eur: n(r.amount_eur), note: r.note ?? '', payout_id: r.payout_id ?? null });
+const toPayout = (r: any): Payout => ({ ...r, amount_eur: n(r.amount_eur), note: r.note ?? '' });
 const toProfile = (r: any): Profile => ({ ...r, tax_pct: r.tax_pct == null ? null : n(r.tax_pct) });
 const toPeriod = (r: any): SharePeriod => ({
   id: r.id,
@@ -40,13 +42,14 @@ const toPeriod = (r: any): SharePeriod => ({
 
 export async function loadAll(): Promise<AllData> {
   // Every list is read page by page with a stable order, so nothing is cut off at the API's 1000-row limit.
-  const [profiles, lines, bots, farm, deals, expenses, periods] = await Promise.all([
+  const [profiles, lines, bots, farm, deals, expenses, payouts, periods] = await Promise.all([
     supabase.from('profiles').select('*').order('slug'),
     supabase.from('lines').select('*'),
     fetchAll<any>((a, b) => supabase.from('bots').select('*').order('created_at').order('name').order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('farm_entries').select('*').order('date', { ascending: false }).order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('deals').select('*').order('occurred_at', { ascending: false }).order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('expenses').select('*').order('date', { ascending: false }).order('id').range(a, b)),
+    fetchAll<any>((a, b) => supabase.from('payouts').select('*').order('date', { ascending: false }).order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('share_periods').select('id, starts_on, share_period_parts(profile_id, pct)').order('starts_on').range(a, b)),
   ]);
   return {
@@ -56,6 +59,7 @@ export async function loadAll(): Promise<AllData> {
     farm: farm.map(toFarm),
     deals: deals.map(toDeal),
     expenses: expenses.map(toExpense),
+    payouts: payouts.map(toPayout),
     periods: periods.map(toPeriod),
   };
 }
@@ -94,9 +98,23 @@ export async function deleteRow(table: Table, id: string): Promise<Record<string
   return must(await supabase.from(table).delete().eq('id', id).select().single());
 }
 
-/** Puts a deleted row back with the same id. */
+/** Puts a deleted row back with the same id. An expense's payout link is set only through payouts, so it is left out. */
 export async function restoreRow(table: Table, row: Record<string, unknown>): Promise<void> {
-  must(await supabase.from(table).insert(row));
+  const { payout_id: _link, ...rest } = row;
+  must(await supabase.from(table).insert(table === 'expenses' ? rest : row));
+}
+
+export type PayoutInput = { id?: string; date: string; amount_eur: number; note: string; expense_ids: string[] };
+
+/** Records or updates a payout and the expenses it returns (owner only). Saving a deleted payout's id brings it back. */
+export async function savePayout(p: PayoutInput): Promise<string> {
+  return must(await supabase.rpc('save_payout', { p_id: p.id ?? null, p_date: p.date, p_amount: p.amount_eur, p_note: p.note, p_expense_ids: p.expense_ids }));
+}
+
+/** Deletes a payout (its expenses wait again) and returns it, for Undo through savePayout. */
+export async function deletePayout(id: string): Promise<Required<PayoutInput>> {
+  const r: any = must(await supabase.rpc('delete_payout', { p_id: id }));
+  return { id: r.id, date: r.date, amount_eur: n(r.amount_eur), note: r.note ?? '', expense_ids: r.expense_ids ?? [] };
 }
 
 export async function addBot(b: Pick<Bot, 'line_id' | 'name' | 'vm' | 'color'>): Promise<Bot> {

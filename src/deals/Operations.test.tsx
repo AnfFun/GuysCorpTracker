@@ -8,8 +8,8 @@ const data: AllData = baseData();
 const deal = (id: string, date: string, amt: number) => ({ id, bot_id: PVP, occurred_at: `${date}T10:00:00Z`, gold_qty: 100, amount_eur: amt, status: 'done' as const, source: 'manual' as const, created_by: V });
 data.deals.push(deal('d1', '2026-12-12', 11), deal('d2', '2026-12-13', 6.8));
 data.expenses.push(
-  { id: 'x1', date: '2026-12-12', amount_eur: 5, kind: 'sub', note: 'Bot subscription', paid_by: M, created_by: M },
-  { id: 'x2', date: '2026-12-13', amount_eur: 5, kind: 'other', note: 'Electricity', paid_by: null, created_by: M },
+  { id: 'x1', date: '2026-12-12', amount_eur: 5, kind: 'sub', note: 'Bot subscription', paid_by: M, payout_id: null, created_by: M },
+  { id: 'x2', date: '2026-12-13', amount_eur: 5, kind: 'other', note: 'Electricity', paid_by: null, payout_id: null, created_by: M },
 );
 vi.mock('../data/api', () => ({ deleteRow: vi.fn(), restoreRow: vi.fn(), saveExpense: vi.fn() }));
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload: vi.fn() }) }));

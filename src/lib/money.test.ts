@@ -12,7 +12,7 @@ const deal = (date: string, qty: number, amt: number, status: Deal['status'] = '
   status, source: 'manual', created_by: V,
 });
 const exp = (date: string, amt: number): Expense => ({
-  id: 'x' + n++, date, amount_eur: amt, kind: 'sub', note: '', paid_by: M, created_by: M,
+  id: 'x' + n++, date, amount_eur: amt, kind: 'sub', note: '', paid_by: M, payout_id: null, created_by: M,
 });
 const entry = (bot: string, date: string, gph: number, hrs: number): FarmEntry => ({
   id: 'f' + n++, bot_id: bot, date, gold_per_hour: gph, hours: hrs, note: '', created_by: M, updated_by: null,

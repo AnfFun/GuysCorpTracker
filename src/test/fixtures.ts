@@ -21,5 +21,6 @@ export const baseData = (): AllData => ({
   farm: [],
   deals: [],
   expenses: [],
+  payouts: [],
   periods: [{ id: 'p1', starts_on: '2026-01-01', parts: { [V]: 50, [M]: 25, [B]: 25 } }],
 });

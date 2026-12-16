@@ -2,9 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { supabase } from '../lib/supabase';
-import { deleteBot, deleteRow, loadAll, restoreRow, saveDeal, saveFarmEntry } from './api';
+import { deleteBot, deletePayout, deleteRow, loadAll, restoreRow, saveDeal, saveExpense, saveFarmEntry, savePayout } from './api';
 
 const PVP = '00000000-0000-4000-8000-0000000000b1';
+const VLAD = '00000000-0000-4000-8000-000000000001';
+const payoutIds: string[] = [];
 const password = /one local test password: (\S+)/.exec(readFileSync('supabase/seed.sql', 'utf8'))![1];
 
 beforeAll(async () => {
@@ -12,6 +14,8 @@ beforeAll(async () => {
   if (error) throw error;
 });
 afterAll(async () => {
+  for (const id of payoutIds) await deletePayout(id).catch(() => undefined);
+  await supabase.from('expenses').delete().eq('note', 'int-payout');
   await supabase.from('deals').delete().eq('bot_id', PVP);
   await supabase.from('farm_entries').delete().eq('bot_id', PVP);
   await supabase.auth.signOut();
@@ -44,4 +48,32 @@ test('loadAll returns numbers and share periods with their parts', async () => {
   expect(all.profiles.map((p) => p.slug).sort()).toEqual(['bogdan', 'max', 'vlad']);
   const first = all.periods.find((p) => p.starts_on === '2026-01-01')!;
   expect(Object.values(first.parts).sort()).toEqual([25, 25, 50]);
+});
+
+test('a payout marks the picked expense returned, and undo after delete re-links it', async () => {
+  const x = await saveExpense({ date: '2026-12-03', amount_eur: 5, kind: 'sub', note: 'int-payout', paid_by: VLAD });
+  const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', expense_ids: [x.id] });
+  payoutIds.push(id);
+  let all = await loadAll();
+  expect(all.payouts.find((p) => p.id === id)).toMatchObject({ id, amount_eur: 50, date: '2026-12-04' });
+  expect(all.expenses.find((e) => e.id === x.id)?.payout_id).toBe(id);
+
+  const gone = await deletePayout(id);
+  expect(gone).toMatchObject({ id, amount_eur: 50, date: '2026-12-04', note: '', expense_ids: [x.id] });
+  all = await loadAll();
+  expect(all.payouts.some((p) => p.id === id)).toBe(false);
+  expect(all.expenses.find((e) => e.id === x.id)?.payout_id).toBeNull();
+
+  await savePayout(gone);
+  all = await loadAll();
+  expect(all.payouts.find((p) => p.id === id)).toMatchObject({ id, amount_eur: 50 });
+  expect(all.expenses.find((e) => e.id === x.id)?.payout_id).toBe(id);
+});
+
+test('a deleted expense comes back after undo', async () => {
+  const x = await saveExpense({ date: '2026-12-05', amount_eur: 7, kind: 'other', note: 'int-payout', paid_by: VLAD });
+  const gone = await deleteRow('expenses', x.id);
+  expect((await loadAll()).expenses.some((e) => e.id === x.id)).toBe(false);
+  await restoreRow('expenses', gone);
+  expect((await loadAll()).expenses.find((e) => e.id === x.id)).toMatchObject({ amount_eur: 7, paid_by: VLAD, payout_id: null });
 });
