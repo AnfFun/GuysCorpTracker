@@ -37,7 +37,7 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
     })),
     ...data.expenses.map((x) => ({
       key: x.date + 'T99' + x.id, date: x.date, income: false, amount: -x.amount_eur, expense: x,
-      text: `${x.note || KIND[x.kind]} (${x.paid_by ? by(x.paid_by) : 'G2G money'})`,
+      text: `${x.note || KIND[x.kind]} (${by(x.paid_by)})`,
       sub: `${KIND[x.kind]} · entered by ${by(x.created_by)}`,
     })),
   ].sort((a, b) => b.key.localeCompare(a.key));

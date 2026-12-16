@@ -10,7 +10,6 @@ import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
 
 export const KIND: Record<ExpenseKind, string> = { sub: 'Subscription', inv: 'Investment', fee: 'G2G payout fee', other: 'Other' };
-const TEAM = 'team';
 
 export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expense: Expense | null; onClose: () => void }) {
   const { data, reload } = useData();
@@ -21,7 +20,8 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
   const [amt, setAmt] = useState('');
   const [date, setDate] = useState(today);
   const [kind, setKind] = useState<ExpenseKind>('sub');
-  const [by, setBy] = useState<string>(TEAM);
+  const people = ordered(data.profiles);
+  const [by, setBy] = useState<string>('');
   const [err, setErr] = useState('');
 
   useEffect(() => {
@@ -30,7 +30,7 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
     setAmt(expense ? String(expense.amount_eur) : '');
     setDate(expense?.date ?? today);
     setKind(expense?.kind ?? 'sub');
-    setBy(expense ? expense.paid_by ?? TEAM : me?.id ?? TEAM);
+    setBy(expense?.paid_by ?? me?.id ?? people[0]?.id ?? '');
     setErr('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, expense?.id]);
@@ -40,7 +40,7 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
     const n = parseNum(amt);
     if (!note.trim()) return setErr('Say what the money was for.');
     if (!(n > 0)) return setErr('Enter the amount.');
-    const row = { note: note.trim(), amount_eur: Math.round(n * 100) / 100, date, kind, paid_by: by === TEAM ? null : by };
+    const row = { note: note.trim(), amount_eur: Math.round(n * 100) / 100, date, kind, paid_by: by };
     try {
       const saved = await saveExpense(expense ? { id: expense.id, ...row } : row);
       await reload();
@@ -59,7 +59,7 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
     <Dialog open={open} onClose={onClose}>
       <form className="dlg" onSubmit={submit} noValidate>
         <h2>{expense ? 'Edit expense' : 'New expense'}</h2>
-        <p className="hint">Subscriptions, accounts, servers and other money spent on the project. It comes off the top before the split.</p>
+        <p className="hint">Money someone paid from his own pocket. It shows as “+ invested” under his share and is returned when Vlad picks it in a payout.</p>
         <label>What for<input autoComplete="off" placeholder="e.g. Bot subscription, January" value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <div className="g2">
           <label>Amount, €<input inputMode="decimal" autoComplete="off" placeholder="24.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
@@ -74,8 +74,7 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
           </label>
           <label>Paid by
             <select value={by} onChange={(e) => setBy(e.target.value)}>
-              {ordered(data.profiles).map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
-              <option value={TEAM}>G2G money</option>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
             </select>
           </label>
         </div>

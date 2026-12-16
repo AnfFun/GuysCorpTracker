@@ -56,8 +56,8 @@ export interface Expense {
   amount_eur: number;
   kind: ExpenseKind;
   note: string;
-  /** Profile id of the partner who paid, or null when paid from G2G money. */
-  paid_by: string | null;
+  /** Profile id of the partner who paid it from his own pocket. */
+  paid_by: string;
   /** The payout that returned this expense to whoever paid it; null while it waits. */
   payout_id: string | null;
   created_by: string | null;
