@@ -15,3 +15,10 @@
 .rd.sm{width:28px;height:28px;border-width:2px;font-size:13px;cursor:default}
 .sh .act{display:flex;align-items:center;gap:6px}
 #ftab{min-width:780px}
+#dtab{min-width:640px}
+@media(max-width:640px){
+ #dtab{min-width:0}
+ #dtab tbody td:nth-child(5){display:none}
+ #dtab tbody td:nth-child(6){grid-area:2/2;justify-self:end}
+ #dtab tfoot td:nth-child(4){display:none}
+}

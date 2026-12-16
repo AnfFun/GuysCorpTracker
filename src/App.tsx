@@ -4,14 +4,11 @@ import { AuthProvider } from './auth/AuthProvider';
 import { LoginPage } from './auth/LoginPage';
 import { RequireAuth } from './auth/RequireAuth';
 import { DataProvider } from './data/DataProvider';
+import { DealsPage } from './deals/DealsPage';
 import { FarmPage } from './farm/FarmPage';
 import { ProfilePage } from './profile/ProfilePage';
 import { Shell } from './shell/Shell';
 import { ToastProvider } from './shell/Toast';
-
-function Placeholder({ title }: { title: string }) {
-  return <div className="vh"><h1>{title}</h1></div>;
-}
 
 const signedIn = (el: ReactNode) => (
   <RequireAuth>
@@ -28,7 +25,7 @@ export function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/farm" element={signedIn(<FarmPage />)} />
-          <Route path="/deals" element={signedIn(<Placeholder title="G2G deals" />)} />
+          <Route path="/deals" element={signedIn(<DealsPage />)} />
           <Route path="/profile" element={signedIn(<ProfilePage />)} />
           <Route path="*" element={<Navigate to="/farm" replace />} />
         </Routes>
