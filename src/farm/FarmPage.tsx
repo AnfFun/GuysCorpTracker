@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useData } from '../data/DataProvider';
 import { addDays, kyivToday } from '../lib/dates';
-import { one, plural, pricePerGold, eur, rel, shortN } from '../lib/format';
-import { avgPricePerGold, earn, farmTotals } from '../lib/money';
+import { one, plural, rel, shortN } from '../lib/format';
+import { earn, farmTotals } from '../lib/money';
 import { periodRange, type Period } from '../lib/period';
 import { Gold } from '../ui/Gold';
 import { Icon } from '../ui/Icon';
@@ -31,7 +31,6 @@ export function FarmPage() {
 
   const lastDate = data.farm.reduce((m, e) => (e.date > m ? e.date : m), '');
   const week = farmTotals(data.farm, weekFrom);
-  const price = avgPricePerGold(data.deals, today);
   const lineName = data.lines[0]?.name ?? 'WoWForever';
 
   const logToday = () => {
@@ -68,8 +67,7 @@ export function FarmPage() {
             <b>Line, 7 days</b>
             <strong>≈ <Gold value={week.gold} short /></strong>
             <small>
-              {one(week.hours)} h · {week.hours ? one(week.gold / week.hours) : 0} g/h on average<br />
-              {price ? <>≈ {eur(week.gold * price)} at {pricePerGold(price)} per 1g</> : 'no deals in the last 30 days to price it'}
+              {one(week.hours)} h · {week.hours ? one(week.gold / week.hours) : 0} g/h on average
             </small>
           </li>
         </ol>

@@ -1,4 +1,3 @@
-import { addDays, kyivDateOf } from './dates';
 import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const sum = <T>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0);
@@ -9,14 +8,6 @@ export const earn = (e: Pick<FarmEntry, 'gold_per_hour' | 'hours'>): number => (
 export const farmTotals = (entries: FarmEntry[], since: string, botId?: string): { gold: number; hours: number } => {
   const rows = entries.filter((e) => e.date >= since && (botId == null || e.bot_id === botId));
   return { gold: sum(rows, earn), hours: sum(rows, (e) => e.hours || 0) };
-};
-
-/** Euros per 1g over the last 30 days, from deals that name a gold amount. */
-export const avgPricePerGold = (deals: Deal[], today: string): number => {
-  const from = addDays(today, -30);
-  const rows = deals.filter((d) => d.gold_qty > 0 && kyivDateOf(d.occurred_at) >= from);
-  const qty = sum(rows, (d) => d.gold_qty);
-  return qty ? sum(rows, (d) => d.amount_eur) / qty : 0;
 };
 
 export const doneDeals = (deals: Deal[]) => deals.filter((d) => d.status === 'done');

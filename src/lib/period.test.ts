@@ -35,20 +35,20 @@ const deal = (id: string, at: string, gold: number, amt: number, status: Deal['s
 });
 const payout = (id: string, date: string, amt: number): Payout => ({ id, date, amount_eur: amt, fee_pct: null, fee_fixed_eur: null, note: '', created_by: null });
 
-test('deals by month: count, gold, euros, price per 1g and payouts, newest month first, by Kyiv date', () => {
+test('deals by month: count, gold, euros and payouts, newest month first, by Kyiv date', () => {
   const rows = dealsByMonth(
     [deal('a', '2026-12-02T10:00:00Z', 1000, 100), deal('b', '2026-12-10T10:00:00Z', 1000, 120), deal('c', '2026-11-30T22:30:00Z', 500, 50), deal('d', '2026-12-11T10:00:00Z', 9, 9, 'in_progress')],
     [payout('p', '2026-12-15', 150)],
   );
   expect(rows).toEqual([
-    { month: '2026-12', deals: 3, gold: 2500, earned: 270, perGold: 0.108, paidOut: 150 },
+    { month: '2026-12', deals: 3, gold: 2500, earned: 270, paidOut: 150 },
   ]);
 });
 
 test('deals by month keeps months that only have payouts', () => {
   const rows = dealsByMonth([deal('a', '2026-11-02T10:00:00Z', 100, 10)], [payout('p', '2026-12-01', 5)]);
   expect(rows.map((r) => r.month)).toEqual(['2026-12', '2026-11']);
-  expect(rows[0]).toEqual({ month: '2026-12', deals: 0, gold: 0, earned: 0, perGold: 0, paidOut: 5 });
+  expect(rows[0]).toEqual({ month: '2026-12', deals: 0, gold: 0, earned: 0, paidOut: 5 });
 });
 
 const entry = (date: string, gph: number, hrs: number): FarmEntry => ({ id: date + gph, bot_id: 'pvp', date, gold_per_hour: gph, hours: hrs, note: '', created_by: null, updated_by: null });
@@ -61,10 +61,10 @@ test('farm by month: gold, hours and gold per hour, newest month first', () => {
   ]);
 });
 
-test('deal stats for a period: earned, gold sold, deal count and price per 1g', () => {
+test('deal stats for a period: earned, gold sold and deal count', () => {
   const deals = [deal('a', '2026-12-02T10:00:00Z', 1000, 100), deal('b', '2026-11-10T10:00:00Z', 1000, 120)];
-  expect(dealStats(deals, { from: '2026-12-01', to: '2026-12-31' })).toEqual({ earned: 100, gold: 1000, deals: 1, perGold: 0.1 });
-  expect(dealStats(deals, { from: null, to: null })).toEqual({ earned: 220, gold: 2000, deals: 2, perGold: 0.11 });
+  expect(dealStats(deals, { from: '2026-12-01', to: '2026-12-31' })).toEqual({ earned: 100, gold: 1000, deals: 1 });
+  expect(dealStats(deals, { from: null, to: null })).toEqual({ earned: 220, gold: 2000, deals: 2 });
 });
 
 test('farm stats for a period: gold, hours, gold per hour, and per bot', () => {

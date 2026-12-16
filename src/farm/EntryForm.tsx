@@ -2,8 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { deleteRow, saveFarmEntry } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
-import { dm, eur, parseNum, shortN } from '../lib/format';
-import { avgPricePerGold } from '../lib/money';
+import { dm, parseNum, shortN } from '../lib/format';
 import type { FarmEntry } from '../lib/types';
 import { useToast } from '../shell/Toast';
 import { Gold } from '../ui/Gold';
@@ -66,7 +65,6 @@ export function EntryForm({ focus }: { focus: Focus | null }) {
   const ex = existing(bot, date);
   const g = parseNum(gph), h = parseNum(hrs);
   const bad = !(g >= 0) || !(h >= 0) || h > 24;
-  const price = avgPricePerGold(data.deals, today);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -130,7 +128,6 @@ export function EntryForm({ focus }: { focus: Focus | null }) {
         ) : (
           <dl>
             <div><dt>≈ Gold earned</dt><dd><Gold value={g * h} short /></dd></div>
-            <div><dt>≈ In euro</dt><dd>{eur(g * h * price)}</dd></div>
           </dl>
         )}
       </div>

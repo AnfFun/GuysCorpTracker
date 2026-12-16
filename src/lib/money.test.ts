@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { avgPricePerGold, currentPeriod, earn, farmTotals, g2g, invested, payoutBreakdown, payoutSplit, sharesOf, withdrawalFee } from './money';
+import { currentPeriod, earn, farmTotals, g2g, invested, payoutBreakdown, payoutSplit, sharesOf, withdrawalFee } from './money';
 import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const V = 'id-vlad', M = 'id-max', B = 'id-bogdan';
@@ -27,13 +27,6 @@ test('farmTotals sums entries on or after a date, optionally for one bot', () =>
   const rows = [entry('pvp', '2026-12-09', 10, 10), entry('pvp', '2026-12-10', 10, 2), entry('pve', '2026-12-11', 3, 5)];
   expect(farmTotals(rows, '2026-12-10')).toEqual({ gold: 35, hours: 7 });
   expect(farmTotals(rows, '2026-12-10', 'pve')).toEqual({ gold: 15, hours: 5 });
-});
-
-test('avgPricePerGold uses deals of the last 30 days with gold', () => {
-  const today = '2026-12-16';
-  const deals = [deal('2026-12-15', 100, 11), deal('2026-12-01', 50, 5), deal('2026-11-01', 1000, 1)];
-  expect(avgPricePerGold(deals, today)).toBeCloseTo(16 / 150, 10);
-  expect(avgPricePerGold([], today)).toBe(0);
 });
 
 test('currentPeriod is the latest period that has started', () => {

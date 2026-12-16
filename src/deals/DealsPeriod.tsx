@@ -1,6 +1,6 @@
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
-import { eur, int, pricePerGold } from '../lib/format';
+import { eur, int } from '../lib/format';
 import { dealStats, periodLabel, periodRange, type Period } from '../lib/period';
 import { PeriodPicker } from '../ui/PeriodPicker';
 
@@ -15,7 +15,6 @@ export function DealsPeriod({ period, onChange }: { period: Period; onChange: (p
         <div><dt>Earned</dt><dd>{eur(s.earned)}</dd></div>
         <div><dt>Sold</dt><dd>{int(s.gold)}g</dd></div>
         <div><dt>Deals</dt><dd>{s.deals}</dd></div>
-        <div><dt>Per 1g</dt><dd>{s.gold ? pricePerGold(s.perGold) : '—'}</dd></div>
       </dl>
     </div>
   );

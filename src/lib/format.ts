@@ -17,13 +17,11 @@ export const goldParts = (x: number): { sign: '' | '−'; g: number; s: number; 
 const ef = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', currencyDisplay: 'narrowSymbol' });
 const nf0 = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
-const pf = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 4 });
 
 export const eur = (x: number, signed = false): string =>
   (signed && x >= 0.005 ? '+' : '') + nsp(ef.format(Math.abs(x) < 0.005 ? 0 : x));
 
 export const eurParts = (x: number) => ef.formatToParts(x).map((p) => ({ type: p.type, value: nsp(p.value) }));
-export const pricePerGold = (x: number): string => nsp(pf.format(x));
 export const int = (x: number): string => nsp(nf0.format(x));
 export const one = (x: number): string => nsp(nf1.format(x));
 

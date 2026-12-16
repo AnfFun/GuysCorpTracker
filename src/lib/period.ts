@@ -59,14 +59,13 @@ export interface DealMonth {
   deals: number;
   gold: number;
   earned: number;
-  perGold: number;
   paidOut: number;
 }
 
 /** Completed deals and payouts summed per Kyiv month, newest first. */
 export const dealsByMonth = (deals: Deal[], payouts: Payout[]): DealMonth[] => {
   const rows = new Map<string, DealMonth>();
-  const row = (month: string) => rows.get(month) ?? rows.set(month, { month, deals: 0, gold: 0, earned: 0, perGold: 0, paidOut: 0 }).get(month)!;
+  const row = (month: string) => rows.get(month) ?? rows.set(month, { month, deals: 0, gold: 0, earned: 0, paidOut: 0 }).get(month)!;
   for (const d of doneDeals(deals)) {
     const r = row(kyivDateOf(d.occurred_at).slice(0, 7));
     r.deals += 1;
@@ -75,7 +74,7 @@ export const dealsByMonth = (deals: Deal[], payouts: Payout[]): DealMonth[] => {
   }
   for (const p of payouts) row(p.date.slice(0, 7)).paidOut += p.amount_eur;
   return [...rows.values()]
-    .map((r) => ({ ...r, earned: Math.round(r.earned * 100) / 100, perGold: r.gold ? r.earned / r.gold : 0 }))
+    .map((r) => ({ ...r, earned: Math.round(r.earned * 100) / 100 }))
     .sort((a, b) => b.month.localeCompare(a.month));
 };
 
@@ -98,12 +97,12 @@ export const farmByMonth = (entries: FarmEntry[]): FarmMonth[] => {
   return [...rows.values()].map((r) => ({ ...r, gph: r.hours ? r.gold / r.hours : 0 })).sort((a, b) => b.month.localeCompare(a.month));
 };
 
-/** Completed deals in a period: euros earned, gold sold, how many, and the price per 1g. */
+/** Completed deals in a period: euros earned, gold sold and how many. No price per 1g: commissions differ by buyer. */
 export const dealStats = (deals: Deal[], r: Range) => {
   const rows = doneDeals(deals).filter((d) => inRange(kyivDateOf(d.occurred_at), r));
   const earned = Math.round(rows.reduce((s, d) => s + d.amount_eur, 0) * 100) / 100;
   const gold = rows.reduce((s, d) => s + d.gold_qty, 0);
-  return { earned, gold, deals: rows.length, perGold: gold ? earned / gold : 0 };
+  return { earned, gold, deals: rows.length };
 };
 
 /** Farm entries in a period: gold, hours, gold per hour, and gold and hours per bot. */

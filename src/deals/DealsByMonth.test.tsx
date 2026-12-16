@@ -15,10 +15,10 @@ vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, re
 
 const cells = (month: string) => [...screen.getByText(month).closest('tr')!.querySelectorAll('td')].map((td) => td.textContent);
 
-test('each month shows deals, gold sold, euros earned, price per 1g and payouts, newest first', () => {
+test('each month shows deals, gold sold, euros earned and payouts, newest first', () => {
   render(<DealsByMonth onPick={() => {}} />);
-  expect(cells('Dec 2026')).toEqual(['Dec 2026', '1', '1,000g', '€100.00', '€0.10', '€150.00']);
-  expect(cells('Nov 2026')).toEqual(['Nov 2026', '1', '500g', '€60.00', '€0.12', '—']);
+  expect(cells('Dec 2026')).toEqual(['Dec 2026', '1', '1,000g', '€100.00', '€150.00']);
+  expect(cells('Nov 2026')).toEqual(['Nov 2026', '1', '500g', '€60.00', '—']);
   const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => r.querySelector('td')!.textContent);
   expect(rows).toEqual(['Dec 2026', 'Nov 2026']);
 });

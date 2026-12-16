@@ -51,3 +51,11 @@ test('archived bots are not offered', () => {
   const options = Array.from((screen.getByLabelText('Bot') as HTMLSelectElement).options).map((o) => o.value);
   expect(options).toEqual([PVP]);
 });
+
+test('the preview shows the gold earned and no euro estimate', async () => {
+  render(<EntryForm focus={null} />);
+  await userEvent.type(screen.getByLabelText('Gold per hour'), '10');
+  await userEvent.type(screen.getByLabelText('Hours'), '12');
+  expect(screen.getByText('≈ Gold earned')).toBeInTheDocument();
+  expect(screen.queryByText('≈ In euro')).not.toBeInTheDocument();
+});

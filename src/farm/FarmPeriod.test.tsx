@@ -15,9 +15,10 @@ vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, re
 vi.mock('../data/api', () => ({ deleteRow: vi.fn(), restoreRow: vi.fn() }));
 vi.mock('../shell/Toast', () => ({ useToast: () => ({ show: vi.fn() }) }));
 
-test('the farm period panel sums gold, hours and gold per hour, values it at that period\'s price, and splits it by bot', () => {
+test('the farm period panel sums gold, hours and gold per hour, and splits it by bot', () => {
   render(<FarmPeriod period={{ kind: 'month', month: '2026-11' }} onChange={() => {}} />);
-  expect(screen.getByTestId('period-sum')).toHaveTextContent('Farmed1,500gHours20 hPer hour75 g/h≈ Value€150.00');
+  expect(screen.getByTestId('period-sum')).toHaveTextContent('Farmed1,500gHours20 hPer hour75 g/h');
+  expect(screen.queryByText('≈ Value')).not.toBeInTheDocument();
   expect(screen.getByText('Alliance PvP · 1,000g · 10 h')).toBeInTheDocument();
   expect(screen.getByText('Alliance PvE · 500g · 10 h')).toBeInTheDocument();
 });
@@ -32,9 +33,9 @@ test('the entry history keeps only the period', () => {
   expect(document.querySelectorAll('#ftab tbody tr')).toHaveLength(2);
 });
 
-test('farm by month shows gold, hours, gold per hour and value, newest first', () => {
+test('farm by month shows gold, hours and gold per hour, newest first', () => {
   render(<FarmByMonth onPick={() => {}} />);
   const cells = (m: string) => [...screen.getByText(m).closest('tr')!.querySelectorAll('td')].map((td) => td.textContent);
-  expect(cells('Nov 2026')).toEqual(['Nov 2026', '1,500g', '20 h', '75 g/h', '€150.00']);
-  expect(cells('Oct 2026')).toEqual(['Oct 2026', '50g', '5 h', '10 g/h', '—']);
+  expect(cells('Nov 2026')).toEqual(['Nov 2026', '1,500g', '20 h', '75 g/h']);
+  expect(cells('Oct 2026')).toEqual(['Oct 2026', '50g', '5 h', '10 g/h']);
 });

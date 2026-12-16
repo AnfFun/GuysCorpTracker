@@ -13,10 +13,11 @@ vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, re
 
 test('the period panel sums what was earned and sold in the period', () => {
   render(<DealsPeriod period={{ kind: 'month', month: '2026-12' }} onChange={() => {}} />);
-  expect(screen.getByTestId('period-sum')).toHaveTextContent('Earned€100.00Sold1,000gDeals1Per 1g€0.10');
+  expect(screen.getByTestId('period-sum')).toHaveTextContent('Earned€100.00Sold1,000gDeals1');
+  expect(screen.queryByText('Per 1g')).not.toBeInTheDocument();
 });
 
 test('all time sums everything', () => {
   render(<DealsPeriod period={{ kind: 'all' }} onChange={() => {}} />);
-  expect(screen.getByTestId('period-sum')).toHaveTextContent('Earned€160.00Sold1,500gDeals2Per 1g€0.1067');
+  expect(screen.getByTestId('period-sum')).toHaveTextContent('Earned€160.00Sold1,500gDeals2');
 });
