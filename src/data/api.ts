@@ -126,3 +126,7 @@ export async function changePassword(password: string): Promise<void> {
   const { error } = await supabase.auth.updateUser({ password });
   if (error) throw new ApiError(error.message, error.code);
 }
+
+export async function unarchiveBot(id: string): Promise<void> {
+  must(await supabase.from('bots').update({ archived_at: null }).eq('id', id));
+}

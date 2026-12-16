@@ -12,3 +12,6 @@
 .periods{margin:0;padding-left:18px}
 @media(max-width:860px){.prof{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.login .lg h1{font-size:32px}}
+.rd.sm{width:28px;height:28px;border-width:2px;font-size:13px;cursor:default}
+.sh .act{display:flex;align-items:center;gap:6px}
+#ftab{min-width:780px}
