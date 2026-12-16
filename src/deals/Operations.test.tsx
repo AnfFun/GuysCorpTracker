@@ -26,3 +26,12 @@ test('expenses name who paid, or G2G money', () => {
   expect(screen.getByText('Bot subscription (Max)')).toBeInTheDocument();
   expect(screen.getByText('Electricity (G2G money)')).toBeInTheDocument();
 });
+
+test('a long list of operations shows the latest 10 and a Show more button', () => {
+  const many = baseData();
+  for (let i = 1; i <= 12; i++) many.deals.push(deal(`m${i}`, `2026-11-${String(i).padStart(2, '0')}`, 1));
+  data.deals = many.deals;
+  render(<Operations onEditDeal={() => {}} />);
+  expect(document.querySelectorAll('#ctab tbody tr')).toHaveLength(10);
+  expect(screen.getByRole('button', { name: 'Show 4 more (4 left)' })).toBeInTheDocument();
+});

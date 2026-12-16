@@ -24,3 +24,6 @@
 }
 /* Read-only values (shares for partners who are not the owner) look static, not editable. */
 input[readonly],input[readonly]:hover,input[readonly]:focus{background:transparent;border-color:var(--line2);border-style:dashed;box-shadow:none;cursor:default}
+/* Show more under long tables. */
+.more{display:flex;justify-content:center;margin-top:12px}
+.more .mut{color:var(--mut);font-weight:500}

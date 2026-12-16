@@ -48,3 +48,9 @@ test('a refused delete shows why', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Delete Alliance-PvE-Europe' }));
   expect(show).toHaveBeenCalledWith('This bot has entries or deals. Archive it instead.');
 });
+
+test('a bot tag uses a text colour that reads on its own colour', () => {
+  render(<BotCards onLog={() => {}} onNewBot={() => {}} />);
+  expect(screen.getByText('PvP')).toHaveStyle({ color: 'rgb(255, 255, 255)' });
+  expect(screen.getByText('PvE')).toHaveStyle({ color: 'rgb(23, 15, 16)' });
+});

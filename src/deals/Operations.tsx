@@ -8,6 +8,7 @@ import { nameOf } from '../lib/people';
 import type { Deal, Expense } from '../lib/types';
 import { useToast } from '../shell/Toast';
 import { Icon } from '../ui/Icon';
+import { ShowMore, useShowMore } from '../ui/ShowMore';
 import { ExpenseDialog, KIND } from './ExpenseDialog';
 
 interface Row {
@@ -40,6 +41,7 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
       sub: `${KIND[x.kind]} · entered by ${by(x.created_by)}`,
     })),
   ].sort((a, b) => b.key.localeCompare(a.key));
+  const page = useShowMore(rows);
 
   async function remove(x: Expense) {
     try {
@@ -70,7 +72,7 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
         <table id="ctab">
           <thead><tr><th>Date</th><th>Operation</th><th className="n">Amount</th><th>Description</th><th><span hidden>Actions</span></th></tr></thead>
           <tbody>
-            {rows.length ? rows.map((o) => (
+            {rows.length ? page.visible.map((o) => (
               <tr key={o.key}>
                 <td>{dm(o.date)}</td>
                 <td className={o.income ? 'op-in' : 'op-out'}>{o.income ? 'Income' : 'Expense'}</td>
@@ -93,6 +95,7 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
           <tfoot><tr><td colSpan={2}>Our profit (potential)</td><td className="n">{eur(t.profit)}</td><td colSpan={2} /></tr></tfoot>
         </table>
       </div>
+      <ShowMore {...page} />
       <ExpenseDialog open={dlg.open} expense={dlg.expense} onClose={() => setDlg({ open: false, expense: null })} />
     </div>
   );

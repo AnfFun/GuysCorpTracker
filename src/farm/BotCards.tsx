@@ -1,3 +1,4 @@
+import { inkOn } from '../lib/color';
 import { archiveBot, deleteBot, unarchiveBot } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { addDays, kyivToday } from '../lib/dates';
@@ -49,7 +50,7 @@ export function BotCards({ onLog, onNewBot }: { onLog: (botId: string) => void; 
             <div className="sh">
               <div><b>{b.name}</b><span>VM {b.vm || 'not set'}</span></div>
               <div className="act">
-                <span className="tag">{shortN(b.name).split(' ').pop()}</span>
+                <span className="tag" style={{ color: inkOn(b.color) }}>{shortN(b.name).split(' ').pop()}</span>
                 {used ? (
                   <button type="button" aria-label={`Archive ${b.name}`} title="Archive bot" onClick={() => void archive(b)}><Icon name="archive" size={18} /></button>
                 ) : (

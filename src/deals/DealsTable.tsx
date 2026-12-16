@@ -9,6 +9,7 @@ import { useToast } from '../shell/Toast';
 import { BotTag } from '../ui/BotTag';
 import { Gold } from '../ui/Gold';
 import { Icon } from '../ui/Icon';
+import { ShowMore, useShowMore } from '../ui/ShowMore';
 
 export function DealsTable({ onEdit }: { onEdit: (d: Deal) => void }) {
   const { data, reload } = useData();
@@ -17,6 +18,7 @@ export function DealsTable({ onEdit }: { onEdit: (d: Deal) => void }) {
   const bots = data.bots.filter((b) => !b.archived_at || data.deals.some((d) => d.bot_id === b.id));
   const list = data.deals.filter((d) => filter === 'all' || d.bot_id === filter).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
   const withGold = list.filter((d) => d.gold_qty > 0);
+  const page = useShowMore(list, filter);
 
   async function remove(d: Deal) {
     try {
@@ -48,7 +50,7 @@ export function DealsTable({ onEdit }: { onEdit: (d: Deal) => void }) {
         <table id="dtab">
           <thead><tr><th>Date</th><th>Bot &amp; where</th><th className="n">Gold in the deal</th><th className="n">Final amount</th><th>By</th><th><span hidden>Actions</span></th></tr></thead>
           <tbody>
-            {list.length ? list.map((d) => (
+            {list.length ? page.visible.map((d) => (
               <tr key={d.id}>
                 <td>{dm(kyivDateOf(d.occurred_at))} <span className="mut">{kyivTimeOf(d.occurred_at)}</span></td>
                 <td><BotTag bot={data.bots.find((b) => b.id === d.bot_id)} where />{d.source === 'manual' && <> <span className="tag2">manual</span></>}</td>
@@ -74,6 +76,7 @@ export function DealsTable({ onEdit }: { onEdit: (d: Deal) => void }) {
           </tfoot>
         </table>
       </div>
+      <ShowMore {...page} />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { useToast } from '../shell/Toast';
 import { BotTag } from '../ui/BotTag';
 import { Gold } from '../ui/Gold';
 import { Icon } from '../ui/Icon';
+import { ShowMore, useShowMore } from '../ui/ShowMore';
 
 export function HistoryTable({ onEdit }: { onEdit: (e: FarmEntry) => void }) {
   const { data, reload } = useData();
@@ -18,6 +19,7 @@ export function HistoryTable({ onEdit }: { onEdit: (e: FarmEntry) => void }) {
   const list = data.farm
     .filter((e) => filter === 'all' || e.bot_id === filter)
     .sort((a, b) => b.date.localeCompare(a.date) || a.bot_id.localeCompare(b.bot_id));
+  const page = useShowMore(list, filter);
 
   async function remove(e: FarmEntry) {
     try {
@@ -52,7 +54,7 @@ export function HistoryTable({ onEdit }: { onEdit: (e: FarmEntry) => void }) {
             <tr><th>Date</th><th>Bot</th><th className="n">Gold per hour</th><th className="n">Hours</th><th className="n">≈ Gold earned</th><th>Note</th><th>By</th><th><span hidden>Actions</span></th></tr>
           </thead>
           <tbody>
-            {list.length ? list.map((r) => (
+            {list.length ? page.visible.map((r) => (
               <tr key={r.id}>
                 <td>{dmy(r.date)}</td>
                 <td><BotTag bot={data.bots.find((b) => b.id === r.bot_id)} /></td>
@@ -84,6 +86,7 @@ export function HistoryTable({ onEdit }: { onEdit: (e: FarmEntry) => void }) {
           )}
         </table>
       </div>
+      <ShowMore {...page} />
     </div>
   );
 }
