@@ -6,3 +6,4 @@ supabase/.temp
 supabase/.branches
 .superpowers/
 .DS_Store
+.wrangler

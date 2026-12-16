@@ -67,7 +67,7 @@ npm run build
 3. Authentication → Users → Add user: створи три акаунти (Влад, Макс, Богдан) з увімкненим «Auto Confirm User».
 4. Застосуй міграцію. Є два способи:
    - `npx supabase link --project-ref <ref>`, потім `npx supabase db push`;
-   - або встав вміст `supabase/migrations/20261216000001_stage1.sql` у SQL Editor і запусти.
+   - або по черзі встав у SQL Editor і запусти кожен файл із `supabase/migrations`, від найстаршого до найновішого.
 5. Відкрий `supabase/setup-production.sql`, заміни три email на справжні й запусти файл у SQL Editor. Він створює:
    - профілі;
    - лінію WoWForever;
@@ -77,13 +77,14 @@ npm run build
 
 ### 2. Хостинг
 
-Налаштування для обох варіантів однакові:
+Сайт розгорнуто на Cloudflare Workers як статичний сайт: Worker `guyscorptracker`, адреса `https://guyscorptracker.prokofmaxwork.workers.dev`.
 
-- Build command: `npm run build`
-- Output directory: `dist`
-- Змінні середовища: `VITE_SUPABASE_URL` і `VITE_SUPABASE_ANON_KEY`
+- Worker підключено до GitHub (Workers Builds): кожен push у `main` сам збирає й розгортає сайт.
+- Build command: `npm run build`. Deploy command: `npx wrangler deploy`.
+- Змінні збірки `VITE_SUPABASE_URL` і `VITE_SUPABASE_ANON_KEY` задані в Worker → Settings → Build → Variables.
+- `wrangler.jsonc` віддає теку `dist` і на будь-який шлях (наприклад, `/deals`) повертає `index.html`, тож прямі посилання працюють.
 
-Підтримка прямих посилань (наприклад, `/deals`) уже є в репозиторії: `vercel.json` для Vercel і `public/_redirects` для Cloudflare Pages.
+Для Vercel є `vercel.json`: Build command `npm run build`, Output directory `dist`, ті самі дві змінні.
 
 Після першого деплою:
 
