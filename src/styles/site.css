@@ -35,3 +35,13 @@ input[readonly],input[readonly]:hover,input[readonly]:focus{background:transpare
 .picks .mut{margin:6px 0}
 .hint.warn{color:var(--amber)}
 .ph .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+/* Payouts: tap a row to see who gets what. */
+tr.clk{cursor:pointer}
+tr.clk:hover td{background:var(--panel2)}
+.rowlink{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted var(--mut);text-underline-offset:4px}
+.payto{list-style:none;margin:0;padding:0;display:grid}
+.payto li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.payto li:last-child{border-bottom:0}
+.payto .payee b{font-weight:600}
+.payto .amt{font-size:17px;white-space:nowrap}
+.payto small{grid-column:1 / -1;color:var(--mut);font-size:13px}

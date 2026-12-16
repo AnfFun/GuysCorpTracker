@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { AllData } from '../data/api';
 import type { Profile } from '../lib/types';
@@ -75,4 +76,11 @@ test('operations of the same day are listed by when they were entered, newest fi
   render(<Operations onEditDeal={() => {}} />);
   const ops = [...document.querySelectorAll('#ctab tbody tr')].map((r) => r.querySelector('td:nth-child(2)')!.textContent);
   expect(ops).toEqual(['Payout', 'Expense', 'Income']);
+});
+
+test('tapping a payout row shows how it is split', async () => {
+  data.payouts.push({ id: 'po1', date: '2026-12-14', amount_eur: 10, note: 'December', created_by: V });
+  render(<Operations onEditDeal={() => {}} />);
+  await userEvent.click(screen.getByText('Payout · December'));
+  expect(screen.getByRole('heading', { name: 'Payout · 14 Dec 2026' })).toBeInTheDocument();
 });

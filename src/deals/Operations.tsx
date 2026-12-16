@@ -11,6 +11,7 @@ import { useToast } from '../shell/Toast';
 import { Icon } from '../ui/Icon';
 import { ShowMore, useShowMore } from '../ui/ShowMore';
 import { ExpenseDialog, KIND } from './ExpenseDialog';
+import { PayoutDetails } from './PayoutDetails';
 import { PayoutDialog } from './PayoutDialog';
 
 interface Row {
@@ -35,6 +36,7 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
   const toast = useToast();
   const [dlg, setDlg] = useState<{ open: boolean; expense: Expense | null }>({ open: false, expense: null });
   const [pdlg, setPdlg] = useState<{ open: boolean; payout: Payout | null }>({ open: false, payout: null });
+  const [shown, setShown] = useState<Payout | null>(null);
   const t = g2g(data.deals, data.payouts);
   const owner = !!me?.is_owner;
   const by = (id: string | null) => nameOf(data.profiles, id);
@@ -111,13 +113,13 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
           <thead><tr><th>Date</th><th>Operation</th><th className="n">Amount</th><th>Description</th><th><span hidden>Actions</span></th></tr></thead>
           <tbody>
             {rows.length ? page.visible.map((o) => (
-              <tr key={o.key}>
+              <tr key={o.key} className={o.payout ? 'clk' : undefined} onClick={o.payout ? () => setShown(o.payout!) : undefined}>
                 <td>{dm(o.date)}</td>
                 <td className={o.kind === 'income' ? 'op-in' : o.kind === 'payout' ? 'op-out' : 'mut'}>{OP[o.kind]}</td>
                 {o.kind === 'expense'
                   ? <td className="n mut">{eur(o.amount)}</td>
                   : <td className={'n' + (o.amount < 0 ? ' neg' : '')}>{eur(o.amount, true)}</td>}
-                <td>{o.text}<small>{o.sub}</small></td>
+                <td>{o.payout ? <button type="button" className="rowlink" title="Show who gets what">{o.text}</button> : o.text}<small>{o.sub}</small></td>
                 <td>
                   <div className="act">
                     {o.deal && <button type="button" aria-label="Edit deal" onClick={() => onEditDeal(o.deal!)}><Icon name="edit" size={18} /></button>}
@@ -129,8 +131,8 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
                     )}
                     {o.payout && owner && (
                       <>
-                        <button type="button" aria-label="Edit payout" onClick={() => setPdlg({ open: true, payout: o.payout! })}><Icon name="edit" size={18} /></button>
-                        <button type="button" aria-label="Delete payout" onClick={() => void removePayout(o.payout!)}><Icon name="del" size={18} /></button>
+                        <button type="button" aria-label="Edit payout" onClick={(e) => { e.stopPropagation(); setPdlg({ open: true, payout: o.payout! }); }}><Icon name="edit" size={18} /></button>
+                        <button type="button" aria-label="Delete payout" onClick={(e) => { e.stopPropagation(); void removePayout(o.payout!); }}><Icon name="del" size={18} /></button>
                       </>
                     )}
                   </div>
@@ -144,6 +146,7 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
       <ShowMore {...page} />
       <ExpenseDialog open={dlg.open} expense={dlg.expense} onClose={() => setDlg({ open: false, expense: null })} />
       <PayoutDialog open={pdlg.open} payout={pdlg.payout} onClose={() => setPdlg({ open: false, payout: null })} />
+      <PayoutDetails payout={shown} onClose={() => setShown(null)} />
     </div>
   );
 }
