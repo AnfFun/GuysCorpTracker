@@ -22,17 +22,26 @@ const kyivClock = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 });
 
+const kyivParts = (t: Date) => Object.fromEntries(kyivClock.formatToParts(t).map((x) => [x.type, x.value]));
+
+/** Kyiv's offset from UTC, in ms, at instant `t` (+2h in winter, +3h in summer). */
+const kyivOffset = (t: number): number => {
+  const p = kyivParts(new Date(t));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(t / 1000) * 1000;
+};
+
 /** An ISO timestamp for `date` (a Kyiv calendar day) at the current Kyiv wall-clock time. */
 export const kyivMoment = (date: string, now: Date = new Date()): string => {
-  const p = Object.fromEntries(kyivClock.formatToParts(now).map((x) => [x.type, x.value]));
-  const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
-  const offset = wall - Math.floor(now.getTime() / 1000) * 1000;
+  const p = kyivParts(now);
   const [y, m, d] = date.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d, +p.hour, +p.minute, +p.second) - offset).toISOString();
+  const wall = Date.UTC(y, m - 1, d, +p.hour, +p.minute, +p.second);
+  // The offset depends on the target day (summer time), so measure it there, twice to settle across a change.
+  const first = wall - kyivOffset(wall);
+  return new Date(wall - kyivOffset(first)).toISOString();
 };
 
 /** HH:MM of an ISO timestamp in Kyiv. */
 export const kyivTimeOf = (iso: string): string => {
-  const p = Object.fromEntries(kyivClock.formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  const p = kyivParts(new Date(iso));
   return `${p.hour}:${p.minute}`;
 };

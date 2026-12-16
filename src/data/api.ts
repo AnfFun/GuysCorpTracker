@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase';
+import { fetchAll } from './paging';
 import type { Bot, Deal, Expense, FarmEntry, Line, Profile, SharePeriod } from '../lib/types';
 
 export interface AllData {
@@ -38,23 +39,24 @@ const toPeriod = (r: any): SharePeriod => ({
 });
 
 export async function loadAll(): Promise<AllData> {
+  // Every list is read page by page with a stable order, so nothing is cut off at the API's 1000-row limit.
   const [profiles, lines, bots, farm, deals, expenses, periods] = await Promise.all([
     supabase.from('profiles').select('*').order('slug'),
     supabase.from('lines').select('*'),
-    supabase.from('bots').select('*').order('created_at').order('name'),
-    supabase.from('farm_entries').select('*').order('date', { ascending: false }),
-    supabase.from('deals').select('*').order('occurred_at', { ascending: false }),
-    supabase.from('expenses').select('*').order('date', { ascending: false }),
-    supabase.from('share_periods').select('id, starts_on, share_period_parts(profile_id, pct)').order('starts_on'),
+    fetchAll<any>((a, b) => supabase.from('bots').select('*').order('created_at').order('name').order('id').range(a, b)),
+    fetchAll<any>((a, b) => supabase.from('farm_entries').select('*').order('date', { ascending: false }).order('id').range(a, b)),
+    fetchAll<any>((a, b) => supabase.from('deals').select('*').order('occurred_at', { ascending: false }).order('id').range(a, b)),
+    fetchAll<any>((a, b) => supabase.from('expenses').select('*').order('date', { ascending: false }).order('id').range(a, b)),
+    fetchAll<any>((a, b) => supabase.from('share_periods').select('id, starts_on, share_period_parts(profile_id, pct)').order('starts_on').range(a, b)),
   ]);
   return {
     profiles: must(profiles).map(toProfile),
     lines: must(lines),
-    bots: must(bots),
-    farm: must(farm).map(toFarm),
-    deals: must(deals).map(toDeal),
-    expenses: must(expenses).map(toExpense),
-    periods: must(periods).map(toPeriod),
+    bots,
+    farm: farm.map(toFarm),
+    deals: deals.map(toDeal),
+    expenses: expenses.map(toExpense),
+    periods: periods.map(toPeriod),
   };
 }
 

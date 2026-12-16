@@ -90,7 +90,7 @@ create index on public.expenses (date);
 
 -- Audit: who changed a row last, and when.
 create function public.touch_row() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin
   new.updated_by := auth.uid();
   new.updated_at := now();
@@ -107,10 +107,17 @@ create function public.is_partner() returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles where id = (select auth.uid()));
 $$;
+revoke execute on function public.is_partner() from anon, public;
+grant execute on function public.is_partner() to authenticated;
 
 -- Access: nothing for anon; partners read everything and write the data tables.
 revoke all on public.profiles, public.lines, public.bots, public.farm_entries, public.deals,
   public.expenses, public.share_periods, public.share_period_parts from anon, public;
+-- Grants are explicit so the site doesn't depend on the platform auto-exposing new tables.
+revoke all on public.profiles, public.lines, public.bots, public.farm_entries, public.deals,
+  public.expenses, public.share_periods, public.share_period_parts from authenticated;
+grant select, insert, update, delete on public.bots, public.farm_entries, public.deals, public.expenses to authenticated;
+grant select on public.profiles, public.lines, public.share_periods, public.share_period_parts to authenticated;
 
 alter table public.profiles enable row level security;
 alter table public.lines enable row level security;
@@ -124,15 +131,12 @@ alter table public.share_period_parts enable row level security;
 create policy "partners read profiles" on public.profiles for select to authenticated using ((select public.is_partner()));
 create policy "partners edit their own profile" on public.profiles for update to authenticated
   using (id = (select auth.uid())) with check (id = (select auth.uid()));
-revoke insert, update, delete on public.profiles from authenticated;
 grant update (display_name, initial, tax_pct) on public.profiles to authenticated;
 
 create policy "partners read lines" on public.lines for select to authenticated using ((select public.is_partner()));
-revoke insert, update, delete on public.lines from authenticated;
 
 create policy "partners read share periods" on public.share_periods for select to authenticated using ((select public.is_partner()));
 create policy "partners read share parts" on public.share_period_parts for select to authenticated using ((select public.is_partner()));
-revoke insert, update, delete on public.share_periods, public.share_period_parts from authenticated;
 
 create policy "partners manage bots" on public.bots for all to authenticated
   using ((select public.is_partner())) with check ((select public.is_partner()));

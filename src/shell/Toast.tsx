@@ -23,7 +23,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div className="toast" role="status">
           <span>{t.msg}</span>
           {t.undo && (
-            <button type="button" onClick={() => { const u = t.undo!; setT(null); void u(); }}>Undo</button>
+            <button type="button" onClick={() => {
+              const u = t.undo!;
+              setT(null);
+              Promise.resolve()
+                .then(u)
+                .catch((e) => show(`Couldn't undo: ${e instanceof Error ? e.message : String(e)}`));
+            }}>Undo</button>
           )}
         </div>
       )}

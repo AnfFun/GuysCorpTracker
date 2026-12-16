@@ -6,8 +6,11 @@ import type { Profile } from '../lib/types';
 interface AuthState {
   /** undefined while the stored session is being read. */
   session: Session | null | undefined;
-  /** undefined while the profile loads; null when the account has no profile (no access). */
+  /** undefined while the profile loads or failed to load; null when the account has no profile (no access). */
   me: Profile | null | undefined;
+  /** Set when the profile could not be loaded (offline, paused database), so it isn't mistaken for "no access". */
+  meError: string | null;
+  retryMe: () => void;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   refreshMe: () => Promise<void>;
@@ -17,13 +20,16 @@ const Ctx = createContext<AuthState | null>(null);
 
 async function fetchProfile(id: string): Promise<Profile | null> {
   const { data, error } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   return data ? { ...data, tax_pct: data.tax_pct == null ? null : Number(data.tax_pct) } : null;
 }
 
+type Loaded = { uid: string; profile: Profile | null; error: string | null };
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [me, setMe] = useState<Profile | null | undefined>(undefined);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -32,33 +38,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const uid = session?.user.id;
-  const reading = session === undefined;
   useEffect(() => {
-    if (reading) return;
-    if (!uid) {
-      setMe(null);
-      return;
-    }
+    if (!uid) return;
     let live = true;
-    setMe(undefined);
-    fetchProfile(uid).then((p) => live && setMe(p), () => live && setMe(null));
+    fetchProfile(uid).then(
+      (profile) => live && setLoaded({ uid, profile, error: null }),
+      (e) => live && setLoaded({ uid, profile: null, error: e instanceof Error ? e.message : String(e) }),
+    );
     return () => {
       live = false;
     };
-  }, [uid, reading]);
+  }, [uid, attempt]);
+
+  // The profile only counts for the user it was loaded for, so switching accounts never shows the old one.
+  const mine = uid && loaded?.uid === uid ? loaded : null;
+  const me = session === undefined ? undefined : !uid ? null : mine && !mine.error ? mine.profile : undefined;
 
   const value: AuthState = {
     session,
     me,
+    meError: mine?.error ?? null,
+    retryMe: () => setAttempt((n) => n + 1),
     async signIn(email, password) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
     },
     async signOut() {
-      await supabase.auth.signOut();
+      // Local scope clears this device even when the server can't be reached.
+      await supabase.auth.signOut({ scope: 'local' });
     },
     async refreshMe() {
-      if (uid) setMe(await fetchProfile(uid));
+      if (uid) setLoaded({ uid, profile: await fetchProfile(uid), error: null });
     },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

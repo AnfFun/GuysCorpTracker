@@ -2,9 +2,18 @@
 -- users vlad ...0001, max ...0002, bogdan ...0003, bots ...00b1 (PvP) and ...00b2 (PvE).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(26);
 
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000ff', 'stranger@test.local');
+
+-- table privileges are explicit, not inherited from platform defaults
+select table_privs_are('public', 'deals', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'], 'partners get exactly CRUD on deals');
+select table_privs_are('public', 'farm_entries', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'], 'partners get exactly CRUD on farm entries');
+select table_privs_are('public', 'expenses', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'], 'partners get exactly CRUD on expenses');
+select table_privs_are('public', 'bots', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'], 'partners get exactly CRUD on bots');
+select table_privs_are('public', 'profiles', 'authenticated', array['SELECT'], 'profiles are read-only apart from three columns');
+select table_privs_are('public', 'share_periods', 'authenticated', array['SELECT'], 'share periods are read-only');
+select table_privs_are('public', 'deals', 'anon', array[]::text[], 'anon has no privileges on deals');
 
 -- vlad, a partner
 set local role authenticated;

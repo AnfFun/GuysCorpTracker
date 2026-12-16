@@ -56,6 +56,10 @@ npm run build
 
 ## Запуск у продакшн
 
+> **Увага.** Ніколи не запускай для продакшн-проєкту `supabase db reset --linked` або `supabase db push --include-seed`. `supabase/seed.sql` створює тестові акаунти партнерів з паролем, який лежить у цьому репозиторії.
+
+Якщо безкоштовний проєкт Supabase став на паузу після тижня без активності, сайт покаже «Couldn't load data». Відкрий проєкт у панелі Supabase і натисни «Resume project».
+
 ### 1. Supabase
 
 1. Створи проєкт на supabase.com.

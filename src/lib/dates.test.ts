@@ -20,3 +20,13 @@ test('kyivMoment puts the current Kyiv time on the chosen Kyiv day', async () =>
   expect(iso).toBe('2026-12-10T08:30:00.000Z');
   expect(kyivDateOf(kyivMoment('2026-12-10', new Date('2026-12-16T22:45:00Z')))).toBe('2026-12-10');
 });
+
+test('a back-dated deal keeps its Kyiv day across a summer-time change', async () => {
+  const { kyivMoment, kyivTimeOf } = await import('./dates');
+  const summer = kyivMoment('2026-07-01', new Date('2026-12-16T21:30:00Z'));
+  expect(kyivDateOf(summer)).toBe('2026-07-01');
+  expect(kyivTimeOf(summer)).toBe('23:30');
+  const winter = kyivMoment('2026-03-01', new Date('2026-07-15T21:15:00Z'));
+  expect(kyivDateOf(winter)).toBe('2026-03-01');
+  expect(kyivTimeOf(winter)).toBe('00:15');
+});
