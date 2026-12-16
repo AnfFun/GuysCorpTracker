@@ -3,10 +3,13 @@ import { useData } from '../data/DataProvider';
 import { eur } from '../lib/format';
 import { currentPeriod, g2g } from '../lib/money';
 import { kyivToday } from '../lib/dates';
+import { periodRange, type Period } from '../lib/period';
 import { ordered } from '../lib/people';
 import type { Deal } from '../lib/types';
 import { Icon } from '../ui/Icon';
 import { DealDialog } from './DealDialog';
+import { DealsByMonth } from './DealsByMonth';
+import { DealsPeriod } from './DealsPeriod';
 import { DealsTable } from './DealsTable';
 import { NetDiagram } from './NetDiagram';
 import { Operations } from './Operations';
@@ -17,6 +20,12 @@ export function DealsPage() {
   const { data } = useData();
   const [dlg, setDlg] = useState<{ open: boolean; deal: Deal | null }>({ open: false, deal: null });
   const [pulse, setPulse] = useState(0);
+  const [period, setPeriod] = useState<Period>({ kind: 'all' });
+  const range = periodRange(period, kyivToday());
+  const pickMonth = (month: string) => {
+    setPeriod({ kind: 'month', month });
+    document.querySelector('.period')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  };
   const t = g2g(data.deals, data.payouts);
   const inProgress = data.deals.filter((d) => d.status === 'in_progress');
   const cur = currentPeriod(data.periods, kyivToday());
@@ -37,6 +46,8 @@ export function DealsPage() {
         </div>
       </div>
 
+      <DealsPeriod period={period} onChange={setPeriod} />
+
       <div className="pn">
         <div className="ph"><h2>Income split</h2></div>
         <NetDiagram pulse={pulse} />
@@ -47,8 +58,9 @@ export function DealsPage() {
         </p>
       </div>
 
-      <Operations onEditDeal={edit} />
-      <DealsTable onEdit={edit} />
+      <Operations onEditDeal={edit} range={range} />
+      <DealsTable onEdit={edit} range={range} />
+      <DealsByMonth onPick={pickMonth} />
       <DealDialog open={dlg.open} deal={dlg.deal} onClose={() => setDlg({ open: false, deal: null })} onSaved={() => setPulse((n) => n + 1)} />
     </section>
   );

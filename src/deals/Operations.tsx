@@ -5,6 +5,7 @@ import { useData } from '../data/DataProvider';
 import { kyivDateOf } from '../lib/dates';
 import { dm, eur, int, whereN } from '../lib/format';
 import { afterFee, doneDeals, g2g } from '../lib/money';
+import { inRange, type Range } from '../lib/period';
 import { nameOf } from '../lib/people';
 import type { Deal, Expense, Payout } from '../lib/types';
 import { useToast } from '../shell/Toast';
@@ -30,7 +31,9 @@ interface Row {
 
 const OP = { income: 'Income', expense: 'Expense', payout: 'Payout' };
 
-export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
+const ALL: Range = { from: null, to: null };
+
+export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) => void; range?: Range }) {
   const { data, reload } = useData();
   const { me } = useAuth();
   const toast = useToast();
@@ -65,8 +68,12 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
         sub: `${fee > 0 ? `fee ${eur(fee)} · ` : ''}${back.length ? 'returned: ' + back.map((x) => `${by(x.paid_by)} · ${what(x)} ${eur(x.amount_eur)}`).join(', ') : 'no expenses returned'} · entered by ${by(p.created_by)}`,
       };
     }),
-  ].sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || b.key.localeCompare(a.key));
-  const page = useShowMore(rows);
+  ].filter((o) => inRange(o.date, range))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || b.key.localeCompare(a.key));
+  const page = useShowMore(rows, `${range.from}|${range.to}`);
+  // Income and Paid out follow the period; On G2G now is always the whole balance.
+  const income = rows.filter((o) => o.kind === 'income').reduce((s, o) => s + o.amount, 0);
+  const paidOut = rows.filter((o) => o.kind === 'payout').reduce((s, o) => s - o.amount, 0);
 
   async function remove(x: Expense) {
     try {
@@ -105,8 +112,8 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
       </div>
       <p className="hint" style={{ margin: '-6px 0 4px' }}>Income is each deal’s final amount after commission. Money someone paid from his own pocket is returned to him when Vlad picks it in a payout; the rest of each payout is split by shares.</p>
       <dl className="trio" data-testid="op-sum" style={{ margin: '0 0 18px' }}>
-        <div><dt>Income</dt><dd>{eur(t.income)}</dd></div>
-        <div><dt>Paid out</dt><dd>{eur(t.paidOut)}</dd></div>
+        <div><dt>Income</dt><dd>{eur(income)}</dd></div>
+        <div><dt>Paid out</dt><dd>{eur(paidOut)}</dd></div>
         <div><dt>On G2G now</dt><dd>{eur(t.balance)}</dd></div>
       </dl>
       <div className="scroll">

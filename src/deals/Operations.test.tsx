@@ -90,3 +90,9 @@ test('a payout row shows the G2G fee it was withdrawn with', () => {
   render(<Operations onEditDeal={() => {}} />);
   expect(screen.getByText('fee €11.96 · no expenses returned · entered by Vlad')).toBeInTheDocument();
 });
+
+test('a period keeps only its operations and sums them; On G2G now stays the whole balance', () => {
+  render(<Operations onEditDeal={() => {}} range={{ from: '2026-12-13', to: '2026-12-13' }} />);
+  expect(document.querySelectorAll('#ctab tbody tr')).toHaveLength(2);
+  expect(screen.getByTestId('op-sum')).toHaveTextContent('Income€6.80Paid out€0.00On G2G now€17.80');
+});

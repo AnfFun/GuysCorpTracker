@@ -4,6 +4,7 @@ import { useData } from '../data/DataProvider';
 import { kyivDateOf, kyivTimeOf } from '../lib/dates';
 import { dm, eur, whereN } from '../lib/format';
 import { initialOf, nameOf } from '../lib/people';
+import { inRange, type Range } from '../lib/period';
 import type { Deal } from '../lib/types';
 import { useToast } from '../shell/Toast';
 import { BotTag } from '../ui/BotTag';
@@ -11,14 +12,18 @@ import { Gold } from '../ui/Gold';
 import { Icon } from '../ui/Icon';
 import { ShowMore, useShowMore } from '../ui/ShowMore';
 
-export function DealsTable({ onEdit }: { onEdit: (d: Deal) => void }) {
+const ALL: Range = { from: null, to: null };
+
+export function DealsTable({ onEdit, range = ALL }: { onEdit: (d: Deal) => void; range?: Range }) {
   const { data, reload } = useData();
   const toast = useToast();
   const [filter, setFilter] = useState('all');
   const bots = data.bots.filter((b) => !b.archived_at || data.deals.some((d) => d.bot_id === b.id));
-  const list = data.deals.filter((d) => filter === 'all' || d.bot_id === filter).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
+  const list = data.deals
+    .filter((d) => (filter === 'all' || d.bot_id === filter) && inRange(kyivDateOf(d.occurred_at), range))
+    .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
   const withGold = list.filter((d) => d.gold_qty > 0);
-  const page = useShowMore(list, filter);
+  const page = useShowMore(list, `${filter}|${range.from}|${range.to}`);
 
   async function remove(d: Deal) {
     try {

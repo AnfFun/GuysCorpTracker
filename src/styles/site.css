@@ -44,3 +44,9 @@ tr.clk:hover td{background:var(--panel2)}
 .payto .payee b{font-weight:600}
 .payto .amt{font-size:17px;white-space:nowrap}
 .payto small{grid-column:1 / -1;color:var(--mut);font-size:13px}
+/* Period filter: a select, plus a month or from–to dates when picked. */
+.period{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end}
+.period label{min-width:150px}
+.period select,.period input{min-height:44px}
+.pstats{margin:0}
+.bymonth tbody tr{cursor:pointer}
