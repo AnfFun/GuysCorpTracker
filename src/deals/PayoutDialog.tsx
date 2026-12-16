@@ -20,6 +20,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -28,6 +29,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     setNote(payout?.note ?? '');
     setPicked(payout ? data.expenses.filter((x) => x.payout_id === payout.id).map((x) => x.id) : []);
     setErr('');
+    setBusy(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, payout?.id]);
 
@@ -38,6 +40,8 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
   const chosen = waiting.filter((x) => picked.includes(x.id));
   const n = parseNum(amt);
   const split = n > 0 ? payoutSplit(n, chosen, periodAt(data.periods, date)) : null;
+  // Money is compared in whole cents: 2.20 + 4.40 is 6.6000000000000005 in floating point.
+  const cents = (x: number) => Math.round(x * 100);
   const onG2G = g2g(data.deals, data.payouts).balance + (payout?.amount_eur ?? 0);
   const preview = split && [
     ...people.filter((p) => split.back[p.id]).map((p) => `${p.display_name} gets ${eur(split.back[p.id])} back`),
@@ -48,20 +52,25 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     if (!(n > 0)) return setErr('Enter the amount.');
-    const cents = Math.round(n * 100) / 100;
-    if (chosen.reduce((s, x) => s + x.amount_eur, 0) > cents) return setErr('The expenses you picked add up to more than the payout.');
+    const amount = cents(n) / 100;
+    if (chosen.reduce((s, x) => s + cents(x.amount_eur), 0) > cents(amount)) return setErr('The expenses you picked add up to more than the payout.');
+    setBusy(true);
+    setErr('');
     try {
-      const id = await savePayout({ ...(payout ? { id: payout.id } : {}), date, amount_eur: cents, note: note.trim(), expense_ids: chosen.map((x) => x.id) });
+      const id = await savePayout({ ...(payout ? { id: payout.id } : {}), date, amount_eur: amount, note: note.trim(), expense_ids: chosen.map((x) => x.id) });
       await reload();
       onClose();
-      if (payout) toast.show(`Payout ${eur(cents)} updated`);
-      else toast.show(`Payout ${eur(cents)} saved`, async () => {
+      if (payout) toast.show(`Payout ${eur(amount)} updated`);
+      else toast.show(`Payout ${eur(amount)} saved`, async () => {
         await deletePayout(id);
         await reload();
       });
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -74,7 +83,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
           <label>Date<input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} /></label>
         </div>
         <p className="hint">What reached your account, after all fees.</p>
-        {n > onG2G && <p className="hint warn">That's more than the {eur(onG2G)} on G2G now.</p>}
+        {cents(n) > cents(onG2G) && <p className="hint warn">That's more than the {eur(onG2G)} on G2G now.</p>}
         <fieldset className="picks">
           <legend>Return these expenses</legend>
           {waiting.length ? waiting.map((x) => (
@@ -88,7 +97,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
         {preview && <p className="hint">{preview}</p>}
         <p className="err" role="alert">{err}</p>
         <div className="acts">
-          <button className="btn pri" type="submit">Save payout</button>
+          <button className="btn pri" type="submit" disabled={busy} aria-busy={busy}>Save payout</button>
           <button className="btn" type="button" onClick={onClose}>Cancel</button>
         </div>
       </form>

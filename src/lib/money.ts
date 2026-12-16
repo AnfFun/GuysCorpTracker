@@ -47,9 +47,24 @@ export const invested = (expenses: Expense[]): Record<string, number> => {
   return out;
 };
 
-/** An amount split by a share period's percentages. */
-export const sharesOf = (amount: number, period: SharePeriod | undefined): Record<string, number> =>
-  period ? Object.fromEntries(Object.entries(period.parts).map(([id, pct]) => [id, (amount * pct) / 100])) : {};
+/** An amount split by a share period's percentages, in whole cents that add up to the amount exactly.
+ *  Leftover cents go to the largest remainders (ties: in the period's order). */
+export const sharesOf = (amount: number, period: SharePeriod | undefined): Record<string, number> => {
+  if (!period) return {};
+  const total = Math.round(amount * 100);
+  const parts = Object.entries(period.parts).map(([id, pct], i) => {
+    const raw = (total * pct) / 100;
+    const cents = Math.floor(raw + 1e-9);
+    return { id, i, cents, rem: raw - cents };
+  });
+  let left = total - parts.reduce((s, p) => s + p.cents, 0);
+  for (const p of [...parts].sort((a, b) => b.rem - a.rem || a.i - b.i)) {
+    if (left <= 0) break;
+    p.cents += 1;
+    left -= 1;
+  }
+  return Object.fromEntries(parts.map((p) => [p.id, p.cents / 100]));
+};
 
 /** A payout: the picked expenses go back to whoever paid them, the rest is split by shares. */
 export const payoutSplit = (amount: number, returned: Expense[], period: SharePeriod | undefined) => {

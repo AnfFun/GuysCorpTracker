@@ -73,3 +73,8 @@ test("after that payout the spec example shows 50/25/25 and Bogdan's +10", () =>
   expect(sharesOf(balance, p1)).toEqual({ [V]: 50, [M]: 25, [B]: 25 });
   expect(invested([exp('2026-12-12', 20, M, 'po1'), exp('2026-12-14', 10, B)])).toEqual({ [B]: 10 });
 });
+
+test('shares are rounded to cents and add up to the amount exactly', () => {
+  expect(sharesOf(280.1, p1)).toEqual({ [V]: 140.05, [M]: 70.03, [B]: 70.02 });
+  expect(sharesOf(100.4, p1)).toEqual({ [V]: 50.2, [M]: 25.1, [B]: 25.1 });
+});

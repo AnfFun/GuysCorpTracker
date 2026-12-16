@@ -76,3 +76,28 @@ test('with nothing to return the list says so', () => {
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   expect(screen.getByText('Nothing to return.')).toBeInTheDocument();
 });
+
+test('a payout equal to the picked expenses is accepted', async () => {
+  data.expenses = [{ ...x1, amount_eur: 2.2 }, { ...x2, amount_eur: 4.4 }];
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '6.6');
+  await userEvent.click(screen.getByRole('checkbox', { name: '12 Dec · Max · Bot subscription · €2.20' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: '14 Dec · Bogdan · VPN · €4.40' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 6.6, expense_ids: ['x1', 'x2'] }));
+});
+
+test('withdrawing exactly what is on G2G shows no warning', async () => {
+  data.deals = [10.2, 20.4].map((amt, i) => ({ id: `d${i}`, bot_id: PVP, occurred_at: '2026-12-10T10:00:00Z', gold_qty: 0, amount_eur: amt, status: 'done' as const, source: 'manual' as const, created_by: V }));
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '30.6');
+  expect(screen.queryByText(/more than the/)).not.toBeInTheDocument();
+});
+
+test('a double click saves the payout once', async () => {
+  savePayout.mockReturnValue(new Promise(() => {}));
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '100');
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Save payout' }));
+  expect(savePayout).toHaveBeenCalledTimes(1);
+});

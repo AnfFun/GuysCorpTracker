@@ -61,6 +61,8 @@ begin
   if p_amount is null or p_amount <= 0 then
     raise exception 'Enter the amount';
   end if;
+  -- Lock the picked expenses, so a second save at the same moment or an edit to their amount waits for this one.
+  perform 1 from public.expenses where id = any(ids) for update;
   if (select count(*) from public.expenses where id = any(ids)) <> (select count(distinct x) from unnest(ids) x) then
     raise exception 'An expense you picked no longer exists';
   end if;
