@@ -9,7 +9,7 @@ insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000ff
 -- table privileges are explicit, not inherited from platform defaults
 select table_privs_are('public', 'deals', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'], 'partners get exactly CRUD on deals');
 select table_privs_are('public', 'farm_entries', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'], 'partners get exactly CRUD on farm entries');
-select table_privs_are('public', 'expenses', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'], 'partners get exactly CRUD on expenses');
+select table_privs_are('public', 'expenses', 'authenticated', array['SELECT','DELETE'], 'partners get SELECT and DELETE on expenses; insert and update are granted per column');
 select table_privs_are('public', 'bots', 'authenticated', array['SELECT','INSERT','UPDATE','DELETE'], 'partners get exactly CRUD on bots');
 select table_privs_are('public', 'profiles', 'authenticated', array['SELECT'], 'profiles are read-only apart from three columns');
 select table_privs_are('public', 'share_periods', 'authenticated', array['SELECT'], 'share periods are read-only');
