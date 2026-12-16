@@ -1,45 +1,65 @@
 import { useState } from 'react';
-import { deleteRow, restoreRow } from '../data/api';
+import { useAuth } from '../auth/AuthProvider';
+import { deletePayout, deleteRow, restoreRow, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf } from '../lib/dates';
 import { dm, eur, int, whereN } from '../lib/format';
-import { doneDeals, totals } from '../lib/money';
+import { doneDeals, g2g } from '../lib/money';
 import { nameOf } from '../lib/people';
-import type { Deal, Expense } from '../lib/types';
+import type { Deal, Expense, Payout } from '../lib/types';
 import { useToast } from '../shell/Toast';
 import { Icon } from '../ui/Icon';
 import { ShowMore, useShowMore } from '../ui/ShowMore';
 import { ExpenseDialog, KIND } from './ExpenseDialog';
+import { PayoutDialog } from './PayoutDialog';
 
 interface Row {
   key: string;
   date: string;
-  income: boolean;
+  kind: 'income' | 'expense' | 'payout';
   amount: number;
   text: string;
   sub: string;
   deal?: Deal;
   expense?: Expense;
+  payout?: Payout;
 }
+
+const OP = { income: 'Income', expense: 'Expense', payout: 'Payout' };
 
 export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
   const { data, reload } = useData();
+  const { me } = useAuth();
   const toast = useToast();
   const [dlg, setDlg] = useState<{ open: boolean; expense: Expense | null }>({ open: false, expense: null });
-  const t = totals(data.deals, data.expenses);
+  const [pdlg, setPdlg] = useState<{ open: boolean; payout: Payout | null }>({ open: false, payout: null });
+  const t = g2g(data.deals, data.payouts);
+  const owner = !!me?.is_owner;
   const by = (id: string | null) => nameOf(data.profiles, id);
+  const what = (x: Expense) => x.note || KIND[x.kind];
 
   const rows: Row[] = [
-    ...doneDeals(data.deals).map((d) => ({
-      key: d.occurred_at + d.id, date: kyivDateOf(d.occurred_at), income: true, amount: d.amount_eur, deal: d,
+    ...doneDeals(data.deals).map((d): Row => ({
+      key: d.occurred_at + d.id, date: kyivDateOf(d.occurred_at), kind: 'income', amount: d.amount_eur, deal: d,
       text: `Gold · ${whereN(data.bots.find((b) => b.id === d.bot_id)?.name ?? '')}${d.gold_qty ? ` · ${int(d.gold_qty)}g` : ''}`,
       sub: `final amount after commission · entered by ${by(d.created_by)}`,
     })),
-    ...data.expenses.map((x) => ({
-      key: x.date + 'T99' + x.id, date: x.date, income: false, amount: -x.amount_eur, expense: x,
-      text: `${x.note || KIND[x.kind]} (${by(x.paid_by)})`,
-      sub: `${KIND[x.kind]} · entered by ${by(x.created_by)}`,
-    })),
+    ...data.expenses.map((x): Row => {
+      const p = data.payouts.find((q) => q.id === x.payout_id);
+      return {
+        key: x.date + 'T99' + x.id, date: x.date, kind: 'expense', amount: x.amount_eur, expense: x,
+        text: `${what(x)} (${by(x.paid_by)})`,
+        sub: `${p ? `returned in payout of ${dm(p.date)}` : `invested by ${by(x.paid_by)}, to return`} · ${KIND[x.kind]} · entered by ${by(x.created_by)}`,
+      };
+    }),
+    ...data.payouts.map((p): Row => {
+      const back = data.expenses.filter((x) => x.payout_id === p.id);
+      return {
+        key: p.date + 'T98' + p.id, date: p.date, kind: 'payout', amount: -p.amount_eur, payout: p,
+        text: 'Payout' + (p.note ? ` · ${p.note}` : ''),
+        sub: `${back.length ? 'returned: ' + back.map((x) => `${by(x.paid_by)} · ${what(x)} ${eur(x.amount_eur)}`).join(', ') : 'no expenses returned'} · entered by ${by(p.created_by)}`,
+      };
+    }),
   ].sort((a, b) => b.key.localeCompare(a.key));
   const page = useShowMore(rows);
 
@@ -56,17 +76,33 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
     }
   }
 
+  async function removePayout(p: Payout) {
+    try {
+      const gone = await deletePayout(p.id);
+      await reload();
+      toast.show(`Payout ${eur(p.amount_eur)} deleted`, async () => {
+        await savePayout(gone);
+        await reload();
+      });
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   return (
     <div className="pn" id="costs">
       <div className="ph">
         <h2>Operations</h2>
-        <button className="btn sm" type="button" onClick={() => setDlg({ open: true, expense: null })}>Add expense</button>
+        <div className="btns">
+          <button className="btn sm" type="button" onClick={() => setDlg({ open: true, expense: null })}>Add expense</button>
+          {owner && <button className="btn sm" type="button" onClick={() => setPdlg({ open: true, payout: null })}>Add payout</button>}
+        </div>
       </div>
-      <p className="hint" style={{ margin: '-6px 0 4px' }}>Income is each deal’s final amount after commission, nothing more is deducted. Expenses come off the top; whoever paid gets it back on his balance.</p>
+      <p className="hint" style={{ margin: '-6px 0 4px' }}>Income is each deal’s final amount after commission. Money someone paid from his own pocket is returned to him when Vlad picks it in a payout; the rest of each payout is split by shares.</p>
       <dl className="trio" data-testid="op-sum" style={{ margin: '0 0 18px' }}>
         <div><dt>Income</dt><dd>{eur(t.income)}</dd></div>
-        <div><dt>Expenses</dt><dd>{eur(-t.expenses)}</dd></div>
-        <div><dt>Our profit (potential)</dt><dd>{eur(t.profit)}</dd></div>
+        <div><dt>Paid out</dt><dd>{eur(t.paidOut)}</dd></div>
+        <div><dt>On G2G now</dt><dd>{eur(t.balance)}</dd></div>
       </dl>
       <div className="scroll">
         <table id="ctab">
@@ -75,16 +111,24 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
             {rows.length ? page.visible.map((o) => (
               <tr key={o.key}>
                 <td>{dm(o.date)}</td>
-                <td className={o.income ? 'op-in' : 'op-out'}>{o.income ? 'Income' : 'Expense'}</td>
-                <td className={'n' + (o.amount < 0 ? ' neg' : '')}>{eur(o.amount, true)}</td>
+                <td className={o.kind === 'income' ? 'op-in' : o.kind === 'payout' ? 'op-out' : 'mut'}>{OP[o.kind]}</td>
+                {o.kind === 'expense'
+                  ? <td className="n mut">{eur(o.amount)}</td>
+                  : <td className={'n' + (o.amount < 0 ? ' neg' : '')}>{eur(o.amount, true)}</td>}
                 <td>{o.text}<small>{o.sub}</small></td>
                 <td>
                   <div className="act">
                     {o.deal && <button type="button" aria-label="Edit deal" onClick={() => onEditDeal(o.deal!)}><Icon name="edit" size={18} /></button>}
-                    {o.expense && o.expense.kind !== 'fee' && (
+                    {o.expense && o.expense.payout_id == null && (
                       <>
                         <button type="button" aria-label="Edit expense" onClick={() => setDlg({ open: true, expense: o.expense! })}><Icon name="edit" size={18} /></button>
                         <button type="button" aria-label="Delete expense" onClick={() => void remove(o.expense!)}><Icon name="del" size={18} /></button>
+                      </>
+                    )}
+                    {o.payout && owner && (
+                      <>
+                        <button type="button" aria-label="Edit payout" onClick={() => setPdlg({ open: true, payout: o.payout! })}><Icon name="edit" size={18} /></button>
+                        <button type="button" aria-label="Delete payout" onClick={() => void removePayout(o.payout!)}><Icon name="del" size={18} /></button>
                       </>
                     )}
                   </div>
@@ -92,11 +136,12 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
               </tr>
             )) : <tr><td colSpan={5} className="mut">No operations yet</td></tr>}
           </tbody>
-          <tfoot><tr><td colSpan={2}>Our profit (potential)</td><td className="n">{eur(t.profit)}</td><td colSpan={2} /></tr></tfoot>
+          <tfoot><tr><td colSpan={2}>On G2G now</td><td className="n">{eur(t.balance)}</td><td colSpan={2} /></tr></tfoot>
         </table>
       </div>
       <ShowMore {...page} />
       <ExpenseDialog open={dlg.open} expense={dlg.expense} onClose={() => setDlg({ open: false, expense: null })} />
+      <PayoutDialog open={pdlg.open} payout={pdlg.payout} onClose={() => setPdlg({ open: false, payout: null })} />
     </div>
   );
 }
