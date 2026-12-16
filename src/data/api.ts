@@ -1,0 +1,128 @@
+import { supabase } from '../lib/supabase';
+import type { Bot, Deal, Expense, FarmEntry, Line, Profile, SharePeriod } from '../lib/types';
+
+export interface AllData {
+  profiles: Profile[];
+  lines: Line[];
+  bots: Bot[];
+  farm: FarmEntry[];
+  deals: Deal[];
+  expenses: Expense[];
+  periods: SharePeriod[];
+}
+
+export type Table = 'farm_entries' | 'deals' | 'expenses' | 'bots';
+
+/** An error with the Postgres code kept, so callers can tell a refused delete from a lost connection. */
+export class ApiError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+  }
+}
+
+type Res<T> = { data: T | null; error: { message: string; code?: string } | null };
+const must = <T>({ data, error }: Res<T>): T => {
+  if (error) throw new ApiError(error.message, error.code);
+  return data as T;
+};
+
+const n = (v: unknown): number => (v == null ? 0 : Number(v));
+const toFarm = (r: any): FarmEntry => ({ ...r, gold_per_hour: n(r.gold_per_hour), hours: n(r.hours), note: r.note ?? '' });
+const toDeal = (r: any): Deal => ({ ...r, gold_qty: n(r.gold_qty), amount_eur: n(r.amount_eur) });
+const toExpense = (r: any): Expense => ({ ...r, amount_eur: n(r.amount_eur), note: r.note ?? '' });
+const toProfile = (r: any): Profile => ({ ...r, tax_pct: r.tax_pct == null ? null : n(r.tax_pct) });
+const toPeriod = (r: any): SharePeriod => ({
+  id: r.id,
+  starts_on: r.starts_on,
+  parts: Object.fromEntries((r.share_period_parts ?? []).map((p: any) => [p.profile_id, n(p.pct)])),
+});
+
+export async function loadAll(): Promise<AllData> {
+  const [profiles, lines, bots, farm, deals, expenses, periods] = await Promise.all([
+    supabase.from('profiles').select('*').order('slug'),
+    supabase.from('lines').select('*'),
+    supabase.from('bots').select('*').order('created_at'),
+    supabase.from('farm_entries').select('*').order('date', { ascending: false }),
+    supabase.from('deals').select('*').order('occurred_at', { ascending: false }),
+    supabase.from('expenses').select('*').order('date', { ascending: false }),
+    supabase.from('share_periods').select('id, starts_on, share_period_parts(profile_id, pct)').order('starts_on'),
+  ]);
+  return {
+    profiles: must(profiles).map(toProfile),
+    lines: must(lines),
+    bots: must(bots),
+    farm: must(farm).map(toFarm),
+    deals: must(deals).map(toDeal),
+    expenses: must(expenses).map(toExpense),
+    periods: must(periods).map(toPeriod),
+  };
+}
+
+export type FarmInput = Pick<FarmEntry, 'bot_id' | 'date' | 'gold_per_hour' | 'hours' | 'note'> & { id?: string };
+
+/** A new entry for a bot and day that already has one updates it; editing an entry by id keeps its row. */
+export async function saveFarmEntry({ id, ...e }: FarmInput): Promise<FarmEntry> {
+  const q = id
+    ? supabase.from('farm_entries').update(e).eq('id', id)
+    : supabase.from('farm_entries').upsert(e, { onConflict: 'bot_id,date' });
+  try {
+    return toFarm(must(await q.select().single()));
+  } catch (err) {
+    if (err instanceof ApiError && err.code === '23505') throw new ApiError('This bot already has an entry for that day.', err.code);
+    throw err;
+  }
+}
+
+export type DealInput = Pick<Deal, 'bot_id' | 'occurred_at' | 'gold_qty' | 'amount_eur'> & { id?: string };
+
+export async function saveDeal({ id, ...d }: DealInput): Promise<Deal> {
+  const q = id ? supabase.from('deals').update(d).eq('id', id) : supabase.from('deals').insert(d);
+  return toDeal(must(await q.select().single()));
+}
+
+export type ExpenseInput = Pick<Expense, 'date' | 'amount_eur' | 'kind' | 'note' | 'paid_by'> & { id?: string };
+
+export async function saveExpense({ id, ...x }: ExpenseInput): Promise<Expense> {
+  const q = id ? supabase.from('expenses').update(x).eq('id', id) : supabase.from('expenses').insert(x);
+  return toExpense(must(await q.select().single()));
+}
+
+/** Deletes a row and returns it as it was, for Undo. */
+export async function deleteRow(table: Table, id: string): Promise<Record<string, unknown>> {
+  return must(await supabase.from(table).delete().eq('id', id).select().single());
+}
+
+/** Puts a deleted row back with the same id. */
+export async function restoreRow(table: Table, row: Record<string, unknown>): Promise<void> {
+  must(await supabase.from(table).insert(row));
+}
+
+export async function addBot(b: Pick<Bot, 'line_id' | 'name' | 'vm' | 'color'>): Promise<Bot> {
+  return must(await supabase.from('bots').insert(b).select().single());
+}
+
+export async function archiveBot(id: string): Promise<void> {
+  must(await supabase.from('bots').update({ archived_at: new Date().toISOString() }).eq('id', id));
+}
+
+export async function deleteBot(id: string): Promise<void> {
+  try {
+    await deleteRow('bots', id);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === '23503') throw new ApiError('This bot has entries or deals. Archive it instead.', err.code);
+    throw err;
+  }
+}
+
+export async function setShares(parts: { profile_id: string; pct: number }[]): Promise<void> {
+  must(await supabase.rpc('set_shares', { parts }));
+}
+
+export async function updateMyProfile(id: string, patch: Partial<Pick<Profile, 'display_name' | 'initial' | 'tax_pct'>>): Promise<void> {
+  must(await supabase.from('profiles').update(patch).eq('id', id));
+}
+
+export async function changePassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw new ApiError(error.message, error.code);
+}
