@@ -4,6 +4,7 @@ import { useData } from '../data/DataProvider';
 import { dm, dmy, one, shortN } from '../lib/format';
 import { earn } from '../lib/money';
 import { initialOf, nameOf } from '../lib/people';
+import { inRange, type Range } from '../lib/period';
 import type { FarmEntry } from '../lib/types';
 import { useToast } from '../shell/Toast';
 import { BotTag } from '../ui/BotTag';
@@ -11,15 +12,17 @@ import { Gold } from '../ui/Gold';
 import { Icon } from '../ui/Icon';
 import { ShowMore, useShowMore } from '../ui/ShowMore';
 
-export function HistoryTable({ onEdit }: { onEdit: (e: FarmEntry) => void }) {
+const ALL: Range = { from: null, to: null };
+
+export function HistoryTable({ onEdit, range = ALL }: { onEdit: (e: FarmEntry) => void; range?: Range }) {
   const { data, reload } = useData();
   const toast = useToast();
   const [filter, setFilter] = useState('all');
   const botsWithRows = data.bots.filter((b) => !b.archived_at || data.farm.some((e) => e.bot_id === b.id));
   const list = data.farm
-    .filter((e) => filter === 'all' || e.bot_id === filter)
+    .filter((e) => (filter === 'all' || e.bot_id === filter) && inRange(e.date, range))
     .sort((a, b) => b.date.localeCompare(a.date) || a.bot_id.localeCompare(b.bot_id));
-  const page = useShowMore(list, filter);
+  const page = useShowMore(list, `${filter}|${range.from}|${range.to}`);
 
   async function remove(e: FarmEntry) {
     try {

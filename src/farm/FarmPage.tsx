@@ -3,11 +3,14 @@ import { useData } from '../data/DataProvider';
 import { addDays, kyivToday } from '../lib/dates';
 import { one, plural, pricePerGold, eur, rel, shortN } from '../lib/format';
 import { avgPricePerGold, earn, farmTotals } from '../lib/money';
+import { periodRange, type Period } from '../lib/period';
 import { Gold } from '../ui/Gold';
 import { Icon } from '../ui/Icon';
 import { BotCards } from './BotCards';
 import { EntryForm, type Focus } from './EntryForm';
+import { FarmByMonth } from './FarmByMonth';
 import { FarmChart } from './FarmChart';
+import { FarmPeriod } from './FarmPeriod';
 import { HistoryTable } from './HistoryTable';
 import { NewBotDialog } from './NewBotDialog';
 
@@ -18,6 +21,12 @@ export function FarmPage() {
   const bots = data.bots.filter((b) => !b.archived_at);
   const [focus, setFocus] = useState<Focus | null>(null);
   const [newBot, setNewBot] = useState(false);
+  const [period, setPeriod] = useState<Period>({ kind: 'all' });
+  const range = periodRange(period, today);
+  const pickMonth = (month: string) => {
+    setPeriod({ kind: 'month', month });
+    document.querySelector('.period')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  };
   const log = (botId: string, date?: string) => setFocus({ botId, date, n: (focus?.n ?? 0) + 1 });
 
   const lastDate = data.farm.reduce((m, e) => (e.date > m ? e.date : m), '');
@@ -66,15 +75,18 @@ export function FarmPage() {
         </ol>
       </div>
 
+      <FarmPeriod period={period} onChange={setPeriod} />
+
       <div className="farm">
         <div style={{ display: 'grid', gap: 20 }}>
           <BotCards onLog={(id) => log(id)} onNewBot={() => setNewBot(true)} />
-          <FarmChart />
+          <FarmChart range={period.kind === 'all' ? undefined : range} />
         </div>
         <EntryForm focus={focus} />
       </div>
 
-      <HistoryTable onEdit={(e) => log(e.bot_id, e.date)} />
+      <HistoryTable onEdit={(e) => log(e.bot_id, e.date)} range={range} />
+      <FarmByMonth onPick={pickMonth} />
       <NewBotDialog open={newBot} onClose={() => setNewBot(false)} onAdded={(id) => log(id)} />
     </section>
   );
