@@ -1,0 +1,24 @@
+const P: Record<string, string> = {
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  cfg: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  warn: '<path d="M12 3.8 2.8 19.5h18.4z"/><path d="M12 10v4.3M12 16.9v.2"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+  del: '<path d="M6 6l12 12M18 6L6 18"/>',
+  farm: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><path d="M12 9.8v4.4"/>',
+  deals: '<path d="M6 8h13M15 4l4 4-4 4M18 16H5M9 12l-4 4 4 4"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  archive: '<path d="M4 7h16v3H4zM6 10v9h12v-9M10 14h4"/>',
+};
+
+export type IconName = keyof typeof P;
+
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  return (
+    <svg
+      className="ic" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: P[name] }}
+    />
+  );
+}
