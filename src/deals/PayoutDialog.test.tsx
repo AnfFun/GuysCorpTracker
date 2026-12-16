@@ -1,0 +1,78 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, test, vi } from 'vitest';
+import type { AllData } from '../data/api';
+import { kyivToday } from '../lib/dates';
+import type { Expense, Payout } from '../lib/types';
+import { B, M, PVP, V, baseData, vlad } from '../test/fixtures';
+import { PayoutDialog } from './PayoutDialog';
+
+const savePayout = vi.fn();
+let data: AllData = baseData();
+vi.mock('../data/api', () => ({ savePayout: (...a: unknown[]) => savePayout(...a), deletePayout: vi.fn() }));
+vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload: vi.fn() }) }));
+vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me: vlad }) }));
+vi.mock('../shell/Toast', () => ({ useToast: () => ({ show: vi.fn() }) }));
+
+const x1: Expense = { id: 'x1', date: '2026-12-12', amount_eur: 20, kind: 'sub', note: 'Bot subscription', paid_by: M, payout_id: null, created_by: M };
+const x2: Expense = { id: 'x2', date: '2026-12-14', amount_eur: 10, kind: 'other', note: 'VPN', paid_by: B, payout_id: null, created_by: B };
+const X1 = '12 Dec · Max · Bot subscription · €20.00';
+const X2 = '14 Dec · Bogdan · VPN · €10.00';
+
+beforeEach(() => {
+  data = baseData();
+  data.deals.push({ id: 'd1', bot_id: PVP, occurred_at: '2026-12-10T10:00:00Z', gold_qty: 1000, amount_eur: 400, status: 'done', source: 'manual', created_by: V });
+  data.expenses.push({ ...x1 }, { ...x2 });
+  savePayout.mockReset().mockResolvedValue('new-id');
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+});
+
+const amount = () => screen.getByLabelText('Amount received, €');
+
+test('the preview returns the picked expense and splits the rest by shares', async () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '300');
+  await userEvent.click(screen.getByRole('checkbox', { name: X1 }));
+  expect(screen.getByText('Max gets €20.00 back · €280.00 split: Vlad €140.00 · Max €70.00 · Bogdan €70.00')).toBeInTheDocument();
+});
+
+test('a comma decimal is read as a decimal', async () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '100,4');
+  expect(screen.getByText('€100.40 split: Vlad €50.20 · Max €25.10 · Bogdan €25.10')).toBeInTheDocument();
+});
+
+test('picking more than the payout is refused', async () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '10');
+  await userEvent.click(screen.getByRole('checkbox', { name: X1 }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('The expenses you picked add up to more than the payout.');
+  expect(savePayout).not.toHaveBeenCalled();
+});
+
+test('more than the money on G2G warns but still saves', async () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '500');
+  expect(screen.getByText("That's more than the €400.00 on G2G now.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(savePayout).toHaveBeenCalledWith({ date: kyivToday(), amount_eur: 500, note: '', expense_ids: [] });
+});
+
+test('editing a payout shows the expenses it returned as picked', async () => {
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
+  data.payouts.push(po1);
+  data.expenses[0].payout_id = 'po1';
+  render(<PayoutDialog open payout={po1} onClose={() => {}} />);
+  expect(screen.getByRole('checkbox', { name: X1 })).toBeChecked();
+  expect(screen.getByRole('checkbox', { name: X2 })).not.toBeChecked();
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ id: 'po1', expense_ids: ['x1'] }));
+});
+
+test('with nothing to return the list says so', () => {
+  data.expenses = [];
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  expect(screen.getByText('Nothing to return.')).toBeInTheDocument();
+});
