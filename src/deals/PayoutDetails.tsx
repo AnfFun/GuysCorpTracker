@@ -1,6 +1,6 @@
 import { useData } from '../data/DataProvider';
 import { dmy, eur } from '../lib/format';
-import { payoutSplit, periodAt } from '../lib/money';
+import { afterFee, payoutSplit, periodAt } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
 import type { Payout } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
@@ -16,14 +16,19 @@ export function PayoutDetails({ payout, onClose }: { payout: Payout | null; onCl
     ? data.expenses.filter((x) => x.payout_id === payout.id).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
     : [];
   const period = payout ? periodAt(data.periods, payout.date) : undefined;
-  const split = payout ? payoutSplit(payout.amount_eur, returned, period) : null;
+  const net = payout ? afterFee(payout) : null;
+  const split = payout && net ? payoutSplit(net.received, returned, period) : null;
 
   return (
     <Dialog open={payout != null} onClose={onClose}>
       {payout && split && (
         <div className="dlg">
           <h2>Payout · {dmy(payout.date)}</h2>
-          <p className="hint">{eur(payout.amount_eur)} received{payout.note ? ` · ${payout.note}` : ''}</p>
+          <p className="hint">
+            {`${eur(payout.amount_eur)} withdrawn`}
+            {net && net.fee > 0 ? ` · fee ${eur(net.fee)} (${net.rule}) · ${eur(net.received)} received` : ''}
+            {payout.note ? ` · ${payout.note}` : ''}
+          </p>
           <ul className="payto" aria-label="Who gets what">
             {people.map((p) => {
               const share = split.parts[p.id] ?? 0, back = split.back[p.id] ?? 0;

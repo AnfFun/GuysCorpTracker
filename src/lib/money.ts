@@ -76,3 +76,10 @@ export const payoutSplit = (amount: number, returned: Expense[], period: SharePe
 /** G2G's withdrawal fee in euros, to the cent: a percentage of the amount plus a fixed amount; an empty part counts as 0. */
 export const withdrawalFee = (amount: number, pct: number | null, fixed: number | null): number =>
   Math.round(amount * (pct ?? 0) + (fixed ?? 0) * 100) / 100;
+
+/** A payout after G2G's withdrawal fee: the fee, what was received, and the fee spelled out ("2.99% + €2.99"). */
+export const afterFee = (p: Pick<Payout, 'amount_eur' | 'fee_pct' | 'fee_fixed_eur'>) => {
+  const fee = withdrawalFee(p.amount_eur, p.fee_pct, p.fee_fixed_eur);
+  const parts = [p.fee_pct ? `${p.fee_pct}%` : '', p.fee_fixed_eur ? `€${p.fee_fixed_eur.toFixed(2)}` : ''].filter(Boolean);
+  return { fee, received: Math.round((p.amount_eur - fee) * 100) / 100, rule: parts.join(' + ') };
+};

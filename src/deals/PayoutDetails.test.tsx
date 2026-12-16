@@ -27,7 +27,7 @@ const row = (name: string) => {
 test('a payout shows what each partner gets: share of profit and investments apart, and the total', () => {
   render(<PayoutDetails payout={po1} onClose={() => {}} />);
   expect(screen.getByRole('heading', { name: 'Payout · 17 Dec 2026' })).toBeInTheDocument();
-  expect(screen.getByText('€35.60 received · Вивід за грудень')).toBeInTheDocument();
+  expect(screen.getByText('€35.60 withdrawn · Вивід за грудень')).toBeInTheDocument();
   expect(row('Vlad')).toEqual(['Vlad 50%', '€14.80', 'share of profit €14.80']);
   expect(row('Max')).toEqual(['Max 25%', '€13.40', 'share of profit €7.40 · investments €6.00']);
   expect(row('Bogdan')).toEqual(['Bogdan 25%', '€7.40', 'share of profit €7.40']);
@@ -39,4 +39,15 @@ test('a payout that returned no investments says so', () => {
   render(<PayoutDetails payout={po1} onClose={() => {}} />);
   expect(row('Max')).toEqual(['Max 25%', '€8.90', 'share of profit €8.90']);
   expect(screen.getByText('No investments returned.')).toBeInTheDocument();
+});
+
+test("the split is of what is left after G2G's withdrawal fee", () => {
+  const po2: Payout = { id: 'po2', date: '2026-12-17', amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, note: '', created_by: V };
+  data.payouts = [po2];
+  data.expenses = [{ id: 'x2', date: '2026-12-17', amount_eur: 20, kind: 'sub', note: 'Bot subscription', paid_by: M, payout_id: 'po2', created_by: M }];
+  render(<PayoutDetails payout={po2} onClose={() => {}} />);
+  expect(screen.getByText('€300.00 withdrawn · fee €11.96 (2.99% + €2.99) · €288.04 received')).toBeInTheDocument();
+  expect(row('Vlad')).toEqual(['Vlad 50%', '€134.02', 'share of profit €134.02']);
+  expect(row('Max')).toEqual(['Max 25%', '€87.01', 'share of profit €67.01 · investments €20.00']);
+  expect(row('Bogdan')).toEqual(['Bogdan 25%', '€67.01', 'share of profit €67.01']);
 });

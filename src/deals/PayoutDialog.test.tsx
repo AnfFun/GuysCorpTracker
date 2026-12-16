@@ -28,7 +28,9 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 });
 
-const amount = () => screen.getByLabelText('Amount received, €');
+const amount = () => screen.getByLabelText('Amount withdrawn, €');
+const feePct = () => screen.getByLabelText('Fee, %');
+const feeFixed = () => screen.getByLabelText('Fixed fee, €');
 
 test('the preview returns the picked expense and splits the rest by shares', async () => {
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
@@ -57,7 +59,7 @@ test('more than the money on G2G warns but still saves', async () => {
   await userEvent.type(amount(), '500');
   expect(screen.getByText("That's more than the €400.00 on G2G now.")).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(savePayout).toHaveBeenCalledWith({ date: kyivToday(), amount_eur: 500, note: '', expense_ids: [] });
+  expect(savePayout).toHaveBeenCalledWith({ date: kyivToday(), amount_eur: 500, fee_pct: null, fee_fixed_eur: null, note: '', expense_ids: [] });
 });
 
 test('editing a payout shows the expenses it returned as picked', async () => {
@@ -100,4 +102,42 @@ test('a double click saves the payout once', async () => {
   await userEvent.type(amount(), '100');
   await userEvent.dblClick(screen.getByRole('button', { name: 'Save payout' }));
   expect(savePayout).toHaveBeenCalledTimes(1);
+});
+
+test('the G2G fee comes off the withdrawn amount before the split', async () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '300');
+  await userEvent.type(feePct(), '2,99');
+  await userEvent.type(feeFixed(), '2.99');
+  await userEvent.click(screen.getByRole('checkbox', { name: X1 }));
+  expect(screen.getByText('Fee €11.96 · received €288.04')).toBeInTheDocument();
+  expect(screen.getByText('Max gets €20.00 back · €268.04 split: Vlad €134.02 · Max €67.01 · Bogdan €67.01')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, expense_ids: ['x1'] }));
+});
+
+test("the last payout's fee is filled in for the next one", () => {
+  data.payouts.push({ id: 'po0', date: '2026-12-01', amount_eur: 100, fee_pct: 2.99, fee_fixed_eur: 2.99, note: '', created_by: V });
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  expect(feePct()).toHaveValue('2.99');
+  expect(feeFixed()).toHaveValue('2.99');
+});
+
+test('a fee that eats the whole payout is refused', async () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '3');
+  await userEvent.type(feeFixed(), '3');
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('The fee takes the whole payout.');
+  expect(savePayout).not.toHaveBeenCalled();
+});
+
+test('the picked expenses must fit in what is left after the fee', async () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '20');
+  await userEvent.type(feePct(), '10');
+  await userEvent.click(screen.getByRole('checkbox', { name: X1 }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('The expenses you picked add up to more than the payout.');
+  expect(savePayout).not.toHaveBeenCalled();
 });

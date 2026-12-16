@@ -4,7 +4,7 @@ import { deletePayout, deleteRow, restoreRow, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf } from '../lib/dates';
 import { dm, eur, int, whereN } from '../lib/format';
-import { doneDeals, g2g } from '../lib/money';
+import { afterFee, doneDeals, g2g } from '../lib/money';
 import { nameOf } from '../lib/people';
 import type { Deal, Expense, Payout } from '../lib/types';
 import { useToast } from '../shell/Toast';
@@ -58,10 +58,11 @@ export function Operations({ onEditDeal }: { onEditDeal: (d: Deal) => void }) {
     }),
     ...data.payouts.map((p): Row => {
       const back = data.expenses.filter((x) => x.payout_id === p.id);
+      const { fee } = afterFee(p);
       return {
         key: p.id, date: p.date, at: p.created_at ?? '', kind: 'payout', amount: -p.amount_eur, payout: p,
         text: 'Payout' + (p.note ? ` · ${p.note}` : ''),
-        sub: `${back.length ? 'returned: ' + back.map((x) => `${by(x.paid_by)} · ${what(x)} ${eur(x.amount_eur)}`).join(', ') : 'no expenses returned'} · entered by ${by(p.created_by)}`,
+        sub: `${fee > 0 ? `fee ${eur(fee)} · ` : ''}${back.length ? 'returned: ' + back.map((x) => `${by(x.paid_by)} · ${what(x)} ${eur(x.amount_eur)}`).join(', ') : 'no expenses returned'} · entered by ${by(p.created_by)}`,
       };
     }),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || b.key.localeCompare(a.key));

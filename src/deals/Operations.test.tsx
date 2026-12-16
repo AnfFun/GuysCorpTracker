@@ -84,3 +84,9 @@ test('tapping a payout row shows how it is split', async () => {
   await userEvent.click(screen.getByText('Payout · December'));
   expect(screen.getByRole('heading', { name: 'Payout · 14 Dec 2026' })).toBeInTheDocument();
 });
+
+test('a payout row shows the G2G fee it was withdrawn with', () => {
+  data.payouts.push({ id: 'po1', date: '2026-12-14', amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, note: '', created_by: V });
+  render(<Operations onEditDeal={() => {}} />);
+  expect(screen.getByText('fee €11.96 · no expenses returned · entered by Vlad')).toBeInTheDocument();
+});
