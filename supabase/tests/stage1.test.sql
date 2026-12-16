@@ -2,7 +2,7 @@
 -- users vlad ...0001, max ...0002, bogdan ...0003, bots ...00b1 (PvP) and ...00b2 (PvE).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(28);
 
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000ff', 'stranger@test.local');
 
@@ -91,8 +91,21 @@ select throws_ok(
   'share periods cannot be written directly'
 );
 
--- max edits profiles
+-- max, a partner who is not the owner
 set local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000002';
+select throws_ok(
+  $$select set_shares('[{"profile_id":"00000000-0000-4000-8000-000000000001","pct":34},{"profile_id":"00000000-0000-4000-8000-000000000002","pct":33},{"profile_id":"00000000-0000-4000-8000-000000000003","pct":33}]')$$,
+  '42501', 'Only the owner can change shares',
+  'only the owner can change shares'
+);
+select results_eq(
+  $$select pp.pct from share_period_parts pp join share_periods sp on sp.id = pp.period_id
+    where sp.starts_on = (now() at time zone 'Europe/Kyiv')::date and pp.profile_id = '00000000-0000-4000-8000-000000000001'$$,
+  array[40::numeric],
+  'a refused share change leaves the owner''s shares in place'
+);
+
+-- max edits profiles
 select is_empty(
   $$update profiles set tax_pct = 9 where slug = 'vlad' returning 1$$,
   'a partner cannot change another partner''s tax'

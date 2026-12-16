@@ -1,18 +1,20 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { B, M, V, baseData, max } from '../test/fixtures';
+import { B, M, V, baseData, max, vlad } from '../test/fixtures';
 import { SettingsDialog } from './SettingsDialog';
 
 const setShares = vi.fn();
 const reload = vi.fn();
 let data = baseData();
+let me = vlad;
 vi.mock('../data/api', () => ({ setShares: (...a: unknown[]) => setShares(...a) }));
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload }) }));
-vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me: max }) }));
+vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me }) }));
 
 beforeEach(() => {
   data = baseData();
+  me = vlad;
   setShares.mockReset().mockResolvedValue(undefined);
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
@@ -49,4 +51,14 @@ test('the current period and earlier ones are shown', () => {
   render(<SettingsDialog open onClose={() => {}} />);
   expect(screen.getByText('Current shares since 10 Dec 2026')).toBeInTheDocument();
   expect(screen.getByText('From 1 Jan 2026: Vlad 50%, Max 25%, Bogdan 25%')).toBeInTheDocument();
+});
+
+test('a partner who is not the owner sees the shares but cannot change them', () => {
+  me = max;
+  render(<SettingsDialog open onClose={() => {}} />);
+  expect(screen.getByLabelText('Vlad')).toHaveValue('50');
+  for (const name of ['Vlad', 'Max', 'Bogdan']) expect(screen.getByLabelText(name)).toHaveAttribute('readonly');
+  expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  expect(screen.getByText('Only Vlad can change shares.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
 });

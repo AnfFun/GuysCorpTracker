@@ -17,6 +17,8 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
   const toast = useToast();
   const people = ordered(data.profiles);
   const cur = currentPeriod(data.periods, kyivToday());
+  const owner = people.find((p) => p.is_owner);
+  const canEdit = !!me?.is_owner;
   const [vals, setVals] = useState<Record<string, string>>({});
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -37,7 +39,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!valid) return;
+    if (!canEdit || !valid) return;
     setBusy(true);
     setErr('');
     try {
@@ -61,12 +63,18 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
           {people.map((p) => (
             <label key={p.id}>
               {p.display_name}
-              <input inputMode="decimal" autoComplete="off" value={vals[p.id] ?? ''} onChange={(e) => setVals({ ...vals, [p.id]: e.target.value })} />
+              <input inputMode="decimal" autoComplete="off" readOnly={!canEdit} value={vals[p.id] ?? ''} onChange={(e) => setVals({ ...vals, [p.id]: e.target.value })} />
             </label>
           ))}
         </div>
-        <p className="hint">Total: {pctFmt.format(total)}%{valid ? '' : ' (must be 100%)'}</p>
-        <p className="hint">New shares apply from today. Profit earned before today stays split by the old shares.</p>
+        {canEdit ? (
+          <>
+            <p className="hint">Total: {pctFmt.format(total)}%{valid ? '' : ' (must be 100%)'}</p>
+            <p className="hint">New shares apply from today. Profit earned before today stays split by the old shares.</p>
+          </>
+        ) : (
+          <p className="hint">Only {owner?.display_name ?? 'the owner'} can change shares.</p>
+        )}
         {cur && <p className="hint">Current shares since {dmy(cur.starts_on)}</p>}
         {earlier.length > 0 && (
           <ul className="hint periods">
@@ -76,8 +84,14 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         <p className="hint">Your tax is on your profile page{me ? ` (${me.display_name})` : ''}.</p>
         <p className="err" role="alert">{err}</p>
         <div className="acts">
-          <button className="btn pri" type="submit" disabled={!valid || busy} aria-busy={busy}>Save</button>
-          <button className="btn" type="button" onClick={onClose}>Cancel</button>
+          {canEdit ? (
+            <>
+              <button className="btn pri" type="submit" disabled={!valid || busy} aria-busy={busy}>Save</button>
+              <button className="btn" type="button" onClick={onClose}>Cancel</button>
+            </>
+          ) : (
+            <button className="btn" type="button" onClick={onClose}>Close</button>
+          )}
         </div>
       </form>
     </Dialog>
