@@ -32,7 +32,8 @@ const n = (v: unknown): number => (v == null ? 0 : Number(v));
 const toFarm = (r: any): FarmEntry => ({ ...r, gold_per_hour: n(r.gold_per_hour), hours: n(r.hours), note: r.note ?? '' });
 const toDeal = (r: any): Deal => ({ ...r, gold_qty: n(r.gold_qty), amount_eur: n(r.amount_eur) });
 const toExpense = (r: any): Expense => ({ ...r, amount_eur: n(r.amount_eur), note: r.note ?? '', payout_id: r.payout_id ?? null });
-const toPayout = (r: any): Payout => ({ ...r, amount_eur: n(r.amount_eur), note: r.note ?? '' });
+const num = (v: unknown): number | null => (v == null ? null : Number(v));
+const toPayout = (r: any): Payout => ({ ...r, amount_eur: n(r.amount_eur), fee_pct: num(r.fee_pct), fee_fixed_eur: num(r.fee_fixed_eur), note: r.note ?? '' });
 const toProfile = (r: any): Profile => ({ ...r, tax_pct: r.tax_pct == null ? null : n(r.tax_pct) });
 const toPeriod = (r: any): SharePeriod => ({
   id: r.id,
@@ -104,17 +105,17 @@ export async function restoreRow(table: Table, row: Record<string, unknown>): Pr
   must(await supabase.from(table).insert(table === 'expenses' ? rest : row));
 }
 
-export type PayoutInput = { id?: string; date: string; amount_eur: number; note: string; expense_ids: string[] };
+export type PayoutInput = { id?: string; date: string; amount_eur: number; fee_pct?: number | null; fee_fixed_eur?: number | null; note: string; expense_ids: string[] };
 
 /** Records or updates a payout and the expenses it returns (owner only). Saving a deleted payout's id brings it back. */
 export async function savePayout(p: PayoutInput): Promise<string> {
-  return must(await supabase.rpc('save_payout', { p_id: p.id ?? null, p_date: p.date, p_amount: p.amount_eur, p_note: p.note, p_expense_ids: p.expense_ids }));
+  return must(await supabase.rpc('save_payout', { p_id: p.id ?? null, p_date: p.date, p_amount: p.amount_eur, p_note: p.note, p_expense_ids: p.expense_ids, p_fee_pct: p.fee_pct ?? null, p_fee_fixed: p.fee_fixed_eur ?? null }));
 }
 
 /** Deletes a payout (its expenses wait again) and returns it, for Undo through savePayout. */
 export async function deletePayout(id: string): Promise<Required<PayoutInput>> {
   const r: any = must(await supabase.rpc('delete_payout', { p_id: id }));
-  return { id: r.id, date: r.date, amount_eur: n(r.amount_eur), note: r.note ?? '', expense_ids: r.expense_ids ?? [] };
+  return { id: r.id, date: r.date, amount_eur: n(r.amount_eur), fee_pct: num(r.fee_pct), fee_fixed_eur: num(r.fee_fixed_eur), note: r.note ?? '', expense_ids: r.expense_ids ?? [] };
 }
 
 export async function addBot(b: Pick<Bot, 'line_id' | 'name' | 'vm' | 'color'>): Promise<Bot> {

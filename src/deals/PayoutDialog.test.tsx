@@ -61,7 +61,7 @@ test('more than the money on G2G warns but still saves', async () => {
 });
 
 test('editing a payout shows the expenses it returned as picked', async () => {
-  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V };
   data.payouts.push(po1);
   data.expenses[0].payout_id = 'po1';
   render(<PayoutDialog open payout={po1} onClose={() => {}} />);

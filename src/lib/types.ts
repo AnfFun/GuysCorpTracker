@@ -66,11 +66,14 @@ export interface Expense {
   created_at?: string;
 }
 
-/** Money Vlad withdrew from G2G: what reached his account, after all fees. */
+/** Money Vlad withdrew from G2G. amount_eur leaves the G2G balance; G2G's withdrawal fee (a percentage and/or a
+ *  fixed amount, either may be empty) comes off it, and the rest is what is shared out. */
 export interface Payout {
   id: string;
   date: string;
   amount_eur: number;
+  fee_pct: number | null;
+  fee_fixed_eur: number | null;
   note: string;
   created_by: string | null;
   created_at?: string;

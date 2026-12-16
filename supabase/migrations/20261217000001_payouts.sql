@@ -1,4 +1,6 @@
--- Payouts: money Vlad withdraws from G2G. A payout can return expenses partners paid from their own pocket.
+-- Payouts: money Vlad withdraws from G2G. amount_eur is what leaves the G2G balance; G2G's withdrawal fee
+-- (a percentage and/or a fixed amount, both optional) comes off it, and the rest is what is shared out.
+-- A payout can return expenses partners paid from their own pocket.
 -- Only the owner writes payouts, and only through save_payout / delete_payout.
 
 create function public.is_owner() returns boolean
@@ -12,6 +14,8 @@ create table public.payouts (
   id uuid primary key default gen_random_uuid(),
   date date not null,
   amount_eur numeric(12,2) not null check (amount_eur > 0),
+  fee_pct numeric(5,2) check (fee_pct is null or (fee_pct >= 0 and fee_pct < 100)),
+  fee_fixed_eur numeric(12,2) check (fee_fixed_eur is null or fee_fixed_eur >= 0),
   note text not null default '',
   created_by uuid default auth.uid() references public.profiles (id),
   updated_by uuid references public.profiles (id),
@@ -48,18 +52,24 @@ create policy "partners delete expenses not yet returned" on public.expenses for
 
 -- Creates or updates a payout and marks which expenses it returns. A known id that no longer exists
 -- creates the payout with that id, which is how Undo brings a deleted payout back.
-create function public.save_payout(p_id uuid, p_date date, p_amount numeric, p_note text, p_expense_ids uuid[])
+create function public.save_payout(p_id uuid, p_date date, p_amount numeric, p_note text, p_expense_ids uuid[],
+  p_fee_pct numeric default null, p_fee_fixed numeric default null)
 returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   ids uuid[] := coalesce(p_expense_ids, '{}');
   pid uuid;
+  received numeric;
 begin
   if not public.is_owner() then
     raise exception 'Only the owner can record payouts' using errcode = '42501';
   end if;
   if p_amount is null or p_amount <= 0 then
     raise exception 'Enter the amount';
+  end if;
+  received := p_amount - round(p_amount * coalesce(p_fee_pct, 0) / 100 + coalesce(p_fee_fixed, 0), 2);
+  if received <= 0 then
+    raise exception 'The fee takes the whole payout';
   end if;
   -- Lock the picked expenses, so a second save at the same moment or an edit to their amount waits for this one.
   perform 1 from public.expenses where id = any(ids) for update;
@@ -70,16 +80,17 @@ begin
              where id = any(ids) and payout_id is not null and payout_id is distinct from p_id) then
     raise exception 'An expense you picked is already returned in another payout';
   end if;
-  if (select coalesce(sum(amount_eur), 0) from public.expenses where id = any(ids)) > p_amount then
+  if (select coalesce(sum(amount_eur), 0) from public.expenses where id = any(ids)) > received then
     raise exception 'The expenses you picked add up to more than the payout';
   end if;
 
   if p_id is not null and exists (select 1 from public.payouts where id = p_id) then
-    update public.payouts set date = p_date, amount_eur = p_amount, note = coalesce(p_note, '') where id = p_id;
+    update public.payouts set date = p_date, amount_eur = p_amount, fee_pct = p_fee_pct, fee_fixed_eur = p_fee_fixed,
+      note = coalesce(p_note, '') where id = p_id;
     pid := p_id;
   else
-    insert into public.payouts (id, date, amount_eur, note)
-      values (coalesce(p_id, gen_random_uuid()), p_date, p_amount, coalesce(p_note, ''))
+    insert into public.payouts (id, date, amount_eur, fee_pct, fee_fixed_eur, note)
+      values (coalesce(p_id, gen_random_uuid()), p_date, p_amount, p_fee_pct, p_fee_fixed, coalesce(p_note, ''))
       returning id into pid;
   end if;
 
@@ -87,8 +98,8 @@ begin
   update public.expenses set payout_id = pid where id = any(ids);
   return pid;
 end $$;
-revoke execute on function public.save_payout(uuid, date, numeric, text, uuid[]) from anon, public;
-grant execute on function public.save_payout(uuid, date, numeric, text, uuid[]) to authenticated;
+revoke execute on function public.save_payout(uuid, date, numeric, text, uuid[], numeric, numeric) from anon, public;
+grant execute on function public.save_payout(uuid, date, numeric, text, uuid[], numeric, numeric) to authenticated;
 
 -- Deletes a payout (its expenses wait again) and returns it, so Undo can save it back.
 create function public.delete_payout(p_id uuid) returns jsonb
@@ -106,7 +117,8 @@ begin
   end if;
   select coalesce(array_agg(id order by date, id), '{}') into ids from public.expenses where payout_id = p_id;
   delete from public.payouts where id = p_id;
-  return jsonb_build_object('id', p.id, 'date', p.date, 'amount_eur', p.amount_eur, 'note', p.note, 'expense_ids', to_jsonb(ids));
+  return jsonb_build_object('id', p.id, 'date', p.date, 'amount_eur', p.amount_eur, 'fee_pct', p.fee_pct,
+    'fee_fixed_eur', p.fee_fixed_eur, 'note', p.note, 'expense_ids', to_jsonb(ids));
 end $$;
 revoke execute on function public.delete_payout(uuid) from anon, public;
 grant execute on function public.delete_payout(uuid) to authenticated;

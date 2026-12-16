@@ -84,3 +84,13 @@ test('a deleted expense comes back after undo', async () => {
   await restoreRow('expenses', gone);
   expect((await loadAll()).expenses.find((e) => e.id === x.id)).toMatchObject({ amount_eur: 7, paid_by: VLAD, payout_id: null });
 });
+
+test('a payout keeps its withdrawal fee, also through delete and undo', async () => {
+  const id = await savePayout({ date: '2026-12-06', amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, note: '', expense_ids: [] });
+  payoutIds.push(id);
+  expect((await loadAll()).payouts.find((p) => p.id === id)).toMatchObject({ amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99 });
+  const gone = await deletePayout(id);
+  expect(gone).toMatchObject({ id, amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99 });
+  await savePayout(gone);
+  expect((await loadAll()).payouts.find((p) => p.id === id)).toMatchObject({ fee_pct: 2.99, fee_fixed_eur: 2.99 });
+});

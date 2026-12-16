@@ -8,7 +8,7 @@ import { PayoutDetails } from './PayoutDetails';
 let data: AllData = baseData();
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload: vi.fn() }) }));
 
-const po1: Payout = { id: 'po1', date: '2026-12-17', amount_eur: 35.6, note: 'Вивід за грудень', created_by: V };
+const po1: Payout = { id: 'po1', date: '2026-12-17', amount_eur: 35.6, fee_pct: null, fee_fixed_eur: null, note: 'Вивід за грудень', created_by: V };
 
 beforeEach(() => {
   data = baseData();

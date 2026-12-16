@@ -53,7 +53,7 @@ test('only the owner sees Add payout', () => {
 });
 
 test('a returned expense says which payout returned it and cannot be edited', () => {
-  data.payouts.push({ id: 'po1', date: '2026-12-14', amount_eur: 10, note: '', created_by: V });
+  data.payouts.push({ id: 'po1', date: '2026-12-14', amount_eur: 10, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V });
   data.expenses[0].payout_id = 'po1';
   render(<Operations onEditDeal={() => {}} />);
   const row = screen.getByText('Bot subscription (Max)').closest('tr')!;
@@ -63,7 +63,7 @@ test('a returned expense says which payout returned it and cannot be edited', ()
 });
 
 test('a payout row lists what it returned', () => {
-  data.payouts.push({ id: 'po1', date: '2026-12-14', amount_eur: 10, note: '', created_by: V });
+  data.payouts.push({ id: 'po1', date: '2026-12-14', amount_eur: 10, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V });
   data.expenses[0].payout_id = 'po1';
   render(<Operations onEditDeal={() => {}} />);
   expect(screen.getByText('returned: Max · Bot subscription €5.00 · entered by Vlad')).toBeInTheDocument();
@@ -72,14 +72,14 @@ test('a payout row lists what it returned', () => {
 test('operations of the same day are listed by when they were entered, newest first', () => {
   data.deals = [{ ...deal('d1', '2026-12-17', 35.6), created_at: '2026-12-17T08:00:00Z' }];
   data.expenses = [{ id: 'x1', date: '2026-12-17', amount_eur: 6, kind: 'sub', note: 'WoW subscription', paid_by: M, payout_id: 'po1', created_by: V, created_at: '2026-12-17T09:00:00Z' }];
-  data.payouts = [{ id: 'po1', date: '2026-12-17', amount_eur: 35.6, note: 'December', created_by: V, created_at: '2026-12-17T10:00:00Z' }];
+  data.payouts = [{ id: 'po1', date: '2026-12-17', amount_eur: 35.6, fee_pct: null, fee_fixed_eur: null, note: 'December', created_by: V, created_at: '2026-12-17T10:00:00Z' }];
   render(<Operations onEditDeal={() => {}} />);
   const ops = [...document.querySelectorAll('#ctab tbody tr')].map((r) => r.querySelector('td:nth-child(2)')!.textContent);
   expect(ops).toEqual(['Payout', 'Expense', 'Income']);
 });
 
 test('tapping a payout row shows how it is split', async () => {
-  data.payouts.push({ id: 'po1', date: '2026-12-14', amount_eur: 10, note: 'December', created_by: V });
+  data.payouts.push({ id: 'po1', date: '2026-12-14', amount_eur: 10, fee_pct: null, fee_fixed_eur: null, note: 'December', created_by: V });
   render(<Operations onEditDeal={() => {}} />);
   await userEvent.click(screen.getByText('Payout · December'));
   expect(screen.getByRole('heading', { name: 'Payout · 14 Dec 2026' })).toBeInTheDocument();

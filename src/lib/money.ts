@@ -72,3 +72,7 @@ export const payoutSplit = (amount: number, returned: Expense[], period: SharePe
   const rest = amount - sum(returned, (x) => x.amount_eur);
   return { back, rest, parts: sharesOf(rest, period) };
 };
+
+/** G2G's withdrawal fee in euros, to the cent: a percentage of the amount plus a fixed amount; an empty part counts as 0. */
+export const withdrawalFee = (amount: number, pct: number | null, fixed: number | null): number =>
+  Math.round(amount * (pct ?? 0) + (fixed ?? 0) * 100) / 100;

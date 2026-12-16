@@ -2,7 +2,7 @@
 -- Runs against the local seed (supabase/seed.sql): vlad ...0001 (owner), max ...0002, bogdan ...0003.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(21);
 
 insert into public.expenses (id, date, amount_eur, kind, note, paid_by) values
   ('00000000-0000-4000-8000-0000000000e1', '2026-12-12', 20, 'sub', 'Bot subscription', '00000000-0000-4000-8000-000000000002'),
@@ -103,6 +103,26 @@ select results_eq(
     where id in ('00000000-0000-4000-8000-0000000000e1', '00000000-0000-4000-8000-0000000000e2')$$,
   array['00000000-0000-4000-8000-0000000000e1:-,00000000-0000-4000-8000-0000000000e2:-'],
   'deleting a payout frees its expenses'
+);
+
+-- the G2G withdrawal fee: what reached Vlad is the amount minus percentage and fixed fee
+do $$ begin
+  perform public.save_payout('00000000-0000-4000-8000-0000000000f2', '2026-12-17', 300, '', '{}'::uuid[], 2.99, 2.99);
+end $$;
+select results_eq(
+  $$select fee_pct::text || '/' || fee_fixed_eur::text from payouts where id = '00000000-0000-4000-8000-0000000000f2'$$,
+  array['2.99/2.99'],
+  'a payout keeps the fee it was withdrawn with'
+);
+select throws_ok(
+  $$select save_payout(null, '2026-12-17', 20, '', array['00000000-0000-4000-8000-0000000000e1']::uuid[], 10, 0)$$,
+  'P0001', 'The expenses you picked add up to more than the payout',
+  'returned expenses must fit in what is left after the fee'
+);
+select throws_ok(
+  $$select save_payout(null, '2026-12-17', 3, '', '{}'::uuid[], 0, 3)$$,
+  'P0001', 'The fee takes the whole payout',
+  'a fee that eats the whole payout is refused'
 );
 
 -- nobody signed in

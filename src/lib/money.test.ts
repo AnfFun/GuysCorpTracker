@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { avgPricePerGold, currentPeriod, earn, farmTotals, g2g, invested, payoutSplit, sharesOf } from './money';
+import { avgPricePerGold, currentPeriod, earn, farmTotals, g2g, invested, payoutSplit, sharesOf, withdrawalFee } from './money';
 import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const V = 'id-vlad', M = 'id-max', B = 'id-bogdan';
@@ -14,7 +14,7 @@ const deal = (date: string, qty: number, amt: number, status: Deal['status'] = '
 const exp = (date: string, amt: number, paid_by = M, payout_id: string | null = null): Expense => ({
   id: 'x' + n++, date, amount_eur: amt, kind: 'sub', note: '', paid_by, payout_id, created_by: M,
 });
-const payout = (date: string, amt: number): Payout => ({ id: 'po' + n++, date, amount_eur: amt, note: '', created_by: V });
+const payout = (date: string, amt: number): Payout => ({ id: 'po' + n++, date, amount_eur: amt, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V });
 const entry = (bot: string, date: string, gph: number, hrs: number): FarmEntry => ({
   id: 'f' + n++, bot_id: bot, date, gold_per_hour: gph, hours: hrs, note: '', created_by: M, updated_by: null,
 });
@@ -77,4 +77,11 @@ test("after that payout the spec example shows 50/25/25 and Bogdan's +10", () =>
 test('shares are rounded to cents and add up to the amount exactly', () => {
   expect(sharesOf(280.1, p1)).toEqual({ [V]: 140.05, [M]: 70.03, [B]: 70.02 });
   expect(sharesOf(100.4, p1)).toEqual({ [V]: 50.2, [M]: 25.1, [B]: 25.1 });
+});
+
+test('the G2G withdrawal fee is a percentage plus a fixed amount, and an empty part counts as nothing', () => {
+  expect(withdrawalFee(300, 2.99, 2.99)).toBe(11.96);
+  expect(withdrawalFee(300, 2.99, null)).toBe(8.97);
+  expect(withdrawalFee(300, null, 2.99)).toBe(2.99);
+  expect(withdrawalFee(300, null, null)).toBe(0);
 });
