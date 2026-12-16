@@ -1,5 +1,5 @@
 import { addDays, kyivDateOf } from './dates';
-import type { Deal, Expense, FarmEntry, SharePeriod } from './types';
+import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const sum = <T>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0);
 
@@ -51,4 +51,29 @@ export const partnerProfit = (deals: Deal[], expenses: Expense[], periods: Share
   for (const d of doneDeals(deals)) add(kyivDateOf(d.occurred_at), d.amount_eur);
   for (const x of expenses) add(x.date, -x.amount_eur);
   return out;
+};
+
+/** Money on G2G now: completed deals minus everything Vlad has paid out. */
+export const g2g = (deals: Deal[], payouts: Payout[]): { income: number; paidOut: number; balance: number } => {
+  const income = sum(doneDeals(deals), (d) => d.amount_eur);
+  const paidOut = sum(payouts, (p) => p.amount_eur);
+  return { income, paidOut, balance: income - paidOut };
+};
+
+/** What each partner paid from his own pocket and has not had back yet. */
+export const invested = (expenses: Expense[]): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const x of expenses) if (x.payout_id == null && x.paid_by) out[x.paid_by] = (out[x.paid_by] || 0) + x.amount_eur;
+  return out;
+};
+
+/** An amount split by a share period's percentages. */
+export const sharesOf = (amount: number, period: SharePeriod | undefined): Record<string, number> =>
+  period ? Object.fromEntries(Object.entries(period.parts).map(([id, pct]) => [id, (amount * pct) / 100])) : {};
+
+/** A payout: the picked expenses go back to whoever paid them, the rest is split by shares. */
+export const payoutSplit = (amount: number, returned: Expense[], period: SharePeriod | undefined) => {
+  const back = invested(returned.map((x) => ({ ...x, payout_id: null })));
+  const rest = amount - sum(returned, (x) => x.amount_eur);
+  return { back, rest, parts: sharesOf(rest, period) };
 };

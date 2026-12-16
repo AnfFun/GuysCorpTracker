@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { avgPricePerGold, currentPeriod, earn, farmTotals, partnerProfit, totals } from './money';
-import type { Deal, Expense, FarmEntry, SharePeriod } from './types';
+import { avgPricePerGold, currentPeriod, earn, farmTotals, g2g, invested, partnerProfit, payoutSplit, sharesOf, totals } from './money';
+import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const V = 'id-vlad', M = 'id-max', B = 'id-bogdan';
 const p1: SharePeriod = { id: 'p1', starts_on: '2026-01-01', parts: { [V]: 50, [M]: 25, [B]: 25 } };
@@ -11,9 +11,10 @@ const deal = (date: string, qty: number, amt: number, status: Deal['status'] = '
   id: 'd' + n++, bot_id: 'pvp', occurred_at: `${date}T10:00:00Z`, gold_qty: qty, amount_eur: amt,
   status, source: 'manual', created_by: V,
 });
-const exp = (date: string, amt: number): Expense => ({
-  id: 'x' + n++, date, amount_eur: amt, kind: 'sub', note: '', paid_by: M, payout_id: null, created_by: M,
+const exp = (date: string, amt: number, paid_by = M, payout_id: string | null = null): Expense => ({
+  id: 'x' + n++, date, amount_eur: amt, kind: 'sub', note: '', paid_by, payout_id, created_by: M,
 });
+const payout = (date: string, amt: number): Payout => ({ id: 'po' + n++, date, amount_eur: amt, note: '', created_by: V });
 const entry = (bot: string, date: string, gph: number, hrs: number): FarmEntry => ({
   id: 'f' + n++, bot_id: bot, date, gold_per_hour: gph, hours: hrs, note: '', created_by: M, updated_by: null,
 });
@@ -73,4 +74,37 @@ test('partnerProfit assigns a deal by its Kyiv date', () => {
 test('currentPeriod is the latest period that has started', () => {
   expect(currentPeriod([p1, p2], '2026-12-09').id).toBe('p1');
   expect(currentPeriod([p2, p1], '2026-12-10').id).toBe('p2');
+});
+
+test('the G2G balance is completed deals minus payouts', () => {
+  const deals = [deal('2026-12-12', 0, 400), deal('2026-12-13', 0, 99, 'in_progress')];
+  expect(g2g(deals, [payout('2026-12-17', 300)])).toEqual({ income: 400, paidOut: 300, balance: 100 });
+});
+
+test('invested sums unreturned expenses by who paid', () => {
+  const r = invested([exp('2026-12-12', 20), exp('2026-12-14', 10, B), exp('2026-12-15', 7, M, 'po1')]);
+  expect(r).toEqual({ [M]: 20, [B]: 10 });
+});
+
+test('nothing on G2G and an investment: shares are zero, never negative', () => {
+  expect(sharesOf(0, p1)).toEqual({ [V]: 0, [M]: 0, [B]: 0 });
+  expect(invested([exp('2026-12-12', 5)])).toEqual({ [M]: 5 });
+});
+
+test('the spec example: €400 on G2G is split 200/100/100', () => {
+  expect(sharesOf(400, p1)).toEqual({ [V]: 200, [M]: 100, [B]: 100 });
+});
+
+test("a payout of 300 returning Max's 20 splits 280 as 140/70/70", () => {
+  expect(payoutSplit(300, [exp('2026-12-12', 20)], p1)).toEqual({ back: { [M]: 20 }, rest: 280, parts: { [V]: 140, [M]: 70, [B]: 70 } });
+});
+
+test('two returned expenses of one partner come back as one sum', () => {
+  expect(payoutSplit(100, [exp('2026-12-12', 20), exp('2026-12-13', 5)], p1).back).toEqual({ [M]: 25 });
+});
+
+test("after that payout the spec example shows 50/25/25 and Bogdan's +10", () => {
+  const { balance } = g2g([deal('2026-12-12', 0, 400)], [payout('2026-12-17', 300)]);
+  expect(sharesOf(balance, p1)).toEqual({ [V]: 50, [M]: 25, [B]: 25 });
+  expect(invested([exp('2026-12-12', 20, M, 'po1'), exp('2026-12-14', 10, B)])).toEqual({ [B]: 10 });
 });
