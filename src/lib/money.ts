@@ -21,12 +21,6 @@ export const avgPricePerGold = (deals: Deal[], today: string): number => {
 
 export const doneDeals = (deals: Deal[]) => deals.filter((d) => d.status === 'done');
 
-export const totals = (deals: Deal[], expenses: Expense[]) => {
-  const income = sum(doneDeals(deals), (d) => d.amount_eur);
-  const ex = sum(expenses, (x) => x.amount_eur);
-  return { income, expenses: ex, profit: income - ex };
-};
-
 const byStart = (periods: SharePeriod[]) => [...periods].sort((a, b) => a.starts_on.localeCompare(b.starts_on));
 
 /** The period in force on `date`: the latest one that started on or before it (or the earliest one). */
@@ -38,20 +32,6 @@ export const periodAt = (periods: SharePeriod[], date: string): SharePeriod => {
 };
 
 export const currentPeriod = (periods: SharePeriod[], today: string): SharePeriod => periodAt(periods, today);
-
-/** Each partner's part of the profit: every deal and expense is split by the shares in force on its Kyiv date. */
-export const partnerProfit = (deals: Deal[], expenses: Expense[], periods: SharePeriod[]): Record<string, number> => {
-  const out: Record<string, number> = {};
-  if (!periods.length) return out;
-  for (const p of periods) for (const id of Object.keys(p.parts)) out[id] = 0;
-  const add = (date: string, amount: number) => {
-    const p = periodAt(periods, date);
-    for (const [id, pct] of Object.entries(p.parts)) out[id] = (out[id] || 0) + (amount * pct) / 100;
-  };
-  for (const d of doneDeals(deals)) add(kyivDateOf(d.occurred_at), d.amount_eur);
-  for (const x of expenses) add(x.date, -x.amount_eur);
-  return out;
-};
 
 /** Money on G2G now: completed deals minus everything Vlad has paid out. */
 export const g2g = (deals: Deal[], payouts: Payout[]): { income: number; paidOut: number; balance: number } => {

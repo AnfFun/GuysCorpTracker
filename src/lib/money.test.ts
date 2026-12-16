@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { avgPricePerGold, currentPeriod, earn, farmTotals, g2g, invested, partnerProfit, payoutSplit, sharesOf, totals } from './money';
+import { avgPricePerGold, currentPeriod, earn, farmTotals, g2g, invested, payoutSplit, sharesOf } from './money';
 import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const V = 'id-vlad', M = 'id-max', B = 'id-bogdan';
@@ -34,41 +34,6 @@ test('avgPricePerGold uses deals of the last 30 days with gold', () => {
   const deals = [deal('2026-12-15', 100, 11), deal('2026-12-01', 50, 5), deal('2026-11-01', 1000, 1)];
   expect(avgPricePerGold(deals, today)).toBeCloseTo(16 / 150, 10);
   expect(avgPricePerGold([], today)).toBe(0);
-});
-
-test('totals count completed deals only', () => {
-  const deals = [deal('2026-12-12', 100, 11), deal('2026-12-13', 60, 6.8), deal('2026-12-14', 10, 99, 'in_progress')];
-  const t = totals(deals, [exp('2026-12-12', 5), exp('2026-12-13', 5)]);
-  expect(t.income).toBeCloseTo(17.8, 10);
-  expect(t.expenses).toBe(10);
-  expect(t.profit).toBeCloseTo(7.8, 10);
-});
-
-test('partnerProfit splits one deal 50/25/25', () => {
-  const r = partnerProfit([deal('2026-12-12', 100, 11)], [], [p1]);
-  expect(r[V]).toBeCloseTo(5.5, 10);
-  expect(r[M]).toBeCloseTo(2.75, 10);
-  expect(r[B]).toBeCloseTo(2.75, 10);
-});
-
-test('partnerProfit takes expenses off the top', () => {
-  const r = partnerProfit([deal('2026-12-12', 100, 11), deal('2026-12-13', 60, 6.8)], [exp('2026-12-12', 5), exp('2026-12-13', 5)], [p1]);
-  expect(r[V]).toBeCloseTo(3.9, 10);
-  expect(r[M]).toBeCloseTo(1.95, 10);
-  expect(r[B]).toBeCloseTo(1.95, 10);
-});
-
-test('partnerProfit splits each share period by its own percentages', () => {
-  const deals = [deal('2026-12-05', 400, 45), deal('2026-12-12', 100, 10)];
-  const r = partnerProfit(deals, [exp('2026-12-06', 5)], [p2, p1]);
-  expect(r[V]).toBeCloseTo(24, 10);
-  expect(r[M]).toBeCloseTo(13, 10);
-  expect(r[B]).toBeCloseTo(13, 10);
-});
-
-test('partnerProfit assigns a deal by its Kyiv date', () => {
-  const late: Deal = { ...deal('2026-12-09', 10, 10), occurred_at: '2026-12-09T22:30:00Z' };
-  expect(partnerProfit([late], [], [p1, p2])[V]).toBeCloseTo(4, 10);
 });
 
 test('currentPeriod is the latest period that has started', () => {

@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { eur, shortN } from '../lib/format';
-import { currentPeriod, doneDeals, partnerProfit, totals } from '../lib/money';
+import { currentPeriod, doneDeals, g2g, invested, sharesOf } from '../lib/money';
 import { ordered } from '../lib/people';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
@@ -55,8 +55,10 @@ export function NetDiagram({ pulse }: { pulse: number }) {
   const bots = data.bots.filter((b) => !b.archived_at || data.deals.some((d) => d.bot_id === b.id));
   const people = ordered(data.profiles);
   const cur = currentPeriod(data.periods, kyivToday());
-  const share = partnerProfit(data.deals, data.expenses, data.periods);
-  const t = totals(data.deals, data.expenses);
+  const t = g2g(data.deals, data.payouts);
+  const share = sharesOf(t.balance, cur);
+  const inv = invested(data.expenses);
+  const extra = Object.values(inv).some((v) => v > 0);
   const done = doneDeals(data.deals);
 
   const nar = W < 560, nB = Math.max(1, bots.length);
@@ -64,8 +66,8 @@ export function NetDiagram({ pulse }: { pulse: number }) {
   let H = nar ? 0 : Math.round(Math.min(480, Math.max(380, W * 0.66)));
   let gB = nar ? 84 : Math.min(92, (H - 110) / Math.max(1, nB - 1));
   if (nB > 1) gB = Math.min(gB, (xm - xb - 40) / ((nB - 1) / 2));
-  const gT = nar ? Math.max(60, Math.min(66, xt - xg - 48)) : Math.max(42, Math.min(128, (H - 100) / 2, xt - xg - 48));
-  if (nar) H = Math.round(Math.max(2 * gT + 92, (nB - 1) * gB + 112));
+  const gT = nar ? Math.max(extra ? 80 : 60, Math.min(66, xt - xg - 48)) : Math.max(42, Math.min(128, (H - 100) / 2, xt - xg - 48));
+  if (nar) H = Math.round(Math.max(2 * gT + (extra ? 120 : 92), (nB - 1) * gB + 112));
   const yc = Math.round(H / 2);
   const ready = W >= 10;
 
@@ -92,11 +94,11 @@ export function NetDiagram({ pulse }: { pulse: number }) {
           {people.map((p, j) => {
             const y = Math.round(yc + (j - 1) * gT), dy = Math.abs(y - yc), x1 = xg + 28, own = p.id === me?.id;
             const d = dy ? `M${xg} ${yc}H${x1}L${x1 + dy} ${y}H${xt}` : `M${xg} ${yc}H${xt}`;
-            const amt = share[p.id] ?? 0, on = hot === p.id;
+            const amt = share[p.id] ?? 0, put = inv[p.id] ?? 0, on = hot === p.id;
             return (
               <g
                 key={p.id} className={'tg' + (on ? ' hot' : '')} data-p={p.id} tabIndex={0} role="button"
-                aria-label={`${p.display_name}: share of profit ${eur(amt)}`}
+                aria-label={`${p.display_name}: share of profit ${eur(amt)}${put > 0 ? `, plus ${eur(put)} invested` : ''}`}
                 onPointerEnter={() => setHot(p.id)} onPointerLeave={() => setHot(null)}
                 onFocus={() => setHot(p.id)} onBlur={() => setHot(null)}
               >
@@ -105,14 +107,15 @@ export function NetDiagram({ pulse }: { pulse: number }) {
                 <text className="nm" x={xt + 18} y={y - 3}>{p.display_name}<tspan className="mt" dx="6">{pctFmt.format(cur?.parts[p.id] ?? 0)}%</tspan></text>
                 <text className="am" x={xt + 18} y={y + 16}>{eur(amt)}</text>
                 <text className="mt" x={xt + 18} y={y + 33}>share of profit</text>
-                <rect x={xt - 14} y={y - 24} width={lw + 24} height="48" fill="transparent" />
+                {put > 0 && <text className="mt" x={xt + 18} y={y + 50}>{`+ ${eur(put)} invested`}</text>}
+                <rect x={xt - 14} y={y - 24} width={lw + 24} height={put > 0 ? 80 : 48} fill="transparent" />
               </g>
             );
           })}
           <circle cx={xg} cy={yc} r="15" fill="var(--bg)" stroke="var(--ink)" strokeWidth="5" />
           <text className="nm" x={xg} y={yc - 28} textAnchor="middle">G2G</text>
-          <text className="nm" x={xg} y={yc + 40} textAnchor="middle">{eur(t.income)}</text>
-          <text className="mt" x={xg} y={yc + 58} textAnchor="middle">−{eur(t.expenses)} expenses</text>
+          <text className="nm" x={xg} y={yc + 40} textAnchor="middle">{eur(t.balance)}</text>
+          <text className="mt" x={xg} y={yc + 58} textAnchor="middle">on G2G now</text>
         </>
       )}
     </svg>
