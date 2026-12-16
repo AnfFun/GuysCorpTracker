@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { avgPricePerGold, currentPeriod, earn, farmTotals, g2g, invested, payoutSplit, sharesOf, withdrawalFee } from './money';
+import { avgPricePerGold, currentPeriod, earn, farmTotals, g2g, invested, payoutBreakdown, payoutSplit, sharesOf, withdrawalFee } from './money';
 import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const V = 'id-vlad', M = 'id-max', B = 'id-bogdan';
@@ -84,4 +84,12 @@ test('the G2G withdrawal fee is a percentage plus a fixed amount, and an empty p
   expect(withdrawalFee(300, 2.99, null)).toBe(8.97);
   expect(withdrawalFee(300, null, 2.99)).toBe(2.99);
   expect(withdrawalFee(300, null, null)).toBe(0);
+});
+
+test('a payout breaks down into what each partner gets after the G2G fee', () => {
+  const p: Payout = { id: 'po9', date: '2026-12-17', amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, note: '', created_by: V };
+  const r = payoutBreakdown(p, [exp('2026-12-12', 20, M, 'po9'), exp('2026-12-13', 10, B)], [p1]);
+  expect(r).toMatchObject({ fee: 11.96, received: 288.04, rule: '2.99% + €2.99', back: { [M]: 20 }, parts: { [V]: 134.02, [M]: 67.01, [B]: 67.01 } });
+  expect(r.total).toEqual({ [V]: 134.02, [M]: 87.01, [B]: 67.01 });
+  expect(r.returned.map((x) => x.amount_eur)).toEqual([20]);
 });

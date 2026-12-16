@@ -52,7 +52,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="app">
       <aside className="rail" aria-label="Network">
-        <Link className="brand" to="/farm"><Brand /></Link>
+        <Link className="brand" to="/dashboard"><Brand /></Link>
         <div className="rs">
           <h2>Lines</h2>
           <div className="lines">
@@ -67,6 +67,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="rs">
           <h2>Line stations</h2>
           <ul className="stns">
+            <li><NavLink to="/dashboard">Dashboard</NavLink></li>
             <li><NavLink to="/farm">Gold farm</NavLink></li>
             <li><NavLink to="/deals">G2G deals</NavLink></li>
           </ul>
@@ -79,7 +80,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <main>
         <header className={'top' + (scrolled ? ' scrolled' : '')}>
-          <Link className="brand" to="/farm"><Brand size={34} /></Link>
+          <Link className="brand" to="/dashboard"><Brand size={34} /></Link>
           <div className="who" ref={who}>
             <button className="ib" type="button" aria-label="Settings" onClick={openCfg}><Icon name="cfg" size={22} /></button>
             <button className="me" type="button" aria-haspopup="true" aria-expanded={menu} aria-label="Account" onClick={() => setMenu(!menu)}>
@@ -99,6 +100,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
 
       <nav className="bbar" aria-label="Sections">
+        <NavLink to="/dashboard"><Icon name="dash" size={22} />Dashboard</NavLink>
         <NavLink to="/farm"><Icon name="farm" size={22} />Farm</NavLink>
         <NavLink to="/deals"><Icon name="deals" size={22} />Deals</NavLink>
         <button type="button" id="more" aria-label="Menu" aria-expanded={menu} onClick={() => { setMenu(!menu); window.scrollTo({ top: 0 }); }}>

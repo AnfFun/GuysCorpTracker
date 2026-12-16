@@ -19,7 +19,7 @@ export function LoginPage() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (session) return <Navigate to="/farm" replace />;
+  if (session) return <Navigate to="/dashboard" replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -27,7 +27,7 @@ export function LoginPage() {
     setBusy(true);
     try {
       await signIn(email.trim(), password);
-      nav('/farm', { replace: true });
+      nav('/dashboard', { replace: true });
     } catch (x) {
       setErr(explain(x));
     } finally {

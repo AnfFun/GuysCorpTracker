@@ -1,6 +1,6 @@
 import { useData } from '../data/DataProvider';
 import { dmy, eur } from '../lib/format';
-import { afterFee, payoutSplit, periodAt } from '../lib/money';
+import { payoutBreakdown } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
 import type { Payout } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
@@ -12,12 +12,8 @@ const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 export function PayoutDetails({ payout, onClose }: { payout: Payout | null; onClose: () => void }) {
   const { data } = useData();
   const people = ordered(data.profiles);
-  const returned = payout
-    ? data.expenses.filter((x) => x.payout_id === payout.id).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
-    : [];
-  const period = payout ? periodAt(data.periods, payout.date) : undefined;
-  const net = payout ? afterFee(payout) : null;
-  const split = payout && net ? payoutSplit(net.received, returned, period) : null;
+  const split = payout ? payoutBreakdown(payout, data.expenses, data.periods) : null;
+  const net = split, returned = split?.returned ?? [], period = split?.period;
 
   return (
     <Dialog open={payout != null} onClose={onClose}>
@@ -31,11 +27,11 @@ export function PayoutDetails({ payout, onClose }: { payout: Payout | null; onCl
           </p>
           <ul className="payto" aria-label="Who gets what">
             {people.map((p) => {
-              const share = split.parts[p.id] ?? 0, back = split.back[p.id] ?? 0;
+              const share = split.parts[p.id] ?? 0, back = split.back[p.id] ?? 0, total = split.total[p.id] ?? 0;
               return (
                 <li key={p.id}>
                   <span className="payee"><b>{p.display_name}</b> <span className="mut">{pctFmt.format(period?.parts[p.id] ?? 0)}%</span></span>
-                  <b className="amt">{eur(Math.round((share + back) * 100) / 100)}</b>
+                  <b className="amt">{eur(total)}</b>
                   <small>{`share of profit ${eur(share)}${back ? ` · investments ${eur(back)}` : ''}`}</small>
                 </li>
               );

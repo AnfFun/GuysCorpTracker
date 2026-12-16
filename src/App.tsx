@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { AuthProvider } from './auth/AuthProvider';
+import { DashboardPage } from './dashboard/DashboardPage';
 import { LoginPage } from './auth/LoginPage';
 import { RequireAuth } from './auth/RequireAuth';
 import { DataProvider } from './data/DataProvider';
@@ -24,10 +25,11 @@ export function App() {
       <ToastProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/dashboard" element={signedIn(<DashboardPage />)} />
           <Route path="/farm" element={signedIn(<FarmPage />)} />
           <Route path="/deals" element={signedIn(<DealsPage />)} />
           <Route path="/profile" element={signedIn(<ProfilePage />)} />
-          <Route path="*" element={<Navigate to="/farm" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </ToastProvider>
     </AuthProvider>

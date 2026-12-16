@@ -83,3 +83,15 @@ export const afterFee = (p: Pick<Payout, 'amount_eur' | 'fee_pct' | 'fee_fixed_e
   const parts = [p.fee_pct ? `${p.fee_pct}%` : '', p.fee_fixed_eur ? `€${p.fee_fixed_eur.toFixed(2)}` : ''].filter(Boolean);
   return { fee, received: Math.round((p.amount_eur - fee) * 100) / 100, rule: parts.join(' + ') };
 };
+
+/** Everything about one payout: the G2G fee, what was received, the investments it returned, and per partner
+ *  the share of profit (parts), the investments back (back) and what to send in total. */
+export const payoutBreakdown = (p: Payout, expenses: Expense[], periods: SharePeriod[]) => {
+  const returned = expenses.filter((x) => x.payout_id === p.id).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  const period = periods.length ? periodAt(periods, p.date) : undefined;
+  const net = afterFee(p);
+  const split = payoutSplit(net.received, returned, period);
+  const ids = new Set([...Object.keys(split.parts), ...Object.keys(split.back)]);
+  const total = Object.fromEntries([...ids].map((id) => [id, Math.round(((split.parts[id] ?? 0) + (split.back[id] ?? 0)) * 100) / 100]));
+  return { ...net, ...split, returned, period, total };
+};
