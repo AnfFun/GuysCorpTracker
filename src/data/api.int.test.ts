@@ -6,7 +6,11 @@ import { deleteBot, deletePayout, deleteRow, loadAll, restoreRow, saveDeal, save
 
 const PVP = '00000000-0000-4000-8000-0000000000b1';
 const VLAD = '00000000-0000-4000-8000-000000000001';
+// Each test records what it creates, and only that is cleaned up: the local database may hold your own test data.
 const payoutIds: string[] = [];
+const dealIds: string[] = [];
+const farmIds: string[] = [];
+const expenseIds: string[] = [];
 const password = /one local test password: (\S+)/.exec(readFileSync('supabase/seed.sql', 'utf8'))![1];
 
 beforeAll(async () => {
@@ -15,16 +19,16 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   for (const id of payoutIds) await deletePayout(id).catch(() => undefined);
-  await supabase.from('expenses').delete().eq('note', 'int-payout');
-  await supabase.from('deals').delete().eq('bot_id', PVP);
-  await supabase.from('farm_entries').delete().eq('bot_id', PVP);
+  await supabase.from('expenses').delete().in('id', expenseIds);
+  await supabase.from('deals').delete().in('id', dealIds);
+  await supabase.from('farm_entries').delete().in('id', farmIds);
   await supabase.auth.signOut();
 });
 
 test('saving the same bot and day twice keeps one entry with the second values', async () => {
-  await saveFarmEntry({ bot_id: PVP, date: '2026-12-01', gold_per_hour: 10, hours: 12, note: '' });
-  await saveFarmEntry({ bot_id: PVP, date: '2026-12-01', gold_per_hour: 11.5, hours: 8, note: 'second' });
-  const rows = (await loadAll()).farm.filter((e) => e.bot_id === PVP && e.date === '2026-12-01');
+  farmIds.push((await saveFarmEntry({ bot_id: PVP, date: '2000-01-01', gold_per_hour: 10, hours: 12, note: '' })).id);
+  farmIds.push((await saveFarmEntry({ bot_id: PVP, date: '2000-01-01', gold_per_hour: 11.5, hours: 8, note: 'second' })).id);
+  const rows = (await loadAll()).farm.filter((e) => e.bot_id === PVP && e.date === '2000-01-01');
   expect(rows).toHaveLength(1);
   expect(rows[0]).toMatchObject({ gold_per_hour: 11.5, hours: 8, note: 'second' });
 });
@@ -36,6 +40,7 @@ test('deleting a bot that has records explains to archive it instead', async () 
 
 test('a deleted deal comes back with the same id after undo', async () => {
   const d = await saveDeal({ bot_id: PVP, occurred_at: '2026-12-02T10:00:00Z', gold_qty: 100, amount_eur: 11 });
+  dealIds.push(d.id);
   const gone = await deleteRow('deals', d.id);
   expect((await loadAll()).deals.some((x) => x.id === d.id)).toBe(false);
   await restoreRow('deals', gone);
@@ -52,6 +57,7 @@ test('loadAll returns numbers and share periods with their parts', async () => {
 
 test('a payout marks the picked expense returned, and undo after delete re-links it', async () => {
   const x = await saveExpense({ date: '2026-12-03', amount_eur: 5, kind: 'sub', note: 'int-payout', paid_by: VLAD });
+  expenseIds.push(x.id);
   const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', expense_ids: [x.id] });
   payoutIds.push(id);
   let all = await loadAll();
@@ -72,6 +78,7 @@ test('a payout marks the picked expense returned, and undo after delete re-links
 
 test('a deleted expense comes back after undo', async () => {
   const x = await saveExpense({ date: '2026-12-05', amount_eur: 7, kind: 'other', note: 'int-payout', paid_by: VLAD });
+  expenseIds.push(x.id);
   const gone = await deleteRow('expenses', x.id);
   expect((await loadAll()).expenses.some((e) => e.id === x.id)).toBe(false);
   await restoreRow('expenses', gone);
