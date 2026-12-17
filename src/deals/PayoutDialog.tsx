@@ -3,9 +3,9 @@ import { deletePayout, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { dm, eur, parseNum } from '../lib/format';
-import { g2g, payoutSplit, periodAt, toCents } from '../lib/money';
+import { g2g, isShared, payoutSplit, periodAt, toCents, waitingShared } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
-import type { Payout } from '../lib/types';
+import type { Expense, Payout } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
 import { KIND } from './ExpenseDialog';
@@ -35,14 +35,21 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
   }, [open, payout?.id]);
 
   const people = ordered(data.profiles);
+  const byDate = (a: Expense, b: Expense) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+  // Other spending Vlad can pick: what waits, and what this payout already returns.
   const waiting = data.expenses
-    .filter((x) => x.payout_id == null || (payout != null && x.payout_id === payout.id))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+    .filter((x) => !isShared(x.kind) && (x.payout_id == null || (payout != null && x.payout_id === payout.id)))
+    .sort(byDate);
   const chosen = waiting.filter((x) => picked.includes(x.id));
+  // Subscriptions and services go back by themselves: those waiting up to the payout's date, and those it already returns.
+  const auto = [
+    ...waitingShared(data.expenses, date),
+    ...data.expenses.filter((x) => payout != null && isShared(x.kind) && x.payout_id === payout.id && x.date <= date),
+  ].sort(byDate);
   // Money is compared in whole cents: 2.20 + 4.40 is 6.6000000000000005 in floating point.
   const cents = toCents;
   const n = parseNum(amt);
-  const split = n > 0 ? payoutSplit(n, chosen, periodAt(data.periods, date)) : null;
+  const split = n > 0 ? payoutSplit(n, [...auto, ...chosen], periodAt(data.periods, date)) : null;
   // What Vlad can take out: the G2G balance, plus this payout's own amount when he is editing it.
   const onG2G = (toCents(g2g(data.deals, data.payouts).balance) + toCents(payout?.amount_eur ?? 0)) / 100;
   const preview = split && [
@@ -57,7 +64,9 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     if (busy) return;
     if (!(n > 0)) return setErr('Enter the amount.');
     const amount = cents(n) / 100;
-    if (chosen.reduce((s, x) => s + cents(x.amount_eur), 0) > cents(n)) return setErr('The expenses you picked add up to more than the payout.');
+    const autoC = auto.reduce((s, x) => s + cents(x.amount_eur), 0);
+    if (autoC > cents(n)) return setErr(`Subscriptions and services waiting (${eur(autoC / 100)}) add up to more than this payout.`);
+    if (autoC + chosen.reduce((s, x) => s + cents(x.amount_eur), 0) > cents(n)) return setErr('The expenses you picked add up to more than the payout.');
     setBusy(true);
     setErr('');
     try {
@@ -102,6 +111,9 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
             </label>
           )) : <p className="mut">Nothing to return.</p>}
         </fieldset>
+        {auto.length > 0 && (
+          <p className="hint">{'Returned automatically: ' + auto.map((x) => `${nameOf(data.profiles, x.paid_by)} · ${x.note || KIND[x.kind]} ${eur(x.amount_eur)}`).join(', ')}</p>
+        )}
         <label>Note<input autoComplete="off" placeholder="Optional" value={note} onChange={(e) => setNote(e.target.value)} /></label>
         {preview && <p className="hint">{preview}</p>}
         <p className="err" role="alert">{err}</p>

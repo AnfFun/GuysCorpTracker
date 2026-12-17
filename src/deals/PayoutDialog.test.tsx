@@ -30,23 +30,53 @@ beforeEach(() => {
 
 const amount = () => screen.getByLabelText('Amount withdrawn, €');
 
-test('the preview returns the picked expense and splits the rest by shares', async () => {
+test('the preview returns the subscription by itself and splits the rest by shares', async () => {
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   await userEvent.type(amount(), '300');
-  await userEvent.click(screen.getByRole('checkbox', { name: X1 }));
   expect(screen.getByText('Max gets €20.00 back · €280.00 split: Vlad €140.00 · Max €70.00 · Bogdan €70.00')).toBeInTheDocument();
+});
+
+test('a subscription has no checkbox: it is listed as returned automatically', () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  expect(screen.getByText('Returned automatically: Max · Bot subscription €20.00')).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox', { name: X1 })).not.toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: X2 })).toBeInTheDocument();
+});
+
+test('a subscription dated after the payout is not returned by it', () => {
+  data.expenses[0].date = '2099-01-01';
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  expect(screen.queryByText(/Returned automatically/)).not.toBeInTheDocument();
+});
+
+test('picking an Other expense returns it too; only the picked ones are sent', async () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '300');
+  await userEvent.click(screen.getByRole('checkbox', { name: X2 }));
+  expect(screen.getByText('Max gets €20.00 back · Bogdan gets €10.00 back · €270.00 split: Vlad €135.00 · Max €67.50 · Bogdan €67.50')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 300, expense_ids: ['x2'] }));
+});
+
+test('a payout smaller than the subscriptions and services waiting is refused', async () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '5');
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Subscriptions and services waiting (€20.00) add up to more than this payout.');
+  expect(savePayout).not.toHaveBeenCalled();
 });
 
 test('a comma decimal is read as a decimal', async () => {
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   await userEvent.type(amount(), '100,4');
-  expect(screen.getByText('€100.40 split: Vlad €50.20 · Max €25.10 · Bogdan €25.10')).toBeInTheDocument();
+  expect(screen.getByText('Max gets €20.00 back · €80.40 split: Vlad €40.20 · Max €20.10 · Bogdan €20.10')).toBeInTheDocument();
 });
 
 test('picking more than the payout is refused', async () => {
+  data.expenses = [{ ...x2 }];
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
-  await userEvent.type(amount(), '10');
-  await userEvent.click(screen.getByRole('checkbox', { name: X1 }));
+  await userEvent.type(amount(), '5');
+  await userEvent.click(screen.getByRole('checkbox', { name: X2 }));
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
   expect(screen.getByRole('alert')).toHaveTextContent('The expenses you picked add up to more than the payout.');
   expect(savePayout).not.toHaveBeenCalled();
@@ -64,11 +94,13 @@ test('editing a payout shows the expenses it returned as picked', async () => {
   const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
   data.payouts.push(po1);
   data.expenses[0].payout_id = 'po1';
+  data.expenses[1].payout_id = 'po1';
   render(<PayoutDialog open payout={po1} onClose={() => {}} />);
-  expect(screen.getByRole('checkbox', { name: X1 })).toBeChecked();
-  expect(screen.getByRole('checkbox', { name: X2 })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: X2 })).toBeChecked();
+  // The subscription it already returned stays with it.
+  expect(screen.getByText('Returned automatically: Max · Bot subscription €20.00')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ id: 'po1', expense_ids: ['x1'] }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ id: 'po1', expense_ids: ['x2'] }));
 });
 
 test('with nothing to return the list says so', () => {
@@ -81,10 +113,9 @@ test('a payout equal to the picked expenses is accepted', async () => {
   data.expenses = [{ ...x1, amount_eur: 2.2 }, { ...x2, amount_eur: 4.4 }];
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   await userEvent.type(amount(), '6.6');
-  await userEvent.click(screen.getByRole('checkbox', { name: '12 Dec · Max · Bot subscription · €2.20' }));
   await userEvent.click(screen.getByRole('checkbox', { name: '14 Dec · Bogdan · VPN · €4.40' }));
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 6.6, expense_ids: ['x1', 'x2'] }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 6.6, expense_ids: ['x2'] }));
 });
 
 test('withdrawing exactly what is on G2G shows no warning', async () => {
@@ -103,6 +134,7 @@ test('a double click saves the payout once', async () => {
 });
 
 test('a payout has no withdrawal fee: the whole amount is split', async () => {
+  data.expenses = [];
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   expect(screen.queryByLabelText('Fee, %')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Fixed fee, €')).not.toBeInTheDocument();

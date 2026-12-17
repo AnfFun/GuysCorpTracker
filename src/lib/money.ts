@@ -58,6 +58,12 @@ export const paidBy = (expenses: Expense[]): Record<string, number> => {
 /** Other spending each partner paid from their own pocket and has not had back yet. */
 export const invested = (expenses: Expense[]): Record<string, number> => paidBy(expenses.filter((x) => x.payout_id == null && !isShared(x.kind)));
 
+const byDate = (a: Expense, b: Expense) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+
+/** The subscriptions and services a payout on `date` returns by itself: those waiting, dated on or before it, oldest first. */
+export const waitingShared = (expenses: Expense[], date: string): Expense[] =>
+  expenses.filter((x) => isShared(x.kind) && x.payout_id == null && x.date <= date).sort(byDate);
+
 /** Each partner's part of the money on G2G now: the balance less the subscriptions and services waiting, split by
  *  the period, plus the ones they paid themselves. Below zero when G2G holds less than what is waiting. */
 export const g2gShares = (balance: number, expenses: Expense[], period: SharePeriod | undefined): Record<string, number> => {

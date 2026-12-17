@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { currentPeriod, earn, farmTotals, g2g, g2gShares, invested, isShared, payoutBreakdown, payoutSplit, sharesOf } from './money';
+import { currentPeriod, earn, farmTotals, g2g, g2gShares, invested, isShared, payoutBreakdown, payoutSplit, sharesOf, waitingShared } from './money';
 import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const V = 'id-vlad', M = 'id-max', B = 'id-bogdan';
@@ -88,6 +88,12 @@ test('a returned subscription no longer changes the shares or what is invested',
   const xs = [sub('2026-12-12', 6, M, 'po1')];
   expect(g2gShares(100, xs, p1)).toEqual({ [V]: 50, [M]: 25, [B]: 25 });
   expect(invested(xs)).toEqual({});
+});
+
+test('a payout returns the subscriptions and services waiting up to its date, oldest first', () => {
+  const late = sub('2099-01-01', 3), first = sub('2026-12-12', 6), done = sub('2026-12-01', 4, M, 'po1'), svc = { ...sub('2026-12-10', 2), kind: 'services' as const };
+  expect(waitingShared([late, first, done, exp('2026-12-11', 10), svc], '2026-12-17')).toEqual([svc, first]);
+  expect(waitingShared([first], '2026-12-11')).toEqual([]);
 });
 
 test('a payout gives a returned subscription back to whoever paid', () => {
