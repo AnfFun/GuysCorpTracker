@@ -82,12 +82,3 @@ tr.clk:hover td{background:var(--panel2)}
 .months button[aria-pressed=true],.days button[aria-pressed=true]{background:var(--red);color:#fff6f4}
 .months button:disabled,.days button:disabled{color:var(--dim);cursor:default}
 .calclear{margin-top:8px}
-/* Dashboard totals: labels such as "Paid out, Dec" stay on one line so the figures line up. */
-[data-testid=dash-trio] dt{white-space:nowrap}
-/* "i" with a short note on hover, focus or tap. */
-.hint-i{position:relative;display:inline-block;width:17px;height:0;margin-left:6px;vertical-align:baseline}
-.hint-i button{position:absolute;left:0;top:0;transform:translateY(calc(-50% - .38em))}
-.hint-i button{display:grid;place-items:center;width:17px;height:17px;padding:0;border:1px solid var(--mut);border-radius:50%;background:none;color:var(--mut);font:600 11px/1 var(--sans);text-transform:none;letter-spacing:0;cursor:help}
-.hint-i button::before{content:'i'}
-.hint-i button:hover,.hint-i button:focus-visible{border-color:var(--ink);color:var(--ink);outline:none}
-.tip{position:absolute;top:calc(100% + 8px);right:-10px;z-index:50;width:min(250px,calc(100vw - 32px));padding:10px 12px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);box-shadow:0 12px 30px rgba(0,0,0,.5);font:400 13px/1.45 var(--sans);text-transform:none;letter-spacing:0;color:var(--ink2);white-space:normal}

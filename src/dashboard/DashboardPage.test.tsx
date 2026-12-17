@@ -1,10 +1,8 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { AllData } from '../data/api';
 import { kyivToday } from '../lib/dates';
-import { monthLabel, periodRange } from '../lib/period';
 import type { Profile } from '../lib/types';
 import { B, M, PVP, V, baseData, max, vlad } from '../test/fixtures';
 import { DashboardPage } from './DashboardPage';
@@ -12,8 +10,6 @@ import { DashboardPage } from './DashboardPage';
 let data: AllData = baseData();
 let me: Profile = max;
 const today = kyivToday();
-const MON = monthLabel(today.slice(0, 7)).slice(0, 3);
-const lastMonthDay = periodRange({ kind: 'last-month' }, today).from!.slice(0, 8) + '15';
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload: vi.fn() }) }));
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me }) }));
 
@@ -38,8 +34,8 @@ test('the dashboard leads with your share of the money on G2G now and what you i
   show();
   expect(screen.getByTestId('my-share')).toHaveTextContent('€25.00');
   expect(screen.getByText('+ €6.00 invested, waiting to be returned')).toBeInTheDocument();
-  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`G2G now€100.00Your %25%Income, ${MON}€400.00Your share, ${MON}€100.00`);
-  expect(screen.queryByText(/Paid out/)).not.toBeInTheDocument();
+  // Under the big number there is one figure only: your share in percent.
+  expect(screen.getByTestId('dash-trio').textContent).toBe('Your share25%');
 });
 
 test('each partner sees his own share', () => {
@@ -47,7 +43,7 @@ test('each partner sees his own share', () => {
   show();
   expect(screen.getByTestId('my-share')).toHaveTextContent('€50.00');
   expect(screen.queryByText(/invested, waiting/)).not.toBeInTheDocument();
-  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`Income, ${MON}€400.00Your share, ${MON}€200.00`);
+  expect(screen.getByTestId('dash-trio').textContent).toBe('Your share50%');
 });
 
 test('latest payouts show the G2G fee and what you got from each', () => {
@@ -73,25 +69,6 @@ test('attention lists bots not logged today and investments waiting to be return
 test('latest deals show what each brought in', () => {
   show();
   expect(screen.getByText('+€400.00')).toBeInTheDocument();
-});
-
-test('income and your share count this month only; G2G now is the whole balance', () => {
-  data.deals.push({ id: 'old', bot_id: PVP, occurred_at: `${lastMonthDay}T10:00:00Z`, gold_qty: 1000, amount_eur: 100, status: 'done', source: 'manual', created_by: V });
-  data.payouts.push({ id: 'oldp', date: lastMonthDay, amount_eur: 50, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V });
-  show();
-  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`G2G now€150.00Your %25%Income, ${MON}€400.00Your share, ${MON}€100.00`);
-});
-
-test('a note explains what your share of the month is', async () => {
-  show();
-  await userEvent.hover(screen.getByRole('button', { name: 'About Your share' }));
-  expect(screen.getByRole('tooltip')).toHaveTextContent("Your part of this month's deals, by the shares in force on each deal's day.");
-});
-
-test('a tap opens the note and leaves it open', async () => {
-  show();
-  await userEvent.click(screen.getByRole('button', { name: 'About Your share' }));
-  expect(screen.getByRole('tooltip')).toHaveTextContent("Your part of this month's deals");
 });
 
 test('each latest deal shows your share of it under the total', () => {

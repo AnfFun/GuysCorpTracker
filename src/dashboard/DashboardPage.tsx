@@ -9,9 +9,7 @@ import { kyivDateOf, kyivToday } from '../lib/dates';
 import { dm, eur, eurParts, int, shortN } from '../lib/format';
 import { currentPeriod, doneDeals, g2g, invested, payoutBreakdown, periodAt, sharesOf } from '../lib/money';
 import { nameOf } from '../lib/people';
-import { inRange, monthLabel, periodRange } from '../lib/period';
 import type { Deal, Payout } from '../lib/types';
-import { Hint } from '../ui/Hint';
 import { Icon } from '../ui/Icon';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
@@ -35,15 +33,9 @@ export function DashboardPage() {
   const by = (id: string | null) => nameOf(data.profiles, id);
 
   const t = g2g(data.deals, data.payouts);
-  // This month: what all deals brought in, and your part of it. No paid-out figure here: after G2G's withdrawal fee it
-  // differs from income and only confuses; the split per deal is under Latest deals.
-  const month = periodRange({ kind: 'this-month' }, today);
-  const mon = monthLabel(today.slice(0, 7)).slice(0, 3);
   const cents = (x: number) => Math.round(x * 100) / 100;
   // Your share of a deal: its amount split by the shares in force on the deal's Kyiv day.
   const mine = (d: Deal) => (me && data.periods.length ? (d.amount_eur * (periodAt(data.periods, kyivDateOf(d.occurred_at)).parts[me.id] ?? 0)) / 100 : 0);
-  const incomeMonth = cents(doneDeals(data.deals).filter((d) => inRange(kyivDateOf(d.occurred_at), month)).reduce((s, d) => s + d.amount_eur, 0));
-  const myIncome = cents(doneDeals(data.deals).filter((d) => inRange(kyivDateOf(d.occurred_at), month)).reduce((s, d) => s + mine(d), 0));
   const cur = currentPeriod(data.periods, today);
   const myPct = me ? cur?.parts[me.id] ?? 0 : 0;
   const myShare = me ? sharesOf(t.balance, cur)[me.id] ?? 0 : 0;
@@ -68,10 +60,7 @@ export function DashboardPage() {
           <div className="bal" data-testid="my-share" aria-live="polite"><Money value={myShare} /></div>
           {myInvested > 0 && <p className="sub">+ {eur(myInvested)} invested, waiting to be returned</p>}
           <dl className="trio" data-testid="dash-trio">
-            <div><dt>G2G now</dt><dd>{eur(t.balance)}</dd></div>
-            <div><dt>Your %</dt><dd>{pctFmt.format(myPct)}%</dd></div>
-            <div><dt>Income, {mon}</dt><dd>{eur(incomeMonth)}</dd></div>
-            <div><dt>Your share, {mon}<Hint label="Your share" text="Your part of this month's deals, by the shares in force on each deal's day." /></dt><dd>{eur(myIncome)}</dd></div>
+            <div><dt>Your share</dt><dd>{pctFmt.format(myPct)}%</dd></div>
           </dl>
         </div>
         <div className="pn">
