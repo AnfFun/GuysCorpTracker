@@ -92,3 +92,15 @@ test('a tap opens the note and leaves it open', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'About Income' }));
   expect(screen.getByRole('tooltip')).toHaveTextContent("Your share of this month's deals");
 });
+
+test('each latest deal shows your share of it under the total', () => {
+  show();
+  const row = screen.getByText('+€400.00').closest('li')!;
+  expect(row).toHaveTextContent('your share €100.00');
+});
+
+test("another partner sees his own share of the same deal", () => {
+  me = vlad;
+  show();
+  expect(screen.getByText('+€400.00').closest('li')!).toHaveTextContent('your share €200.00');
+});

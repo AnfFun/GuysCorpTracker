@@ -10,7 +10,7 @@ import { dm, eur, eurParts, int, shortN } from '../lib/format';
 import { currentPeriod, doneDeals, g2g, invested, payoutBreakdown, periodAt, sharesOf } from '../lib/money';
 import { nameOf } from '../lib/people';
 import { inRange, monthLabel, periodRange } from '../lib/period';
-import type { Payout } from '../lib/types';
+import type { Deal, Payout } from '../lib/types';
 import { Hint } from '../ui/Hint';
 import { Icon } from '../ui/Icon';
 
@@ -39,11 +39,9 @@ export function DashboardPage() {
   const month = periodRange({ kind: 'this-month' }, today);
   const mon = monthLabel(today.slice(0, 7)).slice(0, 3);
   const cents = (x: number) => Math.round(x * 100) / 100;
-  const myIncome = me
-    ? cents(doneDeals(data.deals)
-      .filter((d) => inRange(kyivDateOf(d.occurred_at), month))
-      .reduce((s, d) => s + (d.amount_eur * (data.periods.length ? periodAt(data.periods, kyivDateOf(d.occurred_at)).parts[me.id] ?? 0 : 0)) / 100, 0))
-    : 0;
+  // Your share of a deal: its amount split by the shares in force on the deal's Kyiv day.
+  const mine = (d: Deal) => (me && data.periods.length ? (d.amount_eur * (periodAt(data.periods, kyivDateOf(d.occurred_at)).parts[me.id] ?? 0)) / 100 : 0);
+  const myIncome = cents(doneDeals(data.deals).filter((d) => inRange(kyivDateOf(d.occurred_at), month)).reduce((s, d) => s + mine(d), 0));
   const myPaid = me
     ? cents(data.payouts.filter((p) => inRange(p.date, month)).reduce((s, p) => s + (payoutBreakdown(p, data.expenses, data.periods).total[me.id] ?? 0), 0))
     : 0;
@@ -117,7 +115,7 @@ export function DashboardPage() {
                   <li key={d.id}>
                     <span className="sd" style={{ background: bot?.color }} />
                     <span className="t">{dm(kyivDateOf(d.occurred_at))} · {bot ? shortN(bot.name) : 'Unknown bot'}<small>{d.gold_qty ? `${int(d.gold_qty)}g · ` : ''}entered by {by(d.created_by)}</small></span>
-                    <b>{eur(d.amount_eur, true)}</b>
+                    <b><span>{eur(d.amount_eur, true)}</span><small>your share {eur(cents(mine(d)))}</small></b>
                   </li>
                 );
               })}
