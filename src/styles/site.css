@@ -35,6 +35,7 @@ input[readonly],input[readonly]:hover,input[readonly]:focus{background:transpare
 /* A ticked Other expense, and beside it how much of it to return now. */
 .picks .pick{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
 .picks .pick label{flex:1 1 220px}
+.picks .retl{min-height:0;gap:8px;font-size:13px;color:var(--mut)}
 .picks input.ret{width:120px;height:40px;min-height:40px;padding:6px 10px;flex:none;accent-color:auto}
 .hint.warn{color:var(--amber)}
 .ph .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}

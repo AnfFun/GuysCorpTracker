@@ -121,6 +121,22 @@ test('ticking an Other expense fills in all that is left of it', async () => {
   expect(screen.getByLabelText('Return now: Computer')).toHaveValue('1000');
 });
 
+test('the amount to return is labelled for the eye too', async () => {
+  data.expenses = [{ ...pc }];
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.click(screen.getByRole('checkbox', { name: '10 Dec · Vlad · Computer · €1,000.00' }));
+  expect(screen.getByText('Return now, €')).toBeVisible();
+});
+
+test('returning more than the payout says so instead of a split below zero', async () => {
+  data.expenses = [{ ...pc }];
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '300');
+  await userEvent.click(screen.getByRole('checkbox', { name: '10 Dec · Vlad · Computer · €1,000.00' }));
+  expect(screen.getByText('Returning €1,000.00 is more than the €300.00 withdrawn.')).toBeInTheDocument();
+  expect(screen.queryByText(/split/)).not.toBeInTheDocument();
+});
+
 test('part of an Other expense can be returned', async () => {
   data.expenses = [{ ...pc }];
   render(<PayoutDialog open payout={null} onClose={() => {}} />);

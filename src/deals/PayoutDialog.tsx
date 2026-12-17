@@ -56,7 +56,10 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
   const split = n > 0 ? payoutSplit(n, [...auto, ...chosen], periodAt(data.periods, date)) : null;
   // What Vlad can take out: the G2G balance, plus this payout's own amount when he is editing it.
   const onG2G = (toCents(g2g(data.deals, data.payouts).balance) + toCents(payout?.amount_eur ?? 0)) / 100;
-  const preview = split && [
+  // What the payout gives back, in cents: when it is more than the amount, the split would go below zero.
+  const backC = [...auto, ...chosen].reduce((s, x) => s + cents(x.amount_eur), 0);
+  const over = n > 0 && backC > cents(n);
+  const preview = split && !over && [
     ...people.filter((p) => split.back[p.id]).map((p) => `${p.display_name} gets ${eur(split.back[p.id])} back`),
     `${eur(split.rest)} split: ` + people.map((p) => `${p.display_name} ${eur(split.parts[p.id] ?? 0)}`).join(' · '),
   ].join(' · ');
@@ -120,8 +123,10 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
                 {`${dm(x.date)} · ${nameOf(data.profiles, x.paid_by)} · ${what(x)} · ${eur(left(x))}`}
               </label>
               {x.id in picked && (
-                <input className="ret" aria-label={`Return now: ${what(x)}`} inputMode="decimal" autoComplete="off"
-                  value={picked[x.id]} onChange={(e) => setPicked((s) => ({ ...s, [x.id]: e.target.value }))} />
+                <label className="retl">Return now, €
+                  <input className="ret" aria-label={`Return now: ${what(x)}`} inputMode="decimal" autoComplete="off"
+                    value={picked[x.id]} onChange={(e) => setPicked((s) => ({ ...s, [x.id]: e.target.value }))} />
+                </label>
               )}
             </div>
           )) : <p className="mut">Nothing to return.</p>}
@@ -130,6 +135,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
           <p className="hint">{'Returned automatically: ' + auto.map((x) => `${nameOf(data.profiles, x.paid_by)} · ${x.note || KIND[x.kind]} ${eur(x.amount_eur)}`).join(', ')}</p>
         )}
         <label>Note<input autoComplete="off" placeholder="Optional" value={note} onChange={(e) => setNote(e.target.value)} /></label>
+        {over && <p className="hint warn">{`Returning ${eur(backC / 100)} is more than the ${eur(n)} withdrawn.`}</p>}
         {preview && <p className="hint">{preview}</p>}
         <p className="err" role="alert">{err}</p>
         <div className="acts">
