@@ -2,8 +2,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { kyivToday } from '../lib/dates';
-import { dm } from '../lib/format';
+import { dm, dmy } from '../lib/format';
 import { PVE, PVP, baseData } from '../test/fixtures';
+import { optionsOf, pickOption } from '../test/ui';
 import { EntryForm } from './EntryForm';
 
 const saveFarmEntry = vi.fn();
@@ -21,7 +22,7 @@ beforeEach(() => {
 test('picking a bot that already has an entry today switches to editing it', async () => {
   data.farm.push({ id: 'f1', bot_id: PVP, date: today, gold_per_hour: 10.5, hours: 12, note: 'n', created_by: null, updated_by: null });
   render(<EntryForm focus={null} />);
-  await userEvent.selectOptions(screen.getByLabelText('Bot'), PVP);
+  await pickOption('Bot', 'Alliance-PvP-Europe');
   expect(screen.getByRole('heading', { name: `Editing entry for ${dm(today)}` })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Update entry' })).toBeInTheDocument();
   expect(screen.getByLabelText('Gold per hour')).toHaveValue('10.5');
@@ -38,18 +39,28 @@ test('more than 24 hours is refused', async () => {
 
 test('a decimal comma is saved as a number', async () => {
   render(<EntryForm focus={null} />);
-  await userEvent.selectOptions(screen.getByLabelText('Bot'), PVE);
+  await pickOption('Bot', 'Alliance-PvE-Europe');
   await userEvent.type(screen.getByLabelText('Gold per hour'), '3,4');
   await userEvent.type(screen.getByLabelText('Hours'), '7');
   await userEvent.click(screen.getByRole('button', { name: 'Save entry' }));
   expect(saveFarmEntry).toHaveBeenCalledWith({ bot_id: PVE, date: today, gold_per_hour: 3.4, hours: 7, note: '' });
 });
 
-test('archived bots are not offered', () => {
+test('archived bots are not offered', async () => {
   data.bots[1] = { ...data.bots[1], archived_at: '2026-12-01T00:00:00Z' };
   render(<EntryForm focus={null} />);
-  const options = Array.from((screen.getByLabelText('Bot') as HTMLSelectElement).options).map((o) => o.value);
-  expect(options).toEqual([PVP]);
+  expect(await optionsOf('Bot')).toEqual(['Alliance-PvP-Europe']);
+});
+
+test('the entry form uses no system select or date field', () => {
+  const { container } = render(<EntryForm focus={null} />);
+  expect(container.querySelectorAll('select, input[type=date]')).toHaveLength(0);
+});
+
+test('the date is picked from the calendar', async () => {
+  render(<EntryForm focus={null} />);
+  await userEvent.click(screen.getByRole('button', { name: `Date ${dmy(today)}` }));
+  expect(screen.getByRole('button', { name: dmy(today) })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('the preview shows the gold earned and no euro estimate', async () => {

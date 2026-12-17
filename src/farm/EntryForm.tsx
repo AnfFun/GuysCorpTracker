@@ -6,6 +6,8 @@ import { dm, parseNum, shortN } from '../lib/format';
 import type { FarmEntry } from '../lib/types';
 import { useToast } from '../shell/Toast';
 import { Gold } from '../ui/Gold';
+import { DatePicker } from '../ui/DatePicker';
+import { Dropdown } from '../ui/Dropdown';
 
 /** A request from elsewhere on the page to log or edit a bot's day. `n` makes repeated requests distinct. */
 export interface Focus {
@@ -108,12 +110,8 @@ export function EntryForm({ focus }: { focus: Focus | null }) {
     <form ref={form} className="pn side entry" onSubmit={submit} noValidate>
       <h2>{ex ? `Editing entry for ${dm(date)}` : 'New entry'}</h2>
       <div className="g2">
-        <label>Bot
-          <select value={bot} onChange={(e) => pick(e.target.value, date)}>
-            {bots.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-        </label>
-        <label>Date<input type="date" value={date} max={today} onChange={(e) => pick(bot, e.target.value || today)} /></label>
+        <Dropdown label="Bot" value={bot} options={bots.map((b) => ({ value: b.id, label: b.name }))} onChange={(id) => pick(id, date)} />
+        <DatePicker label="Date" value={date} max={today} clearable={false} onChange={(d) => pick(bot, d || today)} />
       </div>
       <div className="g2">
         <label>Gold per hour<span className="ci"><input ref={gphInput} aria-label="Gold per hour" inputMode="decimal" autoComplete="off" placeholder="0" value={gph} onChange={(e) => setGph(e.target.value)} /><i className="cg">g/h</i></span></label>

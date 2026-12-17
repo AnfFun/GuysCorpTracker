@@ -6,6 +6,8 @@ import { eur, parseNum, whereN } from '../lib/format';
 import type { Deal } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
+import { DatePicker } from '../ui/DatePicker';
+import { Dropdown } from '../ui/Dropdown';
 
 export function DealDialog({ open, deal, onClose, onSaved }: { open: boolean; deal: Deal | null; onClose: () => void; onSaved?: () => void }) {
   const { data, reload } = useData();
@@ -57,12 +59,8 @@ export function DealDialog({ open, deal, onClose, onSaved }: { open: boolean; de
         <h2>{deal ? 'Edit deal' : 'New deal'}</h2>
         <p className="hint">Pick the bot, enter how much gold the deal was for and the final amount after commission.</p>
         <div className="g2">
-          <label>Bot &amp; where
-            <select value={bot} onChange={(e) => setBot(e.target.value)}>
-              {bots.map((b) => <option key={b.id} value={b.id}>{whereN(b.name)}</option>)}
-            </select>
-          </label>
-          <label>Date<input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} /></label>
+          <Dropdown label="Bot & where" value={bot} options={bots.map((b) => ({ value: b.id, label: whereN(b.name) }))} onChange={setBot} />
+          <DatePicker label="Date" value={date} max={today} clearable={false} onChange={(d) => setDate(d || today)} />
         </div>
         <div className="g2">
           <label>Gold in the deal, g<input inputMode="decimal" autoComplete="off" placeholder="100" value={qty} onChange={(e) => setQty(e.target.value)} /></label>

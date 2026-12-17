@@ -4,6 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { kyivDateOf, kyivToday } from '../lib/dates';
 import type { Deal } from '../lib/types';
 import { PVE, PVP, baseData } from '../test/fixtures';
+import { pickOption } from '../test/ui';
 import { DealDialog } from './DealDialog';
 
 const saveDeal = vi.fn();
@@ -31,7 +32,7 @@ test('a deal needs gold and a final amount', async () => {
 
 test('gold and a comma amount are saved for today', async () => {
   render(<DealDialog open deal={null} onClose={() => {}} />);
-  await userEvent.selectOptions(screen.getByLabelText('Bot & where'), PVE);
+  await pickOption('Bot & where', 'EU-PVE-Alliance');
   await userEvent.type(screen.getByLabelText('Gold in the deal, g'), '100');
   await userEvent.type(screen.getByLabelText('Final amount after commission, €'), '11,00');
   await userEvent.click(screen.getByRole('button', { name: 'Add deal' }));
@@ -49,4 +50,9 @@ test('an existing deal opens filled in and saves under its id', async () => {
   await userEvent.type(screen.getByLabelText('Final amount after commission, €'), '28');
   await userEvent.click(screen.getByRole('button', { name: 'Save deal' }));
   expect(saveDeal).toHaveBeenCalledWith({ id: 'd1', bot_id: PVP, occurred_at: '2026-12-12T10:00:00Z', gold_qty: 250, amount_eur: 28 });
+});
+
+test('the deal dialog uses no system select or date field', () => {
+  const { container } = render(<DealDialog open deal={null} onClose={() => {}} />);
+  expect(container.querySelectorAll('select, input[type=date]')).toHaveLength(0);
 });

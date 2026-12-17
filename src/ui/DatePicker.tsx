@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useState } from 'react';
 import { dmy } from '../lib/format';
 import { monthLabel } from '../lib/period';
 import { usePopover } from './usePopover';
@@ -11,10 +11,14 @@ const shift = (month: string, by: number) => {
 };
 
 /** Pick a day (YYYY-MM-DD) from a month calendar, weeks from Monday, in the site's own style. Days after `max` can't be picked. */
-export function DatePicker({ label, value, max, onChange }: { label: string; value: string; max: string; onChange: (date: string) => void }) {
+export function DatePicker({ label, value, max, onChange, clearable = true }: { label: string; value: string; max: string; onChange: (date: string) => void; clearable?: boolean }) {
   const id = useId();
   const p = usePopover();
   const [view, setView] = useState((value || max).slice(0, 7));
+  // A month can need five or six week rows: place the calendar again when it changes size.
+  useLayoutEffect(() => {
+    if (p.open) p.place();
+  }, [view, p.open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = () => {
     if (p.open) return p.close();
@@ -57,7 +61,7 @@ export function DatePicker({ label, value, max, onChange }: { label: string; val
               );
             })}
           </div>
-          {value && <button type="button" className="lnk calclear" onClick={() => pick('')}>Clear</button>}
+          {clearable && value && <button type="button" className="lnk calclear" onClick={() => pick('')}>Clear</button>}
         </div>
       )}
     </div>

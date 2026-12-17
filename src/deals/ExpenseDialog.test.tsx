@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { B, M, baseData, max } from '../test/fixtures';
+import { B, baseData, max } from '../test/fixtures';
+import { optionsOf, pickOption } from '../test/ui';
 import { ExpenseDialog } from './ExpenseDialog';
 
 const saveExpense = vi.fn();
@@ -17,18 +18,22 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 });
 
-test('paid by lists only the three partners and starts on the signed-in partner', () => {
+test('paid by lists only the three partners and starts on the signed-in partner', async () => {
   render(<ExpenseDialog open expense={null} onClose={() => {}} />);
-  const select = screen.getByLabelText('Paid by') as HTMLSelectElement;
-  expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['Vlad', 'Max', 'Bogdan']);
-  expect(select.value).toBe(M);
+  expect(screen.getByRole('button', { name: 'Paid by Max' })).toBeInTheDocument();
+  expect(await optionsOf('Paid by')).toEqual(['Vlad', 'Max', 'Bogdan']);
+});
+
+test('the expense dialog uses no system select or date field', () => {
+  const { container } = render(<ExpenseDialog open expense={null} onClose={() => {}} />);
+  expect(container.querySelectorAll('select, input[type=date]')).toHaveLength(0);
 });
 
 test('a new expense is saved as paid by the chosen partner', async () => {
   render(<ExpenseDialog open expense={null} onClose={() => {}} />);
   await userEvent.type(screen.getByLabelText('What for'), 'VPN');
   await userEvent.type(screen.getByLabelText('Amount, €'), '10');
-  await userEvent.selectOptions(screen.getByLabelText('Paid by'), B);
+  await pickOption('Paid by', 'Bogdan');
   await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
   expect(saveExpense).toHaveBeenCalledWith(expect.objectContaining({ note: 'VPN', amount_eur: 10, paid_by: B }));
 });

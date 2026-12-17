@@ -9,6 +9,7 @@ import type { Payout } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
 import { KIND } from './ExpenseDialog';
+import { DatePicker } from '../ui/DatePicker';
 
 /** Vlad records money withdrawn from G2G with G2G's withdrawal fee, and picks which partners' expenses it returns. */
 export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout: Payout | null; onClose: () => void }) {
@@ -93,7 +94,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
         <h2>{payout ? 'Edit payout' : 'New payout'}</h2>
         <div className="g2">
           <label>Amount withdrawn, €<input inputMode="decimal" autoComplete="off" placeholder="300.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
-          <label>Date<input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} /></label>
+          <DatePicker label="Date" value={date} max={today} clearable={false} onChange={(d) => setDate(d || today)} />
           <label>Fee, %<input inputMode="decimal" autoComplete="off" placeholder="Optional" value={pct} onChange={(e) => setPct(e.target.value)} /></label>
           <label>Fixed fee, €<input inputMode="decimal" autoComplete="off" placeholder="Optional" value={fixed} onChange={(e) => setFixed(e.target.value)} /></label>
         </div>

@@ -1,12 +1,33 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-/** Open/close state for a button with a popover under it. A click outside or Escape closes it, and the popover is
- *  nudged left when it would run off the right edge of the screen. */
+const GAP = 6, EDGE = 8;
+
+/** Open/close state for a button with a popover under it. A click outside or Escape closes it.
+ *  The popover is placed against the screen (position: fixed), so a dialog's scroll box can't clip it: under the
+ *  button, or above it when there is no room below, and always kept inside the screen. */
 export function usePopover<B extends HTMLElement = HTMLButtonElement>() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const pop = useRef<HTMLDivElement & HTMLUListElement>(null);
   const button = useRef<B>(null);
+
+  const place = useCallback(() => {
+    const el = pop.current, b = button.current;
+    if (!el || !b) return;
+    const r = b.getBoundingClientRect();
+    el.style.position = 'fixed';
+    el.style.minWidth = `${r.width}px`;
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const left = Math.max(EDGE, Math.min(r.left, window.innerWidth - EDGE - w));
+    const below = r.bottom + GAP, above = r.top - GAP - h;
+    const top = below + h > window.innerHeight - EDGE && above >= EDGE ? above : below;
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }, []);
+
+  useLayoutEffect(() => {
+    if (open) place();
+  }, [open, place]);
 
   useEffect(() => {
     if (!open) return;
@@ -14,21 +35,19 @@ export function usePopover<B extends HTMLElement = HTMLButtonElement>() {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', away);
-    return () => document.removeEventListener('mousedown', away);
-  }, [open]);
-
-  useLayoutEffect(() => {
-    const el = pop.current;
-    if (!open || !el) return;
-    el.style.transform = '';
-    const over = el.getBoundingClientRect().right - (window.innerWidth - 8);
-    if (over > 0) el.style.transform = `translateX(-${over}px)`;
-  }, [open]);
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open, place]);
 
   const close = (focus = true) => {
     setOpen(false);
     if (focus) button.current?.focus();
   };
 
-  return { open, setOpen, close, root, pop, button };
+  return { open, setOpen, close, root, pop, button, place };
 }

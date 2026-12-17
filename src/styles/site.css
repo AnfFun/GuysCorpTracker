@@ -56,7 +56,7 @@ tr.clk:hover td{background:var(--panel2)}
 .ddb:focus-visible,.ddb[aria-expanded=true]{outline:none;border-color:var(--redt);box-shadow:0 0 0 3px rgba(239,113,119,.18)}
 .ddb .chev{flex:none;color:var(--mut);transition:transform .16s}
 .ddb[aria-expanded=true] .chev{transform:rotate(180deg)}
-.ddp{position:absolute;top:calc(100% + 6px);left:0;z-index:45;min-width:100%;margin:0;padding:6px;list-style:none;background:var(--panel2);border:1px solid var(--line2);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.ddp{position:fixed;top:0;left:0;z-index:60;margin:0;padding:6px;list-style:none;background:var(--panel2);border:1px solid var(--line2);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
 .ddp [role=option]{padding:11px 12px;border-radius:8px;white-space:nowrap;cursor:pointer;color:var(--ink2)}
 .ddp [role=option].on{background:var(--panel);color:var(--ink)}
 .ddp [role=option][aria-selected=true]{color:var(--ink);font-weight:600}

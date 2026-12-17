@@ -8,6 +8,8 @@ import { ordered } from '../lib/people';
 import type { Expense, ExpenseKind } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
+import { DatePicker } from '../ui/DatePicker';
+import { Dropdown } from '../ui/Dropdown';
 
 export const KIND: Record<ExpenseKind, string> = { sub: 'Subscription', inv: 'Investment', fee: 'G2G payout fee', other: 'Other' };
 
@@ -63,20 +65,12 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
         <label>What for<input autoComplete="off" placeholder="e.g. Bot subscription, January" value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <div className="g2">
           <label>Amount, €<input inputMode="decimal" autoComplete="off" placeholder="24.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
-          <label>Date<input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value || today)} /></label>
-          <label>Type
-            <select value={kind} onChange={(e) => setKind(e.target.value as ExpenseKind)}>
-              <option value="sub">Subscription</option>
-              <option value="inv">Investment</option>
-              <option value="other">Other</option>
-              {kind === 'fee' && <option value="fee">G2G payout fee</option>}
-            </select>
-          </label>
-          <label>Paid by
-            <select value={by} onChange={(e) => setBy(e.target.value)}>
-              {people.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
-            </select>
-          </label>
+          <DatePicker label="Date" value={date} max={today} clearable={false} onChange={(d) => setDate(d || today)} />
+          <Dropdown<ExpenseKind>
+            label="Type" value={kind} onChange={setKind}
+            options={[{ value: 'sub', label: 'Subscription' }, { value: 'inv', label: 'Investment' }, { value: 'other', label: 'Other' }, ...(kind === 'fee' ? [{ value: 'fee' as const, label: 'G2G payout fee' }] : [])]}
+          />
+          <Dropdown label="Paid by" value={by} options={people.map((p) => ({ value: p.id, label: p.display_name }))} onChange={setBy} />
         </div>
         <p className="err" role="alert">{err}</p>
         <div className="acts">

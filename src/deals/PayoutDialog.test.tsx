@@ -141,3 +141,8 @@ test('the picked expenses must fit in what is left after the fee', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent('The expenses you picked add up to more than the payout.');
   expect(savePayout).not.toHaveBeenCalled();
 });
+
+test('the payout dialog uses no system date field', () => {
+  const { container } = render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  expect(container.querySelectorAll('select, input[type=date]')).toHaveLength(0);
+});
