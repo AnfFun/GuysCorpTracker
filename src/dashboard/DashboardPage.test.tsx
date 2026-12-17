@@ -38,7 +38,8 @@ test('the dashboard leads with your share of the money on G2G now and what you i
   show();
   expect(screen.getByTestId('my-share')).toHaveTextContent('€25.00');
   expect(screen.getByText('+ €6.00 invested, waiting to be returned')).toBeInTheDocument();
-  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`G2G now€100.00Your share25%Income, ${MON}€100.00Paid out, ${MON}€87.01`);
+  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`G2G now€100.00Your %25%Income, ${MON}€400.00Your share, ${MON}€100.00`);
+  expect(screen.queryByText(/Paid out/)).not.toBeInTheDocument();
 });
 
 test('each partner sees his own share', () => {
@@ -46,7 +47,7 @@ test('each partner sees his own share', () => {
   show();
   expect(screen.getByTestId('my-share')).toHaveTextContent('€50.00');
   expect(screen.queryByText(/invested, waiting/)).not.toBeInTheDocument();
-  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`Income, ${MON}€200.00Paid out, ${MON}€134.02`);
+  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`Income, ${MON}€400.00Your share, ${MON}€200.00`);
 });
 
 test('latest payouts show the G2G fee and what you got from each', () => {
@@ -74,23 +75,23 @@ test('latest deals show what each brought in', () => {
   expect(screen.getByText('+€400.00')).toBeInTheDocument();
 });
 
-test('income and paid out count this month only; G2G now is the whole balance', () => {
+test('income and your share count this month only; G2G now is the whole balance', () => {
   data.deals.push({ id: 'old', bot_id: PVP, occurred_at: `${lastMonthDay}T10:00:00Z`, gold_qty: 1000, amount_eur: 100, status: 'done', source: 'manual', created_by: V });
   data.payouts.push({ id: 'oldp', date: lastMonthDay, amount_eur: 50, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V });
   show();
-  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`G2G now€150.00Your share25%Income, ${MON}€100.00Paid out, ${MON}€87.01`);
+  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`G2G now€150.00Your %25%Income, ${MON}€400.00Your share, ${MON}€100.00`);
 });
 
-test('a note explains that paid out is your part after the G2G withdrawal fee', async () => {
+test('a note explains what your share of the month is', async () => {
   show();
-  await userEvent.hover(screen.getByRole('button', { name: 'About Paid out' }));
-  expect(screen.getByRole('tooltip')).toHaveTextContent("Your part of this month's payouts: share of profit plus investments returned, after G2G's withdrawal fee where one was entered.");
+  await userEvent.hover(screen.getByRole('button', { name: 'About Your share' }));
+  expect(screen.getByRole('tooltip')).toHaveTextContent("Your part of this month's deals, by the shares in force on each deal's day.");
 });
 
 test('a tap opens the note and leaves it open', async () => {
   show();
-  await userEvent.click(screen.getByRole('button', { name: 'About Income' }));
-  expect(screen.getByRole('tooltip')).toHaveTextContent("Your share of this month's deals");
+  await userEvent.click(screen.getByRole('button', { name: 'About Your share' }));
+  expect(screen.getByRole('tooltip')).toHaveTextContent("Your part of this month's deals");
 });
 
 test('each latest deal shows your share of it under the total', () => {
