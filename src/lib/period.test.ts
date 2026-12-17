@@ -33,7 +33,7 @@ test('periods have readable names', () => {
 const deal = (id: string, at: string, gold: number, amt: number, status: Deal['status'] = 'done'): Deal => ({
   id, bot_id: 'pvp', occurred_at: at, gold_qty: gold, amount_eur: amt, status, source: 'manual', created_by: null,
 });
-const payout = (id: string, date: string, amt: number): Payout => ({ id, date, amount_eur: amt, fee_pct: null, fee_fixed_eur: null, note: '', created_by: null });
+const payout = (id: string, date: string, amt: number): Payout => ({ id, date, amount_eur: amt, note: '', created_by: null });
 
 test('deals by month: count, gold, euros and payouts, newest month first, by Kyiv date', () => {
   const rows = dealsByMonth(

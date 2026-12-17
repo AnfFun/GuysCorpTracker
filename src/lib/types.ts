@@ -49,7 +49,9 @@ export interface Deal {
   created_at?: string;
 }
 
-export type ExpenseKind = 'sub' | 'inv' | 'other' | 'fee';
+/** sub and services are shared costs: they count in everyone's share at once and a payout returns them by itself.
+ *  other (and the old, hidden fee) waits as “invested” until Vlad picks it in a payout. */
+export type ExpenseKind = 'sub' | 'services' | 'other' | 'fee';
 
 export interface Expense {
   id: string;
@@ -65,14 +67,12 @@ export interface Expense {
   created_at?: string;
 }
 
-/** Money Vlad withdrew from G2G. amount_eur leaves the G2G balance; G2G's withdrawal fee (a percentage and/or a
- *  fixed amount, either may be empty) comes off it, and the rest is what is shared out. */
+/** Money Vlad withdrew from G2G. amount_eur leaves the G2G balance and is what is shared out: G2G's withdrawal fees
+ *  are not counted, so whatever reaches each partner is what it is. */
 export interface Payout {
   id: string;
   date: string;
   amount_eur: number;
-  fee_pct: number | null;
-  fee_fixed_eur: number | null;
   note: string;
   created_by: string | null;
   created_at?: string;

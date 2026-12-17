@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { currentPeriod, earn, farmTotals, g2g, invested, payoutBreakdown, payoutSplit, sharesOf, withdrawalFee } from './money';
+import { currentPeriod, earn, farmTotals, g2g, invested, payoutBreakdown, payoutSplit, sharesOf } from './money';
 import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const V = 'id-vlad', M = 'id-max', B = 'id-bogdan';
@@ -14,7 +14,7 @@ const deal = (date: string, qty: number, amt: number, status: Deal['status'] = '
 const exp = (date: string, amt: number, paid_by = M, payout_id: string | null = null): Expense => ({
   id: 'x' + n++, date, amount_eur: amt, kind: 'sub', note: '', paid_by, payout_id, created_by: M,
 });
-const payout = (date: string, amt: number): Payout => ({ id: 'po' + n++, date, amount_eur: amt, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V });
+const payout = (date: string, amt: number): Payout => ({ id: 'po' + n++, date, amount_eur: amt, note: '', created_by: V });
 const entry = (bot: string, date: string, gph: number, hrs: number): FarmEntry => ({
   id: 'f' + n++, bot_id: bot, date, gold_per_hour: gph, hours: hrs, note: '', created_by: M, updated_by: null,
 });
@@ -72,27 +72,15 @@ test('shares are rounded to cents and add up to the amount exactly', () => {
   expect(sharesOf(100.4, p1)).toEqual({ [V]: 50.2, [M]: 25.1, [B]: 25.1 });
 });
 
-test('the G2G withdrawal fee is a percentage plus a fixed amount, and an empty part counts as nothing', () => {
-  expect(withdrawalFee(300, 2.99, 2.99)).toBe(11.96);
-  expect(withdrawalFee(300, 2.99, null)).toBe(8.97);
-  expect(withdrawalFee(300, null, 2.99)).toBe(2.99);
-  expect(withdrawalFee(300, null, null)).toBe(0);
-});
-
-test('a payout breaks down into what each partner gets after the G2G fee', () => {
-  const p: Payout = { id: 'po9', date: '2026-12-17', amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, note: '', created_by: V };
+test('a payout breaks down into what each partner gets: no withdrawal fee comes off', () => {
+  const p: Payout = { id: 'po9', date: '2026-12-17', amount_eur: 300, note: '', created_by: V };
   const r = payoutBreakdown(p, [exp('2026-12-12', 20, M, 'po9'), exp('2026-12-13', 10, B)], [p1]);
-  expect(r).toMatchObject({ fee: 11.96, received: 288.04, rule: '2.99% + €2.99', back: { [M]: 20 }, parts: { [V]: 134.02, [M]: 67.01, [B]: 67.01 } });
-  expect(r.total).toEqual({ [V]: 134.02, [M]: 87.01, [B]: 67.01 });
+  expect(r).toMatchObject({ back: { [M]: 20 }, parts: { [V]: 140, [M]: 70, [B]: 70 } });
+  expect(r).not.toHaveProperty('fee');
+  expect(r.total).toEqual({ [V]: 140, [M]: 90, [B]: 70 });
   expect(r.returned.map((x) => x.amount_eur)).toEqual([20]);
   expect(r.cuts.map((c) => c.by)).toEqual([{ [V]: 10, [M]: 5, [B]: 5 }]);
-  expect(r.start).toEqual({ [V]: 144.02, [M]: 72.01, [B]: 72.01 });
-});
-
-test('the G2G fee rounds a half cent up, as the database does', () => {
-  expect(withdrawalFee(6.25, 2.32, null)).toBe(0.15);
-  expect(withdrawalFee(7.5, 8.2, null)).toBe(0.62);
-  expect(withdrawalFee(10506.25, 2.8, 14.4)).toBe(308.58);
+  expect(r.start).toEqual({ [V]: 150, [M]: 75, [B]: 75 });
 });
 
 /** A small fixed-seed generator, so these checks are the same on every run. */
@@ -111,20 +99,17 @@ test('splitting any amount by any shares adds up to the cent, and each part is w
   }
 });
 
-test('a payout always adds up: fee + investments returned + every share = the amount withdrawn', () => {
+test('a payout always adds up: investments returned + every share = the amount withdrawn', () => {
   const r = seeded(11);
   for (let i = 0; i < 5000; i++) {
     const amountC = 1000 + Math.floor(r() * 2_000_000);
-    const pH = Math.floor(r() * 1000), fC = Math.floor(r() * 1500);
     const backC = Math.floor(r() * (amountC / 4));
-    const p: Payout = { id: 'po', date: '2026-12-17', amount_eur: amountC / 100, fee_pct: pH / 100, fee_fixed_eur: fC / 100, note: '', created_by: V };
+    const p: Payout = { id: 'po', date: '2026-12-17', amount_eur: amountC / 100, note: '', created_by: V };
     const r2 = payoutBreakdown(p, [exp('2026-12-01', backC / 100, M, 'po')], [p1]);
-    const totals = Object.values(r2.total).reduce((s, x) => s + Math.round(x * 100), 0);
-    expect(Math.round(r2.fee * 100) + totals).toBe(amountC);
     const cents = (o: Record<string, number>) => Object.values(o).reduce((s, x) => s + Math.round(x * 100), 0);
+    expect(cents(r2.total)).toBe(amountC);
     expect(cents(r2.cuts[0].by)).toBe(backC);
-    expect(cents(r2.start)).toBe(Math.round(r2.received * 100));
+    expect(cents(r2.start)).toBe(amountC);
     for (const id of Object.keys(r2.parts)) expect(Math.round(r2.start[id] * 100) - Math.round(r2.cuts[0].by[id] * 100)).toBe(Math.round(r2.parts[id] * 100));
-    expect(Math.round(r2.fee * 100)).toBe(Math.floor((amountC * pH + fC * 10000 + 5000) / 10000));
   }
 });

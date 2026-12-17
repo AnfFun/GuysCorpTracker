@@ -94,7 +94,7 @@ export function DashboardPage() {
                     <span className="sd proc" />
                     <span className="t">
                       <button type="button" className="rowlink" onClick={() => setShown(p)}>{dm(p.date)} · {p.note || 'Payout'}</button>
-                      <small>{[`withdrawn ${eur(p.amount_eur)}`, r.fee > 0 ? `fee ${eur(r.fee)}` : '', `${by(p.created_by)} received ${eur(r.received)}`].filter(Boolean).join(' · ')}</small>
+                      <small>{`${by(p.created_by)} withdrew ${eur(p.amount_eur)}`}</small>
                       <small>{`you got ${eur(total)} (share of profit ${eur(share)}${back ? ` + investments ${eur(back)}` : ''})`}</small>
                     </span>
                     <b>{eur(total)}<small>to you</small></b>

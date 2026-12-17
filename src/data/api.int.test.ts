@@ -56,7 +56,7 @@ test('loadAll returns numbers and share periods with their parts', async () => {
 });
 
 test('a payout marks the picked expense returned, and undo after delete re-links it', async () => {
-  const x = await saveExpense({ date: '2026-12-03', amount_eur: 5, kind: 'sub', note: 'int-payout', paid_by: VLAD });
+  const x = await saveExpense({ date: '2026-12-03', amount_eur: 5, kind: 'other', note: 'int-payout', paid_by: VLAD });
   expenseIds.push(x.id);
   const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', expense_ids: [x.id] });
   payoutIds.push(id);
@@ -85,12 +85,17 @@ test('a deleted expense comes back after undo', async () => {
   expect((await loadAll()).expenses.find((e) => e.id === x.id)).toMatchObject({ amount_eur: 7, paid_by: VLAD, payout_id: null });
 });
 
-test('a payout keeps its withdrawal fee, also through delete and undo', async () => {
-  const id = await savePayout({ date: '2026-12-06', amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, note: '', expense_ids: [] });
+test('a payout returns waiting subscriptions by itself, and undo after delete re-links them', async () => {
+  const x = await saveExpense({ date: '2026-12-03', amount_eur: 5, kind: 'sub', note: 'int-payout', paid_by: VLAD });
+  expenseIds.push(x.id);
+  const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', expense_ids: [] });
   payoutIds.push(id);
-  expect((await loadAll()).payouts.find((p) => p.id === id)).toMatchObject({ amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99 });
+  expect((await loadAll()).expenses.find((e) => e.id === x.id)?.payout_id).toBe(id);
+
   const gone = await deletePayout(id);
-  expect(gone).toMatchObject({ id, amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99 });
+  expect(gone.expense_ids).toEqual([]);
+  expect((await loadAll()).expenses.find((e) => e.id === x.id)?.payout_id).toBeNull();
+
   await savePayout(gone);
-  expect((await loadAll()).payouts.find((p) => p.id === id)).toMatchObject({ fee_pct: 2.99, fee_fixed_eur: 2.99 });
+  expect((await loadAll()).expenses.find((e) => e.id === x.id)?.payout_id).toBe(id);
 });

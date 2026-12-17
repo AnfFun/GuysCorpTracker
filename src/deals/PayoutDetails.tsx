@@ -14,7 +14,7 @@ export function PayoutDetails({ payout, onClose }: { payout: Payout | null; onCl
   const { data } = useData();
   const people = ordered(data.profiles);
   const split = payout ? payoutBreakdown(payout, data.expenses, data.periods) : null;
-  const net = split, returned = split?.returned ?? [], period = split?.period;
+  const returned = split?.returned ?? [], period = split?.period;
 
   return (
     <Dialog open={payout != null} onClose={onClose}>
@@ -23,7 +23,6 @@ export function PayoutDetails({ payout, onClose }: { payout: Payout | null; onCl
           <h2>Payout · {dmy(payout.date)}</h2>
           <p className="hint">
             {`${eur(payout.amount_eur)} withdrawn`}
-            {net && net.fee > 0 ? ` · fee ${eur(net.fee)} (${net.rule}) · ${eur(net.received)} received` : ''}
             {payout.note ? ` · ${payout.note}` : ''}
           </p>
           <ul className="payto" aria-label="Who gets what">

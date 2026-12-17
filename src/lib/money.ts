@@ -77,32 +77,17 @@ export const payoutSplit = (amount: number, returned: Expense[], period: SharePe
   return { back, rest, parts: sharesOf(rest, period) };
 };
 
-/** G2G's withdrawal fee in euros, to the cent: a percentage of the amount plus a fixed amount; an empty part counts as 0. */
-export const withdrawalFee = (amount: number, pct: number | null, fixed: number | null): number => {
-  // Whole cents × hundredths of a percent, rounded half up as Postgres does: 6.25 at 2.32% is 0.145 → 0.15.
-  const num = toCents(amount) * Math.round((pct ?? 0) * 100) + toCents(fixed ?? 0) * 10000;
-  return Math.floor((num + 5000) / 10000) / 100;
-};
-
-/** A payout after G2G's withdrawal fee: the fee, what was received, and the fee spelled out ("2.99% + €2.99"). */
-export const afterFee = (p: Pick<Payout, 'amount_eur' | 'fee_pct' | 'fee_fixed_eur'>) => {
-  const fee = withdrawalFee(p.amount_eur, p.fee_pct, p.fee_fixed_eur);
-  const parts = [p.fee_pct ? `${p.fee_pct}%` : '', p.fee_fixed_eur ? `€${p.fee_fixed_eur.toFixed(2)}` : ''].filter(Boolean);
-  return { fee, received: (toCents(p.amount_eur) - toCents(fee)) / 100, rule: parts.join(' + ') };
-};
-
-/** Everything about one payout: the G2G fee, what was received, the investments it returned, and per partner
- *  the share of profit (parts), the investments back (back) and what to send in total.
+/** Everything about one payout: the investments it returned, and per partner the share of profit (parts),
+ *  the investments back (back) and what to send in total. No withdrawal fee is counted.
  *  Spelled out per partner: the share before investments (start), less what each returned investment took
  *  from it (cuts: each one split by the period's percentages), is the share of profit, to the cent. */
 export const payoutBreakdown = (p: Payout, expenses: Expense[], periods: SharePeriod[]) => {
   const returned = expenses.filter((x) => x.payout_id === p.id).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   const period = periods.length ? periodAt(periods, p.date) : undefined;
-  const net = afterFee(p);
-  const split = payoutSplit(net.received, returned, period);
+  const split = payoutSplit(p.amount_eur, returned, period);
   const ids = new Set([...Object.keys(split.parts), ...Object.keys(split.back)]);
   const total = Object.fromEntries([...ids].map((id) => [id, (toCents(split.parts[id] ?? 0) + toCents(split.back[id] ?? 0)) / 100]));
   const cuts = returned.map((x) => ({ x, by: sharesOf(x.amount_eur, period) }));
   const start = Object.fromEntries(Object.entries(split.parts).map(([id, v]) => [id, (toCents(v) + sum(cuts, (c) => toCents(c.by[id] ?? 0))) / 100]));
-  return { ...net, ...split, returned, period, total, cuts, start };
+  return { ...split, returned, period, total, cuts, start };
 };

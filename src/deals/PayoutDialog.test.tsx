@@ -29,8 +29,6 @@ beforeEach(() => {
 });
 
 const amount = () => screen.getByLabelText('Amount withdrawn, €');
-const feePct = () => screen.getByLabelText('Fee, %');
-const feeFixed = () => screen.getByLabelText('Fixed fee, €');
 
 test('the preview returns the picked expense and splits the rest by shares', async () => {
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
@@ -59,11 +57,11 @@ test('more than the money on G2G warns but still saves', async () => {
   await userEvent.type(amount(), '500');
   expect(screen.getByText("That's more than the €400.00 on G2G now.")).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(savePayout).toHaveBeenCalledWith({ date: kyivToday(), amount_eur: 500, fee_pct: null, fee_fixed_eur: null, note: '', expense_ids: [] });
+  expect(savePayout).toHaveBeenCalledWith({ date: kyivToday(), amount_eur: 500, note: '', expense_ids: [] });
 });
 
 test('editing a payout shows the expenses it returned as picked', async () => {
-  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V };
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
   data.payouts.push(po1);
   data.expenses[0].payout_id = 'po1';
   render(<PayoutDialog open payout={po1} onClose={() => {}} />);
@@ -104,42 +102,13 @@ test('a double click saves the payout once', async () => {
   expect(savePayout).toHaveBeenCalledTimes(1);
 });
 
-test('the G2G fee comes off the withdrawn amount before the split', async () => {
+test('a payout has no withdrawal fee: the whole amount is split', async () => {
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  expect(screen.queryByLabelText('Fee, %')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Fixed fee, €')).not.toBeInTheDocument();
   await userEvent.type(amount(), '300');
-  await userEvent.type(feePct(), '2,99');
-  await userEvent.type(feeFixed(), '2.99');
-  await userEvent.click(screen.getByRole('checkbox', { name: X1 }));
-  expect(screen.getByText('Fee €11.96 · received €288.04')).toBeInTheDocument();
-  expect(screen.getByText('Max gets €20.00 back · €268.04 split: Vlad €134.02 · Max €67.01 · Bogdan €67.01')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, expense_ids: ['x1'] }));
-});
-
-test("the last payout's fee is filled in for the next one", () => {
-  data.payouts.push({ id: 'po0', date: '2026-12-01', amount_eur: 100, fee_pct: 2.99, fee_fixed_eur: 2.99, note: '', created_by: V });
-  render(<PayoutDialog open payout={null} onClose={() => {}} />);
-  expect(feePct()).toHaveValue('2.99');
-  expect(feeFixed()).toHaveValue('2.99');
-});
-
-test('a fee that eats the whole payout is refused', async () => {
-  render(<PayoutDialog open payout={null} onClose={() => {}} />);
-  await userEvent.type(amount(), '3');
-  await userEvent.type(feeFixed(), '3');
-  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('The fee takes the whole payout.');
-  expect(savePayout).not.toHaveBeenCalled();
-});
-
-test('the picked expenses must fit in what is left after the fee', async () => {
-  render(<PayoutDialog open payout={null} onClose={() => {}} />);
-  await userEvent.type(amount(), '20');
-  await userEvent.type(feePct(), '10');
-  await userEvent.click(screen.getByRole('checkbox', { name: X1 }));
-  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('The expenses you picked add up to more than the payout.');
-  expect(savePayout).not.toHaveBeenCalled();
+  expect(screen.queryByText(/received/)).not.toBeInTheDocument();
+  expect(screen.getByText('€300.00 split: Vlad €150.00 · Max €75.00 · Bogdan €75.00')).toBeInTheDocument();
 });
 
 test('the payout dialog uses no system date field', () => {
@@ -153,14 +122,14 @@ test('a new payout shows what is on G2G now, so Vlad knows how much he can withd
 });
 
 test('use all puts the whole G2G balance into the amount', async () => {
-  data.payouts.push({ id: 'po0', date: '2026-12-11', amount_eur: 112.35, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V });
+  data.payouts.push({ id: 'po0', date: '2026-12-11', amount_eur: 112.35, note: '', created_by: V });
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   await userEvent.click(screen.getByRole('button', { name: 'Use all €287.65' }));
   expect(amount()).toHaveValue('287.65');
 });
 
 test('editing a payout shows what was available for it, its own amount included', () => {
-  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V };
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
   data.payouts.push(po1);
   render(<PayoutDialog open payout={po1} onClose={() => {}} />);
   expect(screen.getByTestId('g2g-now')).toHaveTextContent('Available for this payout€400.00');

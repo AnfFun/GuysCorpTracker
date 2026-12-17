@@ -12,7 +12,9 @@ import { useToast } from '../shell/Toast';
 import { DatePicker } from '../ui/DatePicker';
 import { Dropdown } from '../ui/Dropdown';
 
-export const KIND: Record<ExpenseKind, string> = { sub: 'Subscription', inv: 'Investment', fee: 'G2G payout fee', other: 'Other' };
+export const KIND: Record<ExpenseKind, string> = { sub: 'Subscription', services: 'Services', other: 'Other', fee: 'G2G payout fee' };
+const SHARED_HINT = "A shared cost: it comes off everyone's share right away and goes back to whoever paid in the next payout.";
+const OTHER_HINT = 'Shows as “invested” for whoever paid, and goes back when Vlad picks it in a payout.';
 
 export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expense: Expense | null; onClose: () => void }) {
   const { data, reload } = useData();
@@ -62,14 +64,14 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
     <Dialog open={open} onClose={onClose}>
       <form className="dlg" onSubmit={submit} noValidate>
         <h2>{expense ? 'Edit expense' : 'New expense'}</h2>
-        <p className="hint">Money someone paid from his own pocket. It shows as “+ invested” under his share and is returned when Vlad picks it in a payout.</p>
+        <p className="hint">{kind === 'sub' || kind === 'services' ? SHARED_HINT : OTHER_HINT}</p>
         <label>What for<input autoComplete="off" placeholder="e.g. Bot subscription, January" value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <div className="g2">
           <label>Amount, €<input inputMode="decimal" autoComplete="off" placeholder="24.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
           <DatePicker label="Date" value={date} max={today} clearable={false} onChange={(d) => setDate(d || today)} />
           <Dropdown<ExpenseKind>
             label="Type" value={kind} onChange={setKind}
-            options={[{ value: 'sub', label: 'Subscription' }, { value: 'inv', label: 'Investment' }, { value: 'other', label: 'Other' }, ...(kind === 'fee' ? [{ value: 'fee' as const, label: 'G2G payout fee' }] : [])]}
+            options={[{ value: 'sub', label: KIND.sub }, { value: 'services', label: KIND.services }, { value: 'other', label: KIND.other }, ...(kind === 'fee' ? [{ value: 'fee' as const, label: KIND.fee }] : [])]}
           />
           <Dropdown label="Paid by" value={by} options={people.map((p) => ({ value: p.id, label: p.display_name }))} onChange={setBy} />
         </div>

@@ -3,7 +3,7 @@ import { deletePayout, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { dm, eur, parseNum } from '../lib/format';
-import { g2g, payoutSplit, periodAt, roundEur, toCents, withdrawalFee } from '../lib/money';
+import { g2g, payoutSplit, periodAt, toCents } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
 import type { Payout } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
@@ -11,14 +11,12 @@ import { useToast } from '../shell/Toast';
 import { KIND } from './ExpenseDialog';
 import { DatePicker } from '../ui/DatePicker';
 
-/** Vlad records money withdrawn from G2G with G2G's withdrawal fee, and picks which partners' expenses it returns. */
+/** Vlad records money withdrawn from G2G and picks which partners' expenses it returns. G2G's withdrawal fees are not counted. */
 export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout: Payout | null; onClose: () => void }) {
   const { data, reload } = useData();
   const toast = useToast();
   const today = kyivToday();
   const [amt, setAmt] = useState('');
-  const [pct, setPct] = useState('');
-  const [fixed, setFixed] = useState('');
   const [date, setDate] = useState(today);
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
@@ -28,10 +26,6 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
   useEffect(() => {
     if (!open) return;
     setAmt(payout ? String(payout.amount_eur) : '');
-    // A new payout starts with the fee of the latest one: Vlad usually withdraws the same way.
-    const last = payout ?? [...data.payouts].sort((a, b) => b.date.localeCompare(a.date) || (b.created_at ?? '').localeCompare(a.created_at ?? ''))[0];
-    setPct(last?.fee_pct != null ? String(last.fee_pct) : '');
-    setFixed(last?.fee_fixed_eur != null ? String(last.fee_fixed_eur) : '');
     setDate(payout?.date ?? today);
     setNote(payout?.note ?? '');
     setPicked(payout ? data.expenses.filter((x) => x.payout_id === payout.id).map((x) => x.id) : []);
@@ -48,12 +42,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
   // Money is compared in whole cents: 2.20 + 4.40 is 6.6000000000000005 in floating point.
   const cents = toCents;
   const n = parseNum(amt);
-  const optional = (v: string) => (v.trim() ? roundEur(parseNum(v)) : null);
-  const feePct = optional(pct), feeFixed = optional(fixed);
-  const feeOk = !Number.isNaN(feePct ?? 0) && !Number.isNaN(feeFixed ?? 0);
-  const fee = n > 0 && feeOk ? withdrawalFee(n, feePct, feeFixed) : 0;
-  const received = (cents(n) - cents(fee)) / 100;
-  const split = n > 0 && received > 0 ? payoutSplit(received, chosen, periodAt(data.periods, date)) : null;
+  const split = n > 0 ? payoutSplit(n, chosen, periodAt(data.periods, date)) : null;
   // What Vlad can take out: the G2G balance, plus this payout's own amount when he is editing it.
   const onG2G = (toCents(g2g(data.deals, data.payouts).balance) + toCents(payout?.amount_eur ?? 0)) / 100;
   const preview = split && [
@@ -67,14 +56,12 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     e.preventDefault();
     if (busy) return;
     if (!(n > 0)) return setErr('Enter the amount.');
-    if (!feeOk) return setErr('Enter the fee as a number, or leave it empty.');
     const amount = cents(n) / 100;
-    if (!(received > 0)) return setErr('The fee takes the whole payout.');
-    if (chosen.reduce((s, x) => s + cents(x.amount_eur), 0) > cents(received)) return setErr('The expenses you picked add up to more than the payout.');
+    if (chosen.reduce((s, x) => s + cents(x.amount_eur), 0) > cents(n)) return setErr('The expenses you picked add up to more than the payout.');
     setBusy(true);
     setErr('');
     try {
-      const id = await savePayout({ ...(payout ? { id: payout.id } : {}), date, amount_eur: amount, fee_pct: feePct, fee_fixed_eur: feeFixed, note: note.trim(), expense_ids: chosen.map((x) => x.id) });
+      const id = await savePayout({ ...(payout ? { id: payout.id } : {}), date, amount_eur: amount, note: note.trim(), expense_ids: chosen.map((x) => x.id) });
       await reload();
       onClose();
       if (payout) toast.show(`Payout ${eur(amount)} updated`);
@@ -103,11 +90,8 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
         <div className="g2">
           <label>Amount withdrawn, €<input inputMode="decimal" autoComplete="off" placeholder="300.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
           <DatePicker label="Date" value={date} max={today} clearable={false} onChange={(d) => setDate(d || today)} />
-          <label>Fee, %<input inputMode="decimal" autoComplete="off" placeholder="Optional" value={pct} onChange={(e) => setPct(e.target.value)} /></label>
-          <label>Fixed fee, €<input inputMode="decimal" autoComplete="off" placeholder="Optional" value={fixed} onChange={(e) => setFixed(e.target.value)} /></label>
         </div>
-        <p className="hint">What you take out of G2G, and G2G's fee for the way you withdraw it. An empty fee counts as none.</p>
-        {fee > 0 && <p className="hint">Fee {eur(fee)} · received {eur(received)}</p>}
+        <p className="hint">What you take out of G2G. Its withdrawal fees are not counted: what reaches each of you is what it is.</p>
         {cents(n) > cents(onG2G) && <p className="hint warn">That's more than the {eur(onG2G)} on G2G now.</p>}
         <fieldset className="picks">
           <legend>Return these expenses</legend>

@@ -8,7 +8,7 @@ import { PayoutDetails } from './PayoutDetails';
 let data: AllData = baseData();
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload: vi.fn() }) }));
 
-const po1: Payout = { id: 'po1', date: '2026-12-17', amount_eur: 35.6, fee_pct: null, fee_fixed_eur: null, note: 'Вивід за грудень', created_by: V };
+const po1: Payout = { id: 'po1', date: '2026-12-17', amount_eur: 35.6, note: 'Вивід за грудень', created_by: V };
 
 beforeEach(() => {
   data = baseData();
@@ -40,15 +40,4 @@ test('a payout that returned no investments says so', () => {
   render(<PayoutDetails payout={po1} onClose={() => {}} />);
   expect(row('Max')).toEqual(['Max 25%', '€8.90', ['Share of profit €8.90']]);
   expect(screen.getByText('No investments returned.')).toBeInTheDocument();
-});
-
-test("the split is of what is left after G2G's withdrawal fee", () => {
-  const po2: Payout = { id: 'po2', date: '2026-12-17', amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, note: '', created_by: V };
-  data.payouts = [po2];
-  data.expenses = [{ id: 'x2', date: '2026-12-17', amount_eur: 20, kind: 'sub', note: 'Bot subscription', paid_by: M, payout_id: 'po2', created_by: M }];
-  render(<PayoutDetails payout={po2} onClose={() => {}} />);
-  expect(screen.getByText('€300.00 withdrawn · fee €11.96 (2.99% + €2.99) · €288.04 received')).toBeInTheDocument();
-  expect(row('Vlad')).toEqual(['Vlad 50%', '€134.02', ['Share of profit €144.02', 'Max: Bot subscription −€10.00']]);
-  expect(row('Max')).toEqual(['Max 25%', '€87.01', ['Share of profit €72.01', 'Max: Bot subscription −€5.00', 'Investment back: Bot subscription +€20.00']]);
-  expect(row('Bogdan')).toEqual(['Bogdan 25%', '€67.01', ['Share of profit €72.01', 'Max: Bot subscription −€5.00']]);
 });

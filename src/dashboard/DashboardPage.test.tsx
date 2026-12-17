@@ -17,7 +17,7 @@ beforeEach(() => {
   me = max;
   data = baseData();
   data.deals.push({ id: 'd1', bot_id: PVP, occurred_at: `${today}T10:00:00Z`, gold_qty: 4000, amount_eur: 400, status: 'done', source: 'manual', created_by: V });
-  data.payouts.push({ id: 'po9', date: today, amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, note: 'Вивід за грудень', created_by: V });
+  data.payouts.push({ id: 'po9', date: today, amount_eur: 300, note: 'Вивід за грудень', created_by: V });
   data.expenses.push(
     { id: 'x1', date: '2026-12-12', amount_eur: 20, kind: 'sub', note: 'Bot subscription', paid_by: M, payout_id: 'po9', created_by: M },
     { id: 'x2', date: '2026-12-14', amount_eur: 10, kind: 'other', note: 'VPN', paid_by: B, payout_id: null, created_by: B },
@@ -46,16 +46,16 @@ test('each partner sees his own share', () => {
   expect(screen.getByTestId('dash-trio').textContent).toBe('Your share50%');
 });
 
-test('latest payouts show the G2G fee and what you got from each', () => {
+test('latest payouts show who withdrew how much and what you got from each', () => {
   show();
-  expect(screen.getByText('withdrawn €300.00 · fee €11.96 · Vlad received €288.04')).toBeInTheDocument();
-  expect(screen.getByText('you got €87.01 (share of profit €67.01 + investments €20.00)')).toBeInTheDocument();
+  expect(screen.getByText('Vlad withdrew €300.00')).toBeInTheDocument();
+  expect(screen.getByText('you got €90.00 (share of profit €70.00 + investments €20.00)')).toBeInTheDocument();
 });
 
 test("what you got from a payout depends on who is looking", () => {
   me = vlad;
   show();
-  expect(screen.getByText('you got €134.02 (share of profit €134.02)')).toBeInTheDocument();
+  expect(screen.getByText('you got €140.00 (share of profit €140.00)')).toBeInTheDocument();
 });
 
 test('attention lists bots not logged today and investments waiting to be returned', () => {

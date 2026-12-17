@@ -45,3 +45,18 @@ test('an amount with a half cent is rounded up, as the database would: 1.005 is 
   await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
   expect(saveExpense).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 1.01 }));
 });
+
+test('an expense is a Subscription, Services or Other', async () => {
+  render(<ExpenseDialog open expense={null} onClose={() => {}} />);
+  expect(await optionsOf('Type')).toEqual(['Subscription', 'Services', 'Other']);
+});
+
+test('the hint says how each type of expense is returned', async () => {
+  render(<ExpenseDialog open expense={null} onClose={() => {}} />);
+  const shared = "A shared cost: it comes off everyone's share right away and goes back to whoever paid in the next payout.";
+  expect(screen.getByText(shared)).toBeInTheDocument();
+  await pickOption('Type', 'Services');
+  expect(screen.getByText(shared)).toBeInTheDocument();
+  await pickOption('Type', 'Other');
+  expect(screen.getByText('Shows as “invested” for whoever paid, and goes back when Vlad picks it in a payout.')).toBeInTheDocument();
+});
