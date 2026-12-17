@@ -94,7 +94,7 @@ test('editing a payout shows the expenses it returned as picked', async () => {
   const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
   data.payouts.push(po1);
   data.expenses[0].payout_id = 'po1';
-  data.expenses[1].payout_id = 'po1';
+  data.expenses[1].returns = [{ payout_id: 'po1', amount_eur: 10 }];
   render(<PayoutDialog open payout={po1} onClose={() => {}} />);
   expect(screen.getByRole('checkbox', { name: X2 })).toBeChecked();
   // The subscription it already returned stays with it.
@@ -106,10 +106,54 @@ test('editing a payout shows the expenses it returned as picked', async () => {
 test('editing a payout keeps the subscriptions it returned and takes no waiting one', () => {
   const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
   data.payouts.push(po1);
-  data.expenses[1].payout_id = 'po1';
+  data.expenses[1].returns = [{ payout_id: 'po1', amount_eur: 10 }];
   // The Bot subscription (12 Dec) is still waiting: it goes back with the next new payout, not this one.
   render(<PayoutDialog open payout={po1} onClose={() => {}} />);
   expect(screen.queryByText(/Returned automatically/)).not.toBeInTheDocument();
+});
+
+const pc: Expense = { id: 'x3', date: '2026-12-10', amount_eur: 1000, kind: 'other', note: 'Computer', paid_by: V, payout_id: null, returns: [], created_by: V };
+
+test('ticking an Other expense fills in all that is left of it', async () => {
+  data.expenses = [{ ...pc }];
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.click(screen.getByRole('checkbox', { name: '10 Dec · Vlad · Computer · €1,000.00' }));
+  expect(screen.getByLabelText('Return now: Computer')).toHaveValue('1000');
+});
+
+test('part of an Other expense can be returned', async () => {
+  data.expenses = [{ ...pc }];
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '300');
+  await userEvent.click(screen.getByRole('checkbox', { name: '10 Dec · Vlad · Computer · €1,000.00' }));
+  await userEvent.clear(screen.getByLabelText('Return now: Computer'));
+  await userEvent.type(screen.getByLabelText('Return now: Computer'), '200');
+  expect(screen.getByText('Vlad gets €200.00 back · €100.00 split: Vlad €50.00 · Max €25.00 · Bogdan €25.00')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 300, returns: [{ expense_id: 'x3', amount_eur: 200 }] }));
+});
+
+test('an Other expense partly returned before shows what is left, and more than that is refused', async () => {
+  data.expenses = [{ ...pc, returns: [{ payout_id: 'po0', amount_eur: 200 }] }];
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.type(amount(), '1000');
+  await userEvent.click(screen.getByRole('checkbox', { name: '10 Dec · Vlad · Computer · €800.00' }));
+  expect(screen.getByLabelText('Return now: Computer')).toHaveValue('800');
+  await userEvent.clear(screen.getByLabelText('Return now: Computer'));
+  await userEvent.type(screen.getByLabelText('Return now: Computer'), '900');
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(screen.getByRole('alert')).toHaveTextContent("That's more than the €800.00 left of Computer.");
+  expect(savePayout).not.toHaveBeenCalled();
+});
+
+test('editing a payout fills in what it returned of each Other expense', () => {
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
+  data.payouts.push(po1);
+  data.expenses = [{ ...pc, returns: [{ payout_id: 'po1', amount_eur: 200 }] }];
+  render(<PayoutDialog open payout={po1} onClose={() => {}} />);
+  // Its own part counts as not returned yet, so all of it can be returned again.
+  expect(screen.getByRole('checkbox', { name: '10 Dec · Vlad · Computer · €1,000.00' })).toBeChecked();
+  expect(screen.getByLabelText('Return now: Computer')).toHaveValue('200');
 });
 
 test('with nothing to return the list says so', () => {

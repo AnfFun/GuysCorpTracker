@@ -3,7 +3,7 @@ import { deletePayout, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { dm, eur, parseNum } from '../lib/format';
-import { g2g, isShared, payoutSplit, periodAt, toCents, waitingShared } from '../lib/money';
+import { g2g, isShared, leftEur, payoutSplit, periodAt, roundEur, toCents, waitingShared } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
 import type { Expense, Payout } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
@@ -19,7 +19,8 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
   const [amt, setAmt] = useState('');
   const [date, setDate] = useState(today);
   const [note, setNote] = useState('');
-  const [picked, setPicked] = useState<string[]>([]);
+  // The Other expenses Vlad ticked, each with how much to return of it now, as typed.
+  const [picked, setPicked] = useState<Record<string, string>>({});
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -28,7 +29,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     setAmt(payout ? String(payout.amount_eur) : '');
     setDate(payout?.date ?? today);
     setNote(payout?.note ?? '');
-    setPicked(payout ? data.expenses.filter((x) => x.payout_id === payout.id).map((x) => x.id) : []);
+    setPicked(payout ? Object.fromEntries(data.expenses.flatMap((x) => (x.returns ?? []).filter((r) => r.payout_id === payout.id).map((r) => [x.id, String(r.amount_eur)]))) : {});
     setErr('');
     setBusy(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -36,11 +37,13 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
 
   const people = ordered(data.profiles);
   const byDate = (a: Expense, b: Expense) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
-  // Other spending Vlad can pick: what waits, and what this payout already returns.
-  const waiting = data.expenses
-    .filter((x) => !isShared(x.kind) && (x.payout_id == null || (payout != null && x.payout_id === payout.id)))
-    .sort(byDate);
-  const chosen = waiting.filter((x) => picked.includes(x.id));
+  // Other spending Vlad can pick, with what is left of each; this payout's own part counts as not returned yet.
+  const left = (x: Expense) => leftEur(x, payout?.id);
+  const what = (x: Expense) => x.note || KIND[x.kind];
+  const waiting = data.expenses.filter((x) => !isShared(x.kind) && left(x) > 0).sort(byDate);
+  const typed = (x: Expense) => { const v = parseNum(picked[x.id]); return Number.isNaN(v) ? 0 : roundEur(v); };
+  // What is ticked, at the amount to return now.
+  const chosen = waiting.filter((x) => x.id in picked).map((x) => ({ ...x, amount_eur: typed(x) }));
   // Subscriptions and services go back by themselves: a new payout takes those waiting up to its date; an edited one
   // keeps those it returns (unless it now comes before them), and the ones waiting go to the next payout.
   const auto = (payout
@@ -58,13 +61,18 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     `${eur(split.rest)} split: ` + people.map((p) => `${p.display_name} ${eur(split.parts[p.id] ?? 0)}`).join(' · '),
   ].join(' · ');
 
-  const toggle = (id: string) => setPicked((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  // Ticking fills in all that is left; Vlad can lower it.
+  const toggle = (x: Expense) => setPicked(({ [x.id]: had, ...rest }) => (had !== undefined ? rest : { ...rest, [x.id]: String(left(x)) }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
     if (!(n > 0)) return setErr('Enter the amount.');
     const amount = cents(n) / 100;
+    for (const x of waiting.filter((y) => y.id in picked)) {
+      if (!(typed(x) > 0)) return setErr(`Enter how much to return of ${what(x)}.`);
+      if (cents(typed(x)) > cents(left(x))) return setErr(`That's more than the ${eur(left(x))} left of ${what(x)}.`);
+    }
     const autoC = auto.reduce((s, x) => s + cents(x.amount_eur), 0);
     if (autoC > cents(n)) return setErr(`Subscriptions and services waiting (${eur(autoC / 100)}) add up to more than this payout.`);
     if (autoC + chosen.reduce((s, x) => s + cents(x.amount_eur), 0) > cents(n)) return setErr('The expenses you picked add up to more than the payout.');
@@ -106,10 +114,16 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
         <fieldset className="picks">
           <legend>Return these expenses</legend>
           {waiting.length ? waiting.map((x) => (
-            <label key={x.id}>
-              <input type="checkbox" checked={picked.includes(x.id)} onChange={() => toggle(x.id)} />
-              {`${dm(x.date)} · ${nameOf(data.profiles, x.paid_by)} · ${x.note || KIND[x.kind]} · ${eur(x.amount_eur)}`}
-            </label>
+            <div className="pick" key={x.id}>
+              <label>
+                <input type="checkbox" checked={x.id in picked} onChange={() => toggle(x)} />
+                {`${dm(x.date)} · ${nameOf(data.profiles, x.paid_by)} · ${what(x)} · ${eur(left(x))}`}
+              </label>
+              {x.id in picked && (
+                <input className="ret" aria-label={`Return now: ${what(x)}`} inputMode="decimal" autoComplete="off"
+                  value={picked[x.id]} onChange={(e) => setPicked((s) => ({ ...s, [x.id]: e.target.value }))} />
+              )}
+            </div>
           )) : <p className="mut">Nothing to return.</p>}
         </fieldset>
         {auto.length > 0 && (
