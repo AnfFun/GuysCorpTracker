@@ -96,3 +96,9 @@ test("the three partners' shares of a deal add up to the deal, to the cent", () 
   expect(seen).toEqual([5.05, 2.53, 2.52]);
   expect(Math.round(seen.reduce((s, x) => s + x, 0) * 100)).toBe(1010);
 });
+
+test('latest deals sit beside your share; the income split diagram is only on the deals page', () => {
+  const { container } = show();
+  expect(screen.queryByRole('heading', { name: 'Income split' })).not.toBeInTheDocument();
+  expect(container.querySelector('.hero')).toContainElement(screen.getByRole('heading', { name: 'Latest deals' }));
+});

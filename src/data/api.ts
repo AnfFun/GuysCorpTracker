@@ -34,7 +34,7 @@ const toDeal = (r: any): Deal => ({ ...r, gold_qty: n(r.gold_qty), amount_eur: n
 const toExpense = (r: any): Expense => ({ ...r, amount_eur: n(r.amount_eur), note: r.note ?? '', payout_id: r.payout_id ?? null });
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 const toPayout = (r: any): Payout => ({ ...r, amount_eur: n(r.amount_eur), fee_pct: num(r.fee_pct), fee_fixed_eur: num(r.fee_fixed_eur), note: r.note ?? '' });
-const toProfile = (r: any): Profile => ({ ...r, tax_pct: r.tax_pct == null ? null : n(r.tax_pct) });
+const toProfile = (r: any): Profile => ({ id: r.id, slug: r.slug, display_name: r.display_name, initial: r.initial, is_owner: r.is_owner });
 const toPeriod = (r: any): SharePeriod => ({
   id: r.id,
   starts_on: r.starts_on,
@@ -139,7 +139,7 @@ export async function setShares(parts: { profile_id: string; pct: number }[]): P
   must(await supabase.rpc('set_shares', { parts }));
 }
 
-export async function updateMyProfile(id: string, patch: Partial<Pick<Profile, 'display_name' | 'initial' | 'tax_pct'>>): Promise<void> {
+export async function updateMyProfile(id: string, patch: Partial<Pick<Profile, 'display_name' | 'initial'>>): Promise<void> {
   must(await supabase.from('profiles').update(patch).eq('id', id));
 }
 

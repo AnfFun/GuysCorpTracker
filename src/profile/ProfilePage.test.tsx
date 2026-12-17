@@ -25,20 +25,19 @@ beforeEach(() => {
 
 const page = () => render(<MemoryRouter><ProfilePage /></MemoryRouter>);
 
-test('your own name and tax are editable, email and share are plain text', () => {
+test('your own name is editable, email and share are plain text, and there is no tax field', () => {
   page();
   expect(screen.getByLabelText('Display name')).toHaveValue('Max');
-  expect(screen.getByLabelText('Tax, %')).toHaveValue('5');
+  expect(screen.queryByLabelText('Tax, %')).not.toBeInTheDocument();
+  expect(screen.queryByText(/tax/i)).not.toBeInTheDocument();
   expect(screen.getByText('max@test.local')).toBeInTheDocument();
   expect(screen.getByText('25%')).toBeInTheDocument();
 });
 
-test('saving the profile sends name, initial and tax', async () => {
+test('saving the profile sends only name and initial', async () => {
   page();
-  const tax = screen.getByLabelText('Tax, %');
-  await userEvent.clear(tax);
   await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
-  expect(updateMyProfile).toHaveBeenCalledWith(M, { display_name: 'Max', initial: 'M', tax_pct: null });
+  expect(updateMyProfile).toHaveBeenCalledWith(M, { display_name: 'Max', initial: 'M' });
 });
 
 test('mismatched passwords are caught before sending', async () => {

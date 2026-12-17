@@ -5,7 +5,6 @@ export interface Profile {
   slug: Slug;
   display_name: string;
   initial: string;
-  tax_pct: number | null;
   is_owner: boolean;
 }
 

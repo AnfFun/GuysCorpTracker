@@ -3,7 +3,6 @@ import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { KIND } from '../deals/ExpenseDialog';
-import { NetDiagram } from '../deals/NetDiagram';
 import { PayoutDetails } from '../deals/PayoutDetails';
 import { kyivDateOf, kyivToday } from '../lib/dates';
 import { dm, eur, eurParts, int, shortN } from '../lib/format';
@@ -64,12 +63,25 @@ export function DashboardPage() {
           </dl>
         </div>
         <div className="pn">
-          <div className="ph"><h2>Income split</h2></div>
-          <NetDiagram pulse={0} />
+          <div className="ph"><h2>Latest deals</h2><Link className="lnk" to="/deals">All deals</Link></div>
+          {deals.length ? (
+            <ul className="dep">
+              {deals.map((d) => {
+                const bot = data.bots.find((b) => b.id === d.bot_id);
+                return (
+                  <li key={d.id}>
+                    <span className="sd" style={{ background: bot?.color }} />
+                    <span className="t">{dm(kyivDateOf(d.occurred_at))} · {bot ? shortN(bot.name) : 'Unknown bot'}<small>{d.gold_qty ? `${int(d.gold_qty)}g · ` : ''}entered by {by(d.created_by)}</small></span>
+                    <b><span>{eur(d.amount_eur, true)}</span><small>your share {eur(mine(d))}</small></b>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="empty">No deals yet.</p>}
         </div>
       </div>
 
-      <div className="row3">
+      <div className="row2">
         <div className="pn">
           <div className="ph"><h2>Latest payouts</h2><Link className="lnk" to="/deals">All operations</Link></div>
           {payouts.length ? (
@@ -91,24 +103,6 @@ export function DashboardPage() {
               })}
             </ul>
           ) : <p className="empty">No payouts yet.</p>}
-        </div>
-
-        <div className="pn">
-          <div className="ph"><h2>Latest deals</h2><Link className="lnk" to="/deals">All deals</Link></div>
-          {deals.length ? (
-            <ul className="dep">
-              {deals.map((d) => {
-                const bot = data.bots.find((b) => b.id === d.bot_id);
-                return (
-                  <li key={d.id}>
-                    <span className="sd" style={{ background: bot?.color }} />
-                    <span className="t">{dm(kyivDateOf(d.occurred_at))} · {bot ? shortN(bot.name) : 'Unknown bot'}<small>{d.gold_qty ? `${int(d.gold_qty)}g · ` : ''}entered by {by(d.created_by)}</small></span>
-                    <b><span>{eur(d.amount_eur, true)}</span><small>your share {eur(mine(d))}</small></b>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : <p className="empty">No deals yet.</p>}
         </div>
 
         <div className="pn">

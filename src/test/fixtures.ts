@@ -7,9 +7,9 @@ export const B = '00000000-0000-4000-8000-000000000003';
 export const PVP = '00000000-0000-4000-8000-0000000000b1';
 export const PVE = '00000000-0000-4000-8000-0000000000b2';
 
-export const vlad: Profile = { id: V, slug: 'vlad', display_name: 'Vlad', initial: 'V', tax_pct: null, is_owner: true };
-export const max: Profile = { id: M, slug: 'max', display_name: 'Max', initial: 'M', tax_pct: 5, is_owner: false };
-export const bogdan: Profile = { id: B, slug: 'bogdan', display_name: 'Bogdan', initial: 'B', tax_pct: null, is_owner: false };
+export const vlad: Profile = { id: V, slug: 'vlad', display_name: 'Vlad', initial: 'V', is_owner: true };
+export const max: Profile = { id: M, slug: 'max', display_name: 'Max', initial: 'M', is_owner: false };
+export const bogdan: Profile = { id: B, slug: 'bogdan', display_name: 'Bogdan', initial: 'B', is_owner: false };
 
 export const baseData = (): AllData => ({
   profiles: [bogdan, max, vlad],

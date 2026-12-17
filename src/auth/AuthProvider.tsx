@@ -21,7 +21,7 @@ const Ctx = createContext<AuthState | null>(null);
 async function fetchProfile(id: string): Promise<Profile | null> {
   const { data, error } = await supabase.from('profiles').select('*').eq('id', id).maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? { ...data, tax_pct: data.tax_pct == null ? null : Number(data.tax_pct) } : null;
+  return data ? { id: data.id, slug: data.slug, display_name: data.display_name, initial: data.initial, is_owner: data.is_owner } : null;
 }
 
 type Loaded = { uid: string; profile: Profile | null; error: string | null };

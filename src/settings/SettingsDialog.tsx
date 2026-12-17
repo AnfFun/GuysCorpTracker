@@ -84,7 +84,6 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
             {earlier.map((p) => <li key={p.id}>From {dmy(p.starts_on)}: {line(p.parts)}</li>)}
           </ul>
         )}
-        <p className="hint">Your tax is on your profile page{me ? ` (${me.display_name})` : ''}.</p>
         <p className="err" role="alert">{err}</p>
         <div className="acts">
           {canEdit ? (
