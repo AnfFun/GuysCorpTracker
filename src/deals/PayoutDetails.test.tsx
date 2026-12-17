@@ -41,3 +41,12 @@ test('a payout that returned no investments says so', () => {
   expect(row('Max')).toEqual(['Max 25%', '€8.90', ['Share of profit €8.90']]);
   expect(screen.getByText('No investments returned.')).toBeInTheDocument();
 });
+
+test('a payout that returns part of an Other expense counts only that part', () => {
+  const po3: Payout = { id: 'po3', date: '2026-12-17', amount_eur: 300, note: '', created_by: V };
+  data.payouts = [po3];
+  data.expenses = [{ id: 'x3', date: '2026-12-10', amount_eur: 1000, kind: 'other', note: 'Computer', paid_by: V, payout_id: null, returns: [{ payout_id: 'po3', amount_eur: 200 }], created_by: V }];
+  render(<PayoutDetails payout={po3} onClose={() => {}} />);
+  expect(row('Vlad')).toEqual(['Vlad 50%', '€250.00', ['Share of profit €150.00', 'Vlad: Computer −€100.00', 'Investment back: Computer +€200.00']]);
+  expect(row('Max')).toEqual(['Max 25%', '€25.00', ['Share of profit €75.00', 'Vlad: Computer −€50.00']]);
+});

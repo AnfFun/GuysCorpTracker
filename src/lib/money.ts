@@ -55,8 +55,14 @@ export const paidBy = (expenses: Expense[]): Record<string, number> => {
   return Object.fromEntries(Object.entries(cents).map(([id, c]) => [id, c / 100]));
 };
 
-/** Other spending each partner paid from their own pocket and has not had back yet. */
-export const invested = (expenses: Expense[]): Record<string, number> => paidBy(expenses.filter((x) => x.payout_id == null && !isShared(x.kind)));
+/** What is left to return of an Other expense: its amount less what payouts returned of it, leaving out the part
+ *  `exceptPayoutId` returns (so a payout being edited can return its own part again). */
+export const leftEur = (x: Expense, exceptPayoutId?: string): number =>
+  (toCents(x.amount_eur) - sum((x.returns ?? []).filter((r) => r.payout_id !== exceptPayoutId), (r) => toCents(r.amount_eur))) / 100;
+
+/** Other spending each partner paid from their own pocket and has not had back yet: what is left of it. */
+export const invested = (expenses: Expense[]): Record<string, number> =>
+  paidBy(expenses.filter((x) => !isShared(x.kind)).map((x) => ({ ...x, amount_eur: leftEur(x) })).filter((x) => x.amount_eur > 0));
 
 const byDate = (a: Expense, b: Expense) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
 
@@ -105,7 +111,11 @@ export const payoutSplit = (amount: number, returned: Expense[], period: SharePe
  *  Spelled out per partner: the share before investments (start), less what each returned investment took
  *  from it (cuts: each one split by the period's percentages), is the share of profit, to the cent. */
 export const payoutBreakdown = (p: Payout, expenses: Expense[], periods: SharePeriod[]) => {
-  const returned = expenses.filter((x) => x.payout_id === p.id).sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  // The subscriptions and services it returned, whole, and of each Other expense the part it returned.
+  const returned = [
+    ...expenses.filter((x) => isShared(x.kind) && x.payout_id === p.id),
+    ...expenses.flatMap((x) => (isShared(x.kind) ? [] : (x.returns ?? []).filter((r) => r.payout_id === p.id).map((r) => ({ ...x, amount_eur: r.amount_eur })))),
+  ].sort(byDate);
   const period = periods.length ? periodAt(periods, p.date) : undefined;
   const split = payoutSplit(p.amount_eur, returned, period);
   const ids = new Set([...Object.keys(split.parts), ...Object.keys(split.back)]);

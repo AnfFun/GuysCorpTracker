@@ -4,7 +4,7 @@ import { deletePayout, deleteRow, restoreRow, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf } from '../lib/dates';
 import { dm, eur, int, whereN } from '../lib/format';
-import { doneDeals, g2g, isShared, sumEur } from '../lib/money';
+import { doneDeals, g2g, isShared, leftEur, payoutBreakdown, sumEur, toCents } from '../lib/money';
 import { inRange, type Range } from '../lib/period';
 import { nameOf } from '../lib/people';
 import type { Deal, Expense, Payout } from '../lib/types';
@@ -52,15 +52,22 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
       sub: `final amount after commission · entered by ${by(d.created_by)}`,
     })),
     ...data.expenses.map((x): Row => {
-      const p = data.payouts.find((q) => q.id === x.payout_id);
+      // The payouts that returned it: a subscription or service whole, Other spending a part at a time.
+      const ps = data.payouts.filter((q) => q.id === x.payout_id || (x.returns ?? []).some((r) => r.payout_id === q.id))
+        .sort((a, b) => a.date.localeCompare(b.date));
+      const left = isShared(x.kind) ? (x.payout_id ? 0 : x.amount_eur) : leftEur(x);
+      const status = ps.length && left <= 0 ? `returned in payout${ps.length > 1 ? 's' : ''} of ${ps.map((q) => dm(q.date)).join(', ')}`
+        : isShared(x.kind) ? `shared, paid by ${by(x.paid_by)}, returned in the next payout`
+          : ps.length ? `${eur((toCents(x.amount_eur) - toCents(left)) / 100)} of ${eur(x.amount_eur)} returned, ${eur(left)} to return`
+            : `invested by ${by(x.paid_by)}, to return`;
       return {
         key: x.id, date: x.date, at: x.created_at ?? '', kind: 'expense', amount: x.amount_eur, expense: x,
         text: `${what(x)} (${by(x.paid_by)})`,
-        sub: `${p ? `returned in payout of ${dm(p.date)}` : isShared(x.kind) ? `shared, paid by ${by(x.paid_by)}, returned in the next payout` : `invested by ${by(x.paid_by)}, to return`} · ${KIND[x.kind]} · entered by ${by(x.created_by)}`,
+        sub: `${status} · ${KIND[x.kind]} · entered by ${by(x.created_by)}`,
       };
     }),
     ...data.payouts.map((p): Row => {
-      const back = data.expenses.filter((x) => x.payout_id === p.id);
+      const back = payoutBreakdown(p, data.expenses, data.periods).returned;
       return {
         key: p.id, date: p.date, at: p.created_at ?? '', kind: 'payout', amount: -p.amount_eur, payout: p,
         text: 'Payout' + (p.note ? ` · ${p.note}` : ''),
@@ -130,7 +137,7 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
                 <td>
                   <div className="act">
                     {o.deal && <button type="button" aria-label="Edit deal" onClick={() => onEditDeal(o.deal!)}><Icon name="edit" size={18} /></button>}
-                    {o.expense && o.expense.payout_id == null && (
+                    {o.expense && o.expense.payout_id == null && !o.expense.returns?.length && (
                       <>
                         <button type="button" aria-label="Edit expense" onClick={() => setDlg({ open: true, expense: o.expense! })}><Icon name="edit" size={18} /></button>
                         <button type="button" aria-label="Delete expense" onClick={() => void remove(o.expense!)}><Icon name="del" size={18} /></button>

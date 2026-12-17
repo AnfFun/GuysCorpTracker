@@ -48,6 +48,21 @@ test('a subscription waiting says it goes back by itself; Other spending waits t
   expect(screen.getByText('invested by Bogdan, to return · Other · entered by Max')).toBeInTheDocument();
 });
 
+test('an Other expense returned in part says how much is left and cannot be changed; returned in full, which payout', () => {
+  data.payouts.push({ id: 'po1', date: '2026-12-14', amount_eur: 300, note: '', created_by: V });
+  data.expenses = [
+    { id: 'x3', date: '2026-12-10', amount_eur: 1000, kind: 'other', note: 'Computer', paid_by: V, payout_id: null, returns: [{ payout_id: 'po1', amount_eur: 200 }], created_by: V },
+    { id: 'x4', date: '2026-12-11', amount_eur: 10, kind: 'other', note: 'VPN', paid_by: B, payout_id: null, returns: [{ payout_id: 'po1', amount_eur: 10 }], created_by: B },
+  ];
+  render(<Operations onEditDeal={() => {}} />);
+  const row = screen.getByText('Computer (Vlad)').closest('tr')!;
+  expect(row).toHaveTextContent('€200.00 of €1,000.00 returned, €800.00 to return · Other · entered by Vlad');
+  expect(within(row).queryByRole('button', { name: 'Edit expense' })).not.toBeInTheDocument();
+  expect(within(row).queryByRole('button', { name: 'Delete expense' })).not.toBeInTheDocument();
+  expect(screen.getByText('VPN (Bogdan)').closest('tr')).toHaveTextContent('returned in payout of 14 Dec · Other');
+  expect(screen.getByText('returned: Vlad · Computer €200.00, Bogdan · VPN €10.00 · entered by Vlad')).toBeInTheDocument();
+});
+
 test('only the owner sees Add payout', () => {
   me = max;
   const { unmount } = render(<Operations onEditDeal={() => {}} />);

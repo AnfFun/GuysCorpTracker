@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { currentPeriod, earn, farmTotals, g2g, g2gShares, invested, isShared, payoutBreakdown, payoutSplit, sharesOf, waitingShared } from './money';
+import { currentPeriod, earn, farmTotals, g2g, g2gShares, invested, isShared, leftEur, payoutBreakdown, payoutSplit, sharesOf, waitingShared } from './money';
 import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const V = 'id-vlad', M = 'id-max', B = 'id-bogdan';
@@ -12,11 +12,13 @@ const deal = (date: string, qty: number, amt: number, status: Deal['status'] = '
   status, source: 'manual', created_by: V,
 });
 /** Other spending someone paid from their own pocket: it waits until Vlad picks it in a payout. */
+/** `payout_id`, when given, is the payout that returned all of it. */
 const exp = (date: string, amt: number, paid_by = M, payout_id: string | null = null): Expense => ({
-  id: 'x' + n++, date, amount_eur: amt, kind: 'other', note: '', paid_by, payout_id, created_by: M,
+  id: 'x' + n++, date, amount_eur: amt, kind: 'other', note: '', paid_by, payout_id: null,
+  returns: payout_id ? [{ payout_id, amount_eur: amt }] : [], created_by: M,
 });
 /** A subscription: a shared cost, counted in everyone's share at once. */
-const sub = (date: string, amt: number, paid_by = M, payout_id: string | null = null): Expense => ({ ...exp(date, amt, paid_by, payout_id), kind: 'sub' });
+const sub = (date: string, amt: number, paid_by = M, payout_id: string | null = null): Expense => ({ ...exp(date, amt, paid_by), kind: 'sub', payout_id });
 const payout = (date: string, amt: number): Payout => ({ id: 'po' + n++, date, amount_eur: amt, note: '', created_by: V });
 const entry = (bot: string, date: string, gph: number, hrs: number): FarmEntry => ({
   id: 'f' + n++, bot_id: bot, date, gold_per_hour: gph, hours: hrs, note: '', created_by: M, updated_by: null,
@@ -98,6 +100,21 @@ test('a payout returns the subscriptions and services waiting up to its date, ol
 
 test('a payout gives a returned subscription back to whoever paid', () => {
   expect(payoutSplit(100, [sub('2026-12-12', 6, M, 'po1')], p1)).toEqual({ back: { [M]: 6 }, rest: 94, parts: { [V]: 47, [M]: 23.5, [B]: 23.5 } });
+});
+
+test('what is left of an Other expense is its amount less what payouts returned of it', () => {
+  const pc: Expense = { ...exp('2026-12-10', 1000, V), returns: [{ payout_id: 'po1', amount_eur: 200 }] };
+  expect(leftEur(pc)).toBe(800);
+  expect(leftEur(pc, 'po1')).toBe(1000);
+  expect(invested([pc])).toEqual({ [V]: 800 });
+});
+
+test('a payout that returns part of an Other expense splits only that part', () => {
+  const pc: Expense = { ...exp('2026-12-10', 1000, V), note: 'Computer', returns: [{ payout_id: 'po1', amount_eur: 200 }] };
+  const r = payoutBreakdown({ id: 'po1', date: '2026-12-17', amount_eur: 300, note: '', created_by: V }, [pc], [p1]);
+  expect(r).toMatchObject({ back: { [V]: 200 }, parts: { [V]: 50, [M]: 25, [B]: 25 } });
+  expect(r.total).toEqual({ [V]: 250, [M]: 25, [B]: 25 });
+  expect(r.returned.map((x) => x.amount_eur)).toEqual([200]);
 });
 
 test('shares are rounded to cents and add up to the amount exactly', () => {

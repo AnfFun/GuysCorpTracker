@@ -84,6 +84,14 @@ test('attention lists bots not logged today and investments waiting to be return
   expect(screen.queryByText(/WoW subscription .* waits to be returned/)).not.toBeInTheDocument();
 });
 
+test('an Other expense returned in part shows what is left, as Invested and in Attention', () => {
+  me = bogdan;
+  data.expenses[1].returns = [{ payout_id: 'po9', amount_eur: 4 }];
+  show();
+  expect(screen.getByTestId('my-invested')).toHaveTextContent('€6.00');
+  expect(screen.getByText('Bogdan · VPN €6.00 waits to be returned')).toBeInTheDocument();
+});
+
 test('latest deals show what each brought in', () => {
   show();
   expect(screen.getByText('+€400.00')).toBeInTheDocument();

@@ -6,7 +6,7 @@ import { KIND } from '../deals/ExpenseDialog';
 import { PayoutDetails } from '../deals/PayoutDetails';
 import { kyivDateOf, kyivToday } from '../lib/dates';
 import { dm, eur, eurParts, int, shortN } from '../lib/format';
-import { currentPeriod, doneDeals, g2g, g2gShares, invested, isShared, payoutBreakdown, periodAt, sharesOf } from '../lib/money';
+import { currentPeriod, doneDeals, g2g, g2gShares, invested, isShared, leftEur, payoutBreakdown, periodAt, sharesOf } from '../lib/money';
 import { nameOf } from '../lib/people';
 import type { Deal, Payout } from '../lib/types';
 import { Icon } from '../ui/Icon';
@@ -48,7 +48,7 @@ export function DashboardPage() {
   const deals = [...doneDeals(data.deals)].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)).slice(0, LATEST);
   const idle = data.bots.filter((b) => !b.archived_at && !data.farm.some((e) => e.bot_id === b.id && e.date === today));
   const waiting = data.expenses
-    .filter((x) => x.payout_id == null && !isShared(x.kind))
+    .filter((x) => !isShared(x.kind) && leftEur(x) > 0)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 
   return (
@@ -123,7 +123,7 @@ export function DashboardPage() {
                 <li key={b.id}><Icon name="warn" size={20} /><div><b>{`${shortN(b.name)}: not logged today`}</b><Link className="lnk" to="/farm">Log it</Link></div></li>
               ))}
               {waiting.map((x) => (
-                <li key={x.id}><Icon name="warn" size={20} /><div><b>{`${by(x.paid_by)} · ${x.note || KIND[x.kind]} ${eur(x.amount_eur)} waits to be returned`}</b></div></li>
+                <li key={x.id}><Icon name="warn" size={20} /><div><b>{`${by(x.paid_by)} · ${x.note || KIND[x.kind]} ${eur(leftEur(x))} waits to be returned`}</b></div></li>
               ))}
             </ul>
           ) : <p className="empty">All clear.</p>}
