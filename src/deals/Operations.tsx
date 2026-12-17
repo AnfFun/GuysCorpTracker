@@ -107,7 +107,7 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
         <h2>Operations</h2>
         <div className="btns">
           <button className="btn sm" type="button" onClick={() => setDlg({ open: true, expense: null })}>Add expense</button>
-          {owner && <button className="btn sm" type="button" onClick={() => setPdlg({ open: true, payout: null })}>Add payout</button>}
+          {owner && <button className="btn sm pri" type="button" onClick={() => setPdlg({ open: true, payout: null })}>Add payout</button>}
         </div>
       </div>
       <p className="hint" style={{ margin: '-6px 0 4px' }}>Income is each deal’s final amount after commission. Money someone paid from his own pocket is returned to him when Vlad picks it in a payout; the rest of each payout is split by shares.</p>

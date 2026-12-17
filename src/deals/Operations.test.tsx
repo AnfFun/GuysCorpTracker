@@ -49,7 +49,7 @@ test('only the owner sees Add payout', () => {
   unmount();
   me = vlad;
   render(<Operations onEditDeal={() => {}} />);
-  expect(screen.getByRole('button', { name: 'Add payout' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Add payout' })).toHaveClass('pri');
 });
 
 test('a returned expense says which payout returned it and cannot be edited', () => {

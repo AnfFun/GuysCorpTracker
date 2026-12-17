@@ -46,7 +46,14 @@ tr.clk:hover td{background:var(--panel2)}
 .payto small{grid-column:1 / -1;color:var(--mut);font-size:13px}
 /* Period filter: a select, plus a month or from–to dates when picked. */
 .period{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:end}
-.pstats{margin:0}
+/* Period totals: equal columns across the whole panel, each centred. */
+.pstats{margin:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+.pstats div,.pstats div:first-child{padding:14px 12px 0;text-align:center}
+.pstats div:first-child{box-shadow:none}
+.pstats div:nth-child(3){padding:14px 12px 0;box-shadow:-1px 0 0 var(--line)}
+/* A panel title sits level with the period button next to it (the button has its label above it). */
+.ph:has(.period){align-items:flex-end;flex-wrap:wrap;gap:12px 16px}
+.ph:has(.period) h2{padding-bottom:13px}
 .bymonth tbody tr{cursor:pointer}
 /* The site's own dropdown, month picker and calendar (instead of the system select and date fields). */
 .dd{position:relative;display:grid;gap:6px}

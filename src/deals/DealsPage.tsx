@@ -59,7 +59,7 @@ export function DealsPage() {
       </div>
 
       <Operations onEditDeal={edit} range={range} />
-      <DealsTable onEdit={edit} range={range} />
+      <DealsTable onEdit={edit} />
       <DealsByMonth onPick={pickMonth} />
       <DealDialog open={dlg.open} deal={dlg.deal} onClose={() => setDlg({ open: false, deal: null })} onSaved={() => setPulse((n) => n + 1)} />
     </section>
