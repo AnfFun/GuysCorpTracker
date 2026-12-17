@@ -3,20 +3,24 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { AllData } from '../data/api';
 import { kyivToday } from '../lib/dates';
+import { monthLabel, periodRange } from '../lib/period';
 import type { Profile } from '../lib/types';
 import { B, M, PVP, V, baseData, max, vlad } from '../test/fixtures';
 import { DashboardPage } from './DashboardPage';
 
 let data: AllData = baseData();
 let me: Profile = max;
+const today = kyivToday();
+const MON = monthLabel(today.slice(0, 7)).slice(0, 3);
+const lastMonthDay = periodRange({ kind: 'last-month' }, today).from!.slice(0, 8) + '15';
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload: vi.fn() }) }));
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me }) }));
 
 beforeEach(() => {
   me = max;
   data = baseData();
-  data.deals.push({ id: 'd1', bot_id: PVP, occurred_at: '2026-12-16T10:00:00Z', gold_qty: 4000, amount_eur: 400, status: 'done', source: 'manual', created_by: V });
-  data.payouts.push({ id: 'po9', date: '2026-12-17', amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, note: 'Вивід за грудень', created_by: V });
+  data.deals.push({ id: 'd1', bot_id: PVP, occurred_at: `${today}T10:00:00Z`, gold_qty: 4000, amount_eur: 400, status: 'done', source: 'manual', created_by: V });
+  data.payouts.push({ id: 'po9', date: today, amount_eur: 300, fee_pct: 2.99, fee_fixed_eur: 2.99, note: 'Вивід за грудень', created_by: V });
   data.expenses.push(
     { id: 'x1', date: '2026-12-12', amount_eur: 20, kind: 'sub', note: 'Bot subscription', paid_by: M, payout_id: 'po9', created_by: M },
     { id: 'x2', date: '2026-12-14', amount_eur: 10, kind: 'other', note: 'VPN', paid_by: B, payout_id: null, created_by: B },
@@ -33,7 +37,7 @@ test('the dashboard leads with your share of the money on G2G now and what you i
   show();
   expect(screen.getByTestId('my-share')).toHaveTextContent('€25.00');
   expect(screen.getByText('+ €6.00 invested, waiting to be returned')).toBeInTheDocument();
-  expect(screen.getByTestId('dash-trio')).toHaveTextContent('G2G now€100.00Your share25%Income€400.00Paid out€300.00');
+  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`G2G now€100.00Your share25%Income, ${MON}€400.00Paid out, ${MON}€300.00`);
 });
 
 test('each partner sees his own share', () => {
@@ -66,4 +70,11 @@ test('attention lists bots not logged today and investments waiting to be return
 test('latest deals show what each brought in', () => {
   show();
   expect(screen.getByText('+€400.00')).toBeInTheDocument();
+});
+
+test('income and paid out count this month only; G2G now is the whole balance', () => {
+  data.deals.push({ id: 'old', bot_id: PVP, occurred_at: `${lastMonthDay}T10:00:00Z`, gold_qty: 1000, amount_eur: 100, status: 'done', source: 'manual', created_by: V });
+  data.payouts.push({ id: 'oldp', date: lastMonthDay, amount_eur: 50, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V });
+  show();
+  expect(screen.getByTestId('dash-trio')).toHaveTextContent(`G2G now€150.00Your share25%Income, ${MON}€400.00Paid out, ${MON}€300.00`);
 });

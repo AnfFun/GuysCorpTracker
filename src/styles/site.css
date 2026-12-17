@@ -82,3 +82,5 @@ tr.clk:hover td{background:var(--panel2)}
 .months button[aria-pressed=true],.days button[aria-pressed=true]{background:var(--red);color:#fff6f4}
 .months button:disabled,.days button:disabled{color:var(--dim);cursor:default}
 .calclear{margin-top:8px}
+/* Dashboard totals: labels such as "Paid out, Dec" stay on one line so the figures line up. */
+[data-testid=dash-trio] dt{white-space:nowrap}
