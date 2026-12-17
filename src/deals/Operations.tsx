@@ -4,7 +4,7 @@ import { deletePayout, deleteRow, restoreRow, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf } from '../lib/dates';
 import { dm, eur, int, whereN } from '../lib/format';
-import { doneDeals, g2g, sumEur } from '../lib/money';
+import { doneDeals, g2g, isShared, sumEur } from '../lib/money';
 import { inRange, type Range } from '../lib/period';
 import { nameOf } from '../lib/people';
 import type { Deal, Expense, Payout } from '../lib/types';
@@ -56,7 +56,7 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
       return {
         key: x.id, date: x.date, at: x.created_at ?? '', kind: 'expense', amount: x.amount_eur, expense: x,
         text: `${what(x)} (${by(x.paid_by)})`,
-        sub: `${p ? `returned in payout of ${dm(p.date)}` : `invested by ${by(x.paid_by)}, to return`} · ${KIND[x.kind]} · entered by ${by(x.created_by)}`,
+        sub: `${p ? `returned in payout of ${dm(p.date)}` : isShared(x.kind) ? `shared, paid by ${by(x.paid_by)}, returned in the next payout` : `invested by ${by(x.paid_by)}, to return`} · ${KIND[x.kind]} · entered by ${by(x.created_by)}`,
       };
     }),
     ...data.payouts.map((p): Row => {
@@ -109,7 +109,7 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
           {owner && <button className="btn sm pri" type="button" onClick={() => setPdlg({ open: true, payout: null })}>Add payout</button>}
         </div>
       </div>
-      <p className="hint" style={{ margin: '-6px 0 4px' }}>Income is each deal’s final amount after commission. Money someone paid from his own pocket is returned to him when Vlad picks it in a payout; the rest of each payout is split by shares.</p>
+      <p className="hint" style={{ margin: '-6px 0 4px' }}>Income is each deal’s final amount after commission. Subscriptions and services go back to whoever paid in the next payout; Other spending goes back when Vlad picks it. The rest of each payout is split by shares.</p>
       <dl className="trio" data-testid="op-sum" style={{ margin: '0 0 18px' }}>
         <div><dt>Income</dt><dd>{eur(income)}</dd></div>
         <div><dt>Paid out</dt><dd>{eur(paidOut)}</dd></div>

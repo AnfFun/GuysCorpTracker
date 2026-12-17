@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { currentPeriod, earn, farmTotals, g2g, invested, payoutBreakdown, payoutSplit, sharesOf } from './money';
+import { currentPeriod, earn, farmTotals, g2g, g2gShares, invested, isShared, payoutBreakdown, payoutSplit, sharesOf } from './money';
 import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
 
 const V = 'id-vlad', M = 'id-max', B = 'id-bogdan';
@@ -11,9 +11,12 @@ const deal = (date: string, qty: number, amt: number, status: Deal['status'] = '
   id: 'd' + n++, bot_id: 'pvp', occurred_at: `${date}T10:00:00Z`, gold_qty: qty, amount_eur: amt,
   status, source: 'manual', created_by: V,
 });
+/** Other spending someone paid from their own pocket: it waits until Vlad picks it in a payout. */
 const exp = (date: string, amt: number, paid_by = M, payout_id: string | null = null): Expense => ({
-  id: 'x' + n++, date, amount_eur: amt, kind: 'sub', note: '', paid_by, payout_id, created_by: M,
+  id: 'x' + n++, date, amount_eur: amt, kind: 'other', note: '', paid_by, payout_id, created_by: M,
 });
+/** A subscription: a shared cost, counted in everyone's share at once. */
+const sub = (date: string, amt: number, paid_by = M, payout_id: string | null = null): Expense => ({ ...exp(date, amt, paid_by, payout_id), kind: 'sub' });
 const payout = (date: string, amt: number): Payout => ({ id: 'po' + n++, date, amount_eur: amt, note: '', created_by: V });
 const entry = (bot: string, date: string, gph: number, hrs: number): FarmEntry => ({
   id: 'f' + n++, bot_id: bot, date, gold_per_hour: gph, hours: hrs, note: '', created_by: M, updated_by: null,
@@ -65,6 +68,30 @@ test("after that payout the spec example shows 50/25/25 and Bogdan's +10", () =>
   const { balance } = g2g([deal('2026-12-12', 0, 400)], [payout('2026-12-17', 300)]);
   expect(sharesOf(balance, p1)).toEqual({ [V]: 50, [M]: 25, [B]: 25 });
   expect(invested([exp('2026-12-12', 20, M, 'po1'), exp('2026-12-14', 10, B)])).toEqual({ [B]: 10 });
+});
+
+test('subscriptions and services are shared costs; Other and the old G2G payout fee are not', () => {
+  expect(['sub', 'services', 'other', 'fee'].map((k) => isShared(k as Expense['kind']))).toEqual([true, true, false, false]);
+});
+
+test("a subscription waiting comes off everyone's share at once and goes to whoever paid; Other stays invested", () => {
+  const xs = [sub('2026-12-12', 6), exp('2026-12-14', 10, B)];
+  expect(g2gShares(100, xs, p1)).toEqual({ [V]: 47, [M]: 29.5, [B]: 23.5 });
+  expect(invested(xs)).toEqual({ [B]: 10 });
+});
+
+test('with less on G2G than the subscriptions waiting, a share can be below zero', () => {
+  expect(g2gShares(0, [sub('2026-12-12', 6)], p1)).toEqual({ [V]: -3, [M]: 4.5, [B]: -1.5 });
+});
+
+test('a returned subscription no longer changes the shares or what is invested', () => {
+  const xs = [sub('2026-12-12', 6, M, 'po1')];
+  expect(g2gShares(100, xs, p1)).toEqual({ [V]: 50, [M]: 25, [B]: 25 });
+  expect(invested(xs)).toEqual({});
+});
+
+test('a payout gives a returned subscription back to whoever paid', () => {
+  expect(payoutSplit(100, [sub('2026-12-12', 6, M, 'po1')], p1)).toEqual({ back: { [M]: 6 }, rest: 94, parts: { [V]: 47, [M]: 23.5, [B]: 23.5 } });
 });
 
 test('shares are rounded to cents and add up to the amount exactly', () => {

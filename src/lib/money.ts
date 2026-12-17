@@ -1,4 +1,4 @@
-import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
+import type { Deal, Expense, ExpenseKind, FarmEntry, Payout, SharePeriod } from './types';
 
 const sum = <T>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0);
 
@@ -44,11 +44,28 @@ export const g2g = (deals: Deal[], payouts: Payout[]): { income: number; paidOut
   return { income, paidOut, balance: (toCents(income) - toCents(paidOut)) / 100 };
 };
 
-/** What each partner paid from his own pocket and has not had back yet. */
-export const invested = (expenses: Expense[]): Record<string, number> => {
+/** Subscriptions and services are shared costs: they count in everyone's share at once, and the next payout returns
+ *  them to whoever paid by itself. Other spending (and the old G2G payout fee) waits until Vlad picks it. */
+export const isShared = (kind: ExpenseKind): boolean => kind === 'sub' || kind === 'services';
+
+/** What each partner paid for these expenses, in all. */
+export const paidBy = (expenses: Expense[]): Record<string, number> => {
   const cents: Record<string, number> = {};
-  for (const x of expenses) if (x.payout_id == null && x.paid_by) cents[x.paid_by] = (cents[x.paid_by] || 0) + toCents(x.amount_eur);
+  for (const x of expenses) if (x.paid_by) cents[x.paid_by] = (cents[x.paid_by] || 0) + toCents(x.amount_eur);
   return Object.fromEntries(Object.entries(cents).map(([id, c]) => [id, c / 100]));
+};
+
+/** Other spending each partner paid from their own pocket and has not had back yet. */
+export const invested = (expenses: Expense[]): Record<string, number> => paidBy(expenses.filter((x) => x.payout_id == null && !isShared(x.kind)));
+
+/** Each partner's part of the money on G2G now: the balance less the subscriptions and services waiting, split by
+ *  the period, plus the ones they paid themselves. Below zero when G2G holds less than what is waiting. */
+export const g2gShares = (balance: number, expenses: Expense[], period: SharePeriod | undefined): Record<string, number> => {
+  const waiting = expenses.filter((x) => x.payout_id == null && isShared(x.kind));
+  const parts = sharesOf((toCents(balance) - sum(waiting, (x) => toCents(x.amount_eur))) / 100, period);
+  const back = paidBy(waiting);
+  const ids = new Set([...Object.keys(parts), ...Object.keys(back)]);
+  return Object.fromEntries([...ids].map((id) => [id, (toCents(parts[id] ?? 0) + toCents(back[id] ?? 0)) / 100]));
 };
 
 /** An amount split by a share period's percentages, in whole cents that add up to the amount exactly.
@@ -72,7 +89,7 @@ export const sharesOf = (amount: number, period: SharePeriod | undefined): Recor
 
 /** A payout: the picked expenses go back to whoever paid them, the rest is split by shares. */
 export const payoutSplit = (amount: number, returned: Expense[], period: SharePeriod | undefined) => {
-  const back = invested(returned.map((x) => ({ ...x, payout_id: null })));
+  const back = paidBy(returned);
   const rest = (toCents(amount) - sum(returned, (x) => toCents(x.amount_eur))) / 100;
   return { back, rest, parts: sharesOf(rest, period) };
 };

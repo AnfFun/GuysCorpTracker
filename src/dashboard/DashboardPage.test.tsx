@@ -30,20 +30,37 @@ beforeEach(() => {
 
 const show = () => render(<MemoryRouter><DashboardPage /></MemoryRouter>);
 
-test('the dashboard leads with your share of the money on G2G now and what you invested', () => {
+test('your share already counts the subscriptions waiting: Max paid the €6 one, so it comes back on his share', () => {
   show();
-  expect(screen.getByTestId('my-share')).toHaveTextContent('€25.00');
-  expect(screen.getByText('+ €6.00 invested, waiting to be returned')).toBeInTheDocument();
+  // €100 on G2G less the €6 subscription is €94, a quarter is €23.50, plus the €6 Max paid.
+  expect(screen.getByTestId('my-share')).toHaveTextContent('€29.50');
+  expect(screen.queryByTestId('my-invested')).not.toBeInTheDocument();
   // Under the big number there is one figure only: your share in percent.
   expect(screen.getByTestId('dash-trio').textContent).toBe('Your share25%');
 });
 
-test('each partner sees his own share', () => {
+test('each partner sees their own share', () => {
   me = vlad;
   show();
-  expect(screen.getByTestId('my-share')).toHaveTextContent('€50.00');
-  expect(screen.queryByText(/invested, waiting/)).not.toBeInTheDocument();
+  expect(screen.getByTestId('my-share')).toHaveTextContent('€47.00');
+  expect(screen.queryByTestId('my-invested')).not.toBeInTheDocument();
   expect(screen.getByTestId('dash-trio').textContent).toBe('Your share50%');
+});
+
+test('Other spending waiting to be returned shows as Invested beside the share', () => {
+  me = bogdan;
+  show();
+  expect(screen.getByTestId('my-share')).toHaveTextContent('€23.50');
+  expect(screen.getByTestId('my-invested')).toHaveTextContent('Invested');
+  expect(screen.getByTestId('my-invested')).toHaveTextContent('€10.00');
+});
+
+test('with less on G2G than the subscriptions waiting, a share shows €0.00, not a minus', () => {
+  data = baseData();
+  data.expenses.push({ id: 'x9', date: '2026-12-15', amount_eur: 6, kind: 'sub', note: 'WoW subscription', paid_by: B, payout_id: null, created_by: B });
+  show();
+  expect(screen.getByTestId('my-share')).toHaveTextContent('€0.00');
+  expect(screen.getByTestId('my-share').textContent).not.toMatch(/[−-]/);
 });
 
 test('latest payouts show who withdrew how much and what you got from each', () => {
@@ -63,7 +80,8 @@ test('attention lists bots not logged today and investments waiting to be return
   expect(screen.getByText('Alliance PvE: not logged today')).toBeInTheDocument();
   expect(screen.queryByText('Alliance PvP: not logged today')).not.toBeInTheDocument();
   expect(screen.getByText('Bogdan · VPN €10.00 waits to be returned')).toBeInTheDocument();
-  expect(screen.getByText('Max · WoW subscription €6.00 waits to be returned')).toBeInTheDocument();
+  // A subscription comes back by itself, so it needs no attention.
+  expect(screen.queryByText(/WoW subscription .* waits to be returned/)).not.toBeInTheDocument();
 });
 
 test('latest deals show what each brought in', () => {

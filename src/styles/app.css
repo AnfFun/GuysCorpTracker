@@ -126,6 +126,10 @@ section{display:grid;gap:20px}
 .bal{font:600 92px/1 var(--cond);letter-spacing:-.01em;margin:18px 0 8px;white-space:nowrap}
 .bal .cur{font-size:.5em;color:var(--ink2);margin-right:.08em;font-weight:500}
 .bal .dec{color:var(--ink2)}
+/* Your share, and beside it, behind a rule, the Other spending you're owed. */
+.balrow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 28px}
+.balrow .inv{padding-left:28px;box-shadow:-1px 0 0 var(--line)}
+.bal.sm{font-size:48px}
 .trio{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:28px 0 0;border-top:1px solid var(--line)}
 .trio div{padding:14px 16px 0;box-shadow:-1px 0 0 var(--line)}
 .trio div:first-child{padding-left:0;box-shadow:none}
@@ -316,6 +320,7 @@ dialog::backdrop{background:rgba(8,7,9,.72)}
 @media(max-width:640px){
  h1{font-size:32px}
  .bal{font-size:64px}
+ .bal.sm{font-size:36px}
  .pill .l{display:none}.pill .s{display:inline}
  .me .mn{display:none}.me{padding:0 4px}
 

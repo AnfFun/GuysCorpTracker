@@ -6,7 +6,7 @@ import { KIND } from '../deals/ExpenseDialog';
 import { PayoutDetails } from '../deals/PayoutDetails';
 import { kyivDateOf, kyivToday } from '../lib/dates';
 import { dm, eur, eurParts, int, shortN } from '../lib/format';
-import { currentPeriod, doneDeals, g2g, invested, payoutBreakdown, periodAt, sharesOf } from '../lib/money';
+import { currentPeriod, doneDeals, g2g, g2gShares, invested, isShared, payoutBreakdown, periodAt, sharesOf } from '../lib/money';
 import { nameOf } from '../lib/people';
 import type { Deal, Payout } from '../lib/types';
 import { Icon } from '../ui/Icon';
@@ -37,7 +37,8 @@ export function DashboardPage() {
   const mine = (d: Deal) => (me && data.periods.length ? sharesOf(d.amount_eur, periodAt(data.periods, kyivDateOf(d.occurred_at)))[me.id] ?? 0 : 0);
   const cur = currentPeriod(data.periods, today);
   const myPct = me ? cur?.parts[me.id] ?? 0 : 0;
-  const myShare = me ? sharesOf(t.balance, cur)[me.id] ?? 0 : 0;
+  // Subscriptions and services waiting already count; below zero (less on G2G than they add up to) shows as 0.
+  const myShare = me ? Math.max(0, g2gShares(t.balance, data.expenses, cur)[me.id] ?? 0) : 0;
   const pending = invested(data.expenses);
   const myInvested = me ? pending[me.id] ?? 0 : 0;
 
@@ -47,7 +48,7 @@ export function DashboardPage() {
   const deals = [...doneDeals(data.deals)].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)).slice(0, LATEST);
   const idle = data.bots.filter((b) => !b.archived_at && !data.farm.some((e) => e.bot_id === b.id && e.date === today));
   const waiting = data.expenses
-    .filter((x) => x.payout_id == null)
+    .filter((x) => x.payout_id == null && !isShared(x.kind))
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 
   return (
@@ -55,9 +56,18 @@ export function DashboardPage() {
       <div className="hero">
         <div>
           <h1>Dashboard</h1>
-          <p className="wl">Your share on G2G now</p>
-          <div className="bal" data-testid="my-share" aria-live="polite"><Money value={myShare} /></div>
-          {myInvested > 0 && <p className="sub">+ {eur(myInvested)} invested, waiting to be returned</p>}
+          <div className="balrow">
+            <div>
+              <p className="wl">Your share on G2G now</p>
+              <div className="bal" data-testid="my-share" aria-live="polite"><Money value={myShare} /></div>
+            </div>
+            {myInvested > 0 && (
+              <div className="inv" data-testid="my-invested">
+                <p className="wl">Invested</p>
+                <div className="bal sm"><Money value={myInvested} /></div>
+              </div>
+            )}
+          </div>
           <dl className="trio" data-testid="dash-trio">
             <div><dt>Your share</dt><dd>{pctFmt.format(myPct)}%</dd></div>
           </dl>

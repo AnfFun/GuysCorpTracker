@@ -42,6 +42,12 @@ test('a long list of operations shows the latest 10 and a Show more button', () 
   expect(screen.getByRole('button', { name: 'Show 4 more (4 left)' })).toBeInTheDocument();
 });
 
+test('a subscription waiting says it goes back by itself; Other spending waits to be picked', () => {
+  render(<Operations onEditDeal={() => {}} />);
+  expect(screen.getByText('shared, paid by Max, returned in the next payout · Subscription · entered by Max')).toBeInTheDocument();
+  expect(screen.getByText('invested by Bogdan, to return · Other · entered by Max')).toBeInTheDocument();
+});
+
 test('only the owner sees Add payout', () => {
   me = max;
   const { unmount } = render(<Operations onEditDeal={() => {}} />);

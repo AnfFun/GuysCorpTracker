@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { eur, shortN } from '../lib/format';
-import { currentPeriod, doneDeals, g2g, invested, sharesOf, sumEur } from '../lib/money';
+import { currentPeriod, doneDeals, g2g, g2gShares, invested, sumEur } from '../lib/money';
 import { ordered } from '../lib/people';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
@@ -56,7 +56,7 @@ export function NetDiagram({ pulse }: { pulse: number }) {
   const people = ordered(data.profiles);
   const cur = currentPeriod(data.periods, kyivToday());
   const t = g2g(data.deals, data.payouts);
-  const share = sharesOf(t.balance, cur);
+  const share = g2gShares(t.balance, data.expenses, cur);
   const inv = invested(data.expenses);
   const extra = Object.values(inv).some((v) => v > 0);
   const done = doneDeals(data.deals);
@@ -66,7 +66,8 @@ export function NetDiagram({ pulse }: { pulse: number }) {
   // Wider screens: left to right, as in the prototype.
   const tall = W < 560;
   const partner = (p: (typeof people)[number]) => {
-    const amt = share[p.id] ?? 0, put = inv[p.id] ?? 0;
+    // Below zero (less on G2G than the subscriptions waiting) shows as 0.
+    const amt = Math.max(0, share[p.id] ?? 0), put = inv[p.id] ?? 0;
     return { amt, put, own: p.id === me?.id, on: hot === p.id, pct: pctFmt.format(cur?.parts[p.id] ?? 0), label: `${p.display_name}: share of profit ${eur(amt)}${put > 0 ? `, plus ${eur(put)} invested` : ''}` };
   };
   const hoverable = (id: string) => ({

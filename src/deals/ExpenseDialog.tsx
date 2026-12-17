@@ -4,7 +4,7 @@ import { useData } from '../data/DataProvider';
 import { useAuth } from '../auth/AuthProvider';
 import { kyivToday } from '../lib/dates';
 import { eur, parseNum } from '../lib/format';
-import { roundEur } from '../lib/money';
+import { isShared, roundEur } from '../lib/money';
 import { ordered } from '../lib/people';
 import type { Expense, ExpenseKind } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
@@ -64,7 +64,7 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
     <Dialog open={open} onClose={onClose}>
       <form className="dlg" onSubmit={submit} noValidate>
         <h2>{expense ? 'Edit expense' : 'New expense'}</h2>
-        <p className="hint">{kind === 'sub' || kind === 'services' ? SHARED_HINT : OTHER_HINT}</p>
+        <p className="hint">{isShared(kind) ? SHARED_HINT : OTHER_HINT}</p>
         <label>What for<input autoComplete="off" placeholder="e.g. Bot subscription, January" value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <div className="g2">
           <label>Amount, €<input inputMode="decimal" autoComplete="off" placeholder="24.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>

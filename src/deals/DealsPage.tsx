@@ -52,9 +52,9 @@ export function DealsPage() {
         <div className="ph"><h2>Income split</h2></div>
         <NetDiagram pulse={pulse} />
         <p className="netcap">
-          On G2G now: {eur(t.balance)} (income {eur(t.income)} − payouts {eur(t.paidOut)}), split {split} by current shares.
+          On G2G now: {eur(t.balance)} (income {eur(t.income)} − payouts {eur(t.paidOut)}). Subscriptions and services come off the top and go back to whoever paid; the rest is split {split} by current shares.
           {inProgress.length ? ` +${eur(sumEur(inProgress, (d) => d.amount_eur))} is still in progress on G2G and not counted yet.` : ''}
-          {' '}“+ invested” is money someone paid from his own pocket; it's returned when Vlad picks it in a payout.
+          {' '}“+ invested” is Other spending, returned when Vlad picks it in a payout.
         </p>
       </div>
 
