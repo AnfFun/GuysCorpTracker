@@ -55,25 +55,25 @@ test('loadAll returns numbers and share periods with their parts', async () => {
   expect(Object.values(first.parts).sort()).toEqual([25, 25, 50]);
 });
 
-test('a payout marks the picked expense returned, and undo after delete re-links it', async () => {
-  const x = await saveExpense({ date: '2026-12-03', amount_eur: 5, kind: 'other', note: 'int-payout', paid_by: VLAD });
+test('a payout returns part of an Other expense, and undo after delete brings that part back', async () => {
+  const x = await saveExpense({ date: '2026-12-03', amount_eur: 10, kind: 'other', note: 'int-payout', paid_by: VLAD });
   expenseIds.push(x.id);
-  const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', expense_ids: [x.id] });
+  const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', returns: [{ expense_id: x.id, amount_eur: 4 }] });
   payoutIds.push(id);
   let all = await loadAll();
   expect(all.payouts.find((p) => p.id === id)).toMatchObject({ id, amount_eur: 50, date: '2026-12-04' });
-  expect(all.expenses.find((e) => e.id === x.id)?.payout_id).toBe(id);
+  expect(all.expenses.find((e) => e.id === x.id)?.returns).toEqual([{ payout_id: id, amount_eur: 4 }]);
 
   const gone = await deletePayout(id);
-  expect(gone).toMatchObject({ id, amount_eur: 50, date: '2026-12-04', note: '', expense_ids: [x.id] });
+  expect(gone).toMatchObject({ id, amount_eur: 50, date: '2026-12-04', note: '', returns: [{ expense_id: x.id, amount_eur: 4 }] });
   all = await loadAll();
   expect(all.payouts.some((p) => p.id === id)).toBe(false);
-  expect(all.expenses.find((e) => e.id === x.id)?.payout_id).toBeNull();
+  expect(all.expenses.find((e) => e.id === x.id)?.returns).toEqual([]);
 
   await savePayout(gone);
   all = await loadAll();
   expect(all.payouts.find((p) => p.id === id)).toMatchObject({ id, amount_eur: 50 });
-  expect(all.expenses.find((e) => e.id === x.id)?.payout_id).toBe(id);
+  expect(all.expenses.find((e) => e.id === x.id)?.returns).toEqual([{ payout_id: id, amount_eur: 4 }]);
 });
 
 test('a deleted expense comes back after undo', async () => {
@@ -88,12 +88,12 @@ test('a deleted expense comes back after undo', async () => {
 test('a payout returns waiting subscriptions by itself, and undo after delete re-links them', async () => {
   const x = await saveExpense({ date: '2026-12-03', amount_eur: 5, kind: 'sub', note: 'int-payout', paid_by: VLAD });
   expenseIds.push(x.id);
-  const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', expense_ids: [] });
+  const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', returns: [] });
   payoutIds.push(id);
   expect((await loadAll()).expenses.find((e) => e.id === x.id)?.payout_id).toBe(id);
 
   const gone = await deletePayout(id);
-  expect(gone).toMatchObject({ expense_ids: [], shared_ids: [x.id] });
+  expect(gone).toMatchObject({ returns: [], shared_ids: [x.id] });
   expect((await loadAll()).expenses.find((e) => e.id === x.id)?.payout_id).toBeNull();
 
   await savePayout(gone);

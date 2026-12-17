@@ -55,7 +55,7 @@ test('picking an Other expense returns it too; only the picked ones are sent', a
   await userEvent.click(screen.getByRole('checkbox', { name: X2 }));
   expect(screen.getByText('Max gets €20.00 back · Bogdan gets €10.00 back · €270.00 split: Vlad €135.00 · Max €67.50 · Bogdan €67.50')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 300, expense_ids: ['x2'] }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 300, returns: [{ expense_id: 'x2', amount_eur: 10 }] }));
 });
 
 test('a payout smaller than the subscriptions and services waiting is refused', async () => {
@@ -87,7 +87,7 @@ test('more than the money on G2G warns but still saves', async () => {
   await userEvent.type(amount(), '500');
   expect(screen.getByText("That's more than the €400.00 on G2G now.")).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(savePayout).toHaveBeenCalledWith({ date: kyivToday(), amount_eur: 500, note: '', expense_ids: [] });
+  expect(savePayout).toHaveBeenCalledWith({ date: kyivToday(), amount_eur: 500, note: '', returns: [] });
 });
 
 test('editing a payout shows the expenses it returned as picked', async () => {
@@ -100,7 +100,7 @@ test('editing a payout shows the expenses it returned as picked', async () => {
   // The subscription it already returned stays with it.
   expect(screen.getByText('Returned automatically: Max · Bot subscription €20.00')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ id: 'po1', expense_ids: ['x2'] }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ id: 'po1', returns: [{ expense_id: 'x2', amount_eur: 10 }] }));
 });
 
 test('editing a payout keeps the subscriptions it returned and takes no waiting one', () => {
@@ -124,7 +124,7 @@ test('a payout equal to the picked expenses is accepted', async () => {
   await userEvent.type(amount(), '6.6');
   await userEvent.click(screen.getByRole('checkbox', { name: '14 Dec · Bogdan · VPN · €4.40' }));
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 6.6, expense_ids: ['x2'] }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 6.6, returns: [{ expense_id: 'x2', amount_eur: 4.4 }] }));
 });
 
 test('withdrawing exactly what is on G2G shows no warning', async () => {

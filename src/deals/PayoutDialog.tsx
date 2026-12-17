@@ -71,7 +71,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     setBusy(true);
     setErr('');
     try {
-      const id = await savePayout({ ...(payout ? { id: payout.id } : {}), date, amount_eur: amount, note: note.trim(), expense_ids: chosen.map((x) => x.id) });
+      const id = await savePayout({ ...(payout ? { id: payout.id } : {}), date, amount_eur: amount, note: note.trim(), returns: chosen.map((x) => ({ expense_id: x.id, amount_eur: x.amount_eur })) });
       await reload();
       onClose();
       if (payout) toast.show(`Payout ${eur(amount)} updated`);

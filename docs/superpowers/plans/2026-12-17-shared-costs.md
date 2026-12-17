@@ -260,3 +260,79 @@
   - apply the migration to production (project `lgpmssifxsxugijyrkxd`);
   - push `main`;
   - wait until the new bundle on https://guyscorptracker.prokofmaxwork.workers.dev contains 'Returned automatically'.
+
+---
+
+## Addendum: Other returned in parts
+
+Spec: the spec's last section, "Доповнення: Other повертається частинами". Same Global Constraints. The changes go into the same unreleased migration `20261217000002_shared_costs.sql`. The local database gets the same statements applied by hand, without a reset.
+
+### Task 5: Database and data shape for partial returns
+
+**Interfaces:**
+- **Types:** `ExpenseReturn = { payout_id: string; amount_eur: number }` and `Expense.returns?: ExpenseReturn[]` (Other only).
+- **`PayoutInput`:** `{ id?; date; amount_eur; note; returns: { expense_id: string; amount_eur: number }[]; shared_ids?: string[] }`. It replaces `expense_ids`.
+- **SQL:** `save_payout(p_id uuid, p_date date, p_amount numeric, p_note text, p_returns jsonb, p_shared_ids uuid[] default null)`. `delete_payout` JSON carries `returns` and `shared_ids`.
+
+- [ ] **pgTAP (RED first).** Calls use `'[]'::jsonb` for no returns. Assertions:
+  - Max can only `SELECT` `payout_returns`.
+  - A sub in `p_returns` → 'Subscriptions and services are returned automatically'.
+  - VPN (€10, Other) returned €4 in f1 → one row (f1, e2, 4.00).
+  - A second payout returns the other €6 → lives. €1 more → 'That is more than is left to return of an expense'.
+  - A partly returned expense cannot be updated or deleted (`is_empty`).
+  - `delete_payout(f1)` → `returns` `[{"expense_id": e2, "amount_eur": 4.00}]` and its `shared_ids`. The rows are gone.
+  - Undo via `save_payout(f1, …, that returns, that shared_ids)` brings back the same rows.
+  - The existing edit, shared and too-little checks are kept, with jsonb calls.
+- [ ] **Migration:**
+  - add the table, grants and RLS;
+  - move returned Other into it, then add the `payout_id` check;
+  - replace the two expense policies;
+  - rewrite `save_payout` / `delete_payout` as the spec says;
+  - lock the expense rows of `p_returns` `for update`.
+
+  Apply the new statements locally by hand. `npm run test:db` → PASS.
+- [ ] **API:**
+  - `loadAll` selects `expenses` with `payout_returns(payout_id, amount_eur)` and maps it to `returns`;
+  - `savePayout` passes `p_returns`;
+  - `deletePayout` returns `returns` and `shared_ids`;
+  - `restoreRow` drops `returns` too;
+  - fixtures: an Other with `payout_id` becomes `returns: [{ payout_id, amount_eur: <whole> }]`.
+- [ ] **Integration test:** return €4 of a €10 Other, delete, Undo → the same `returns` come back. `npm run test:int` → PASS.
+- [ ] **Commit:** "Other spending can be returned in parts: payout_returns, save_payout takes amounts"
+
+### Task 6: What is left of Other, everywhere it shows
+
+**Interfaces:** `money.ts` gains `leftEur(x: Expense, exceptPayoutId?: string): number`. `invested` counts what is left of Other. `payoutBreakdown(p, expenses, periods)` puts each Other in at the amount this payout returned.
+
+- [ ] **Unit tests (RED first):**
+  - `leftEur` of Computer €1000 with `returns [{po1, 200}]` → 800; with `except po1` → 1000;
+  - `invested` → `{ V: 800 }`;
+  - `payoutBreakdown(po1 €300)` → `back { V: 200 }`, `parts { V: 50, M: 25, B: 25 }`, `total { V: 250, M: 25, B: 25 }`.
+- [ ] **Component tests (RED first):**
+  - **Dashboard:** VPN €10 with €4 returned → Bogdan's `my-invested` reads €6.00, and Attention reads 'Bogdan · VPN €6.00 waits to be returned'.
+  - **Operations:** the partly returned row reads '€200.00 of €1,000.00 returned, €800.00 to return · Other · entered by Vlad', with no edit or delete buttons. The payout row lists 'Vlad · Computer €200.00'.
+  - **PayoutDetails:** 'Investment back: Computer +€200.00'.
+- [ ] **Implement, run `npx tsc --noEmit && npm test` → PASS, commit:** "What is left of Other shows as Invested, in Operations and in payouts"
+
+### Task 7: Payout form returns an amount of each Other
+
+- [ ] **Tests (RED first).** Data: Computer €1000 Other by Vlad, nothing else.
+  - **Prefill:** ticking Computer shows 'Return now: Computer' prefilled `1000`.
+  - **Partial preview:** setting 200 with amount 300 → preview 'Vlad gets €200.00 back · €100.00 split: Vlad €50.00 · Max €25.00 · Bogdan €25.00'.
+  - **Save:** save → `returns: [{ expense_id: 'x3', amount_eur: 200 }]`.
+  - **Too much:** 900 when €800 is left → "That's more than the €800.00 left of Computer."
+  - **Partly returned:** a Computer with €200 already returned is listed as '… · Computer · €800.00'.
+  - **Editing:** editing a payout prefills its own amount.
+  - **Existing tests:** those that tick VPN now expect `returns: [{ expense_id: 'x2', amount_eur: 10 }]`.
+- [ ] **Implement:**
+  - the amount per ticked Other comes from `leftEur(x, payout?.id)`, and the label shows that left amount;
+  - the checks come before the save;
+  - the preview uses the entered amounts.
+- [ ] **Run `npx tsc --noEmit && npm test` → PASS, commit:** "Payout form: return all or part of each Other"
+
+### Task 8: Check and review
+
+Run:
+- `npm run build`, `npm run test:db`, `npm run test:int`;
+- a browser check of a partial return end to end: form, details, Operations, dashboard;
+- one fresh whole-branch review of the addendum's commits.

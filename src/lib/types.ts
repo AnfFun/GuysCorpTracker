@@ -53,6 +53,12 @@ export interface Deal {
  *  other (and the old, hidden fee) waits as “invested” until Vlad picks it in a payout. */
 export type ExpenseKind = 'sub' | 'services' | 'other' | 'fee';
 
+/** What one payout returned of an Other expense. */
+export interface ExpenseReturn {
+  payout_id: string;
+  amount_eur: number;
+}
+
 export interface Expense {
   id: string;
   date: string;
@@ -61,8 +67,10 @@ export interface Expense {
   note: string;
   /** Profile id of the partner who paid it from his own pocket. */
   paid_by: string;
-  /** The payout that returned this expense to whoever paid it; null while it waits. */
+  /** The payout that returned this subscription or service to whoever paid it; null while it waits. */
   payout_id: string | null;
+  /** What payouts returned of this Other expense, a part at a time. */
+  returns?: ExpenseReturn[];
   created_by: string | null;
   created_at?: string;
 }

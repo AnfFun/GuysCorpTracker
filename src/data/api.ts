@@ -31,7 +31,10 @@ const must = <T>({ data, error }: Res<T>): T => {
 const n = (v: unknown): number => (v == null ? 0 : Number(v));
 const toFarm = (r: any): FarmEntry => ({ ...r, gold_per_hour: n(r.gold_per_hour), hours: n(r.hours), note: r.note ?? '' });
 const toDeal = (r: any): Deal => ({ ...r, gold_qty: n(r.gold_qty), amount_eur: n(r.amount_eur) });
-const toExpense = (r: any): Expense => ({ ...r, amount_eur: n(r.amount_eur), note: r.note ?? '', payout_id: r.payout_id ?? null });
+const toExpense = ({ payout_returns: rets, ...r }: any): Expense => ({
+  ...r, amount_eur: n(r.amount_eur), note: r.note ?? '', payout_id: r.payout_id ?? null,
+  returns: (rets ?? []).map((x: any) => ({ payout_id: x.payout_id, amount_eur: n(x.amount_eur) })),
+});
 const toPayout = (r: any): Payout => ({ ...r, amount_eur: n(r.amount_eur), note: r.note ?? '' });
 const toProfile = (r: any): Profile => ({ id: r.id, slug: r.slug, display_name: r.display_name, initial: r.initial, is_owner: r.is_owner });
 const toPeriod = (r: any): SharePeriod => ({
@@ -48,7 +51,7 @@ export async function loadAll(): Promise<AllData> {
     fetchAll<any>((a, b) => supabase.from('bots').select('*').order('created_at').order('name').order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('farm_entries').select('*').order('date', { ascending: false }).order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('deals').select('*').order('occurred_at', { ascending: false }).order('id').range(a, b)),
-    fetchAll<any>((a, b) => supabase.from('expenses').select('*').order('date', { ascending: false }).order('id').range(a, b)),
+    fetchAll<any>((a, b) => supabase.from('expenses').select('*, payout_returns(payout_id, amount_eur)').order('date', { ascending: false }).order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('payouts').select('*').order('date', { ascending: false }).order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('share_periods').select('id, starts_on, share_period_parts(profile_id, pct)').order('starts_on').range(a, b)),
   ]);
@@ -98,25 +101,28 @@ export async function deleteRow(table: Table, id: string): Promise<Record<string
   return must(await supabase.from(table).delete().eq('id', id).select().single());
 }
 
-/** Puts a deleted row back with the same id. An expense's payout link is set only through payouts, so it is left out. */
+/** Puts a deleted row back with the same id. An expense's payout links are set only through payouts, so they are left out. */
 export async function restoreRow(table: Table, row: Record<string, unknown>): Promise<void> {
-  const { payout_id: _link, ...rest } = row;
+  const { payout_id: _link, returns: _returns, ...rest } = row;
   must(await supabase.from(table).insert(table === 'expenses' ? rest : row));
 }
 
-/** expense_ids are the Other expenses Vlad picked. A new payout also returns the subscriptions and services waiting by
- *  itself, and an edited one keeps those it returns. shared_ids is for Undo: bring back exactly those shared costs. */
-export type PayoutInput = { id?: string; date: string; amount_eur: number; note: string; expense_ids: string[]; shared_ids?: string[] };
+/** returns is how much the payout returns of each Other expense Vlad picked, at most what is left of it. A new payout
+ *  also returns the subscriptions and services waiting by itself, and an edited one keeps those it returns.
+ *  shared_ids is for Undo: bring back exactly those shared costs. */
+export type PayoutReturn = { expense_id: string; amount_eur: number };
+export type PayoutInput = { id?: string; date: string; amount_eur: number; note: string; returns: PayoutReturn[]; shared_ids?: string[] };
 
 /** Records or updates a payout and the expenses it returns (owner only). Saving a deleted payout's id brings it back. */
 export async function savePayout(p: PayoutInput): Promise<string> {
-  return must(await supabase.rpc('save_payout', { p_id: p.id ?? null, p_date: p.date, p_amount: p.amount_eur, p_note: p.note, p_expense_ids: p.expense_ids, p_shared_ids: p.shared_ids ?? null }));
+  return must(await supabase.rpc('save_payout', { p_id: p.id ?? null, p_date: p.date, p_amount: p.amount_eur, p_note: p.note, p_returns: p.returns, p_shared_ids: p.shared_ids ?? null }));
 }
 
 /** Deletes a payout (its expenses wait again) and returns it, for Undo through savePayout. */
 export async function deletePayout(id: string): Promise<Required<PayoutInput>> {
   const r: any = must(await supabase.rpc('delete_payout', { p_id: id }));
-  return { id: r.id, date: r.date, amount_eur: n(r.amount_eur), note: r.note ?? '', expense_ids: r.expense_ids ?? [], shared_ids: r.shared_ids ?? [] };
+  return { id: r.id, date: r.date, amount_eur: n(r.amount_eur), note: r.note ?? '',
+    returns: (r.returns ?? []).map((x: any) => ({ expense_id: x.expense_id, amount_eur: n(x.amount_eur) })), shared_ids: r.shared_ids ?? [] };
 }
 
 export async function addBot(b: Pick<Bot, 'line_id' | 'name' | 'vm' | 'color'>): Promise<Bot> {
