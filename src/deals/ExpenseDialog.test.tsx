@@ -37,3 +37,11 @@ test('a new expense is saved as paid by the chosen partner', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
   expect(saveExpense).toHaveBeenCalledWith(expect.objectContaining({ note: 'VPN', amount_eur: 10, paid_by: B }));
 });
+
+test('an amount with a half cent is rounded up, as the database would: 1.005 is saved as 1.01', async () => {
+  render(<ExpenseDialog open expense={null} onClose={() => {}} />);
+  await userEvent.type(screen.getByLabelText('What for'), 'VPN');
+  await userEvent.type(screen.getByLabelText('Amount, €'), '1.005');
+  await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+  expect(saveExpense).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 1.01 }));
+});

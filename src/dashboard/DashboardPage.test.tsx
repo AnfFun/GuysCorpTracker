@@ -4,7 +4,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { AllData } from '../data/api';
 import { kyivToday } from '../lib/dates';
 import type { Profile } from '../lib/types';
-import { B, M, PVP, V, baseData, max, vlad } from '../test/fixtures';
+import { B, M, PVP, V, baseData, bogdan, max, vlad } from '../test/fixtures';
 import { DashboardPage } from './DashboardPage';
 
 let data: AllData = baseData();
@@ -81,4 +81,18 @@ test("another partner sees his own share of the same deal", () => {
   me = vlad;
   show();
   expect(screen.getByText('+€400.00').closest('li')!).toHaveTextContent('your share €200.00');
+});
+
+test("the three partners' shares of a deal add up to the deal, to the cent", () => {
+  data.deals = [{ id: 'small', bot_id: PVP, occurred_at: `${today}T10:00:00Z`, gold_qty: 10, amount_eur: 10.1, status: 'done', source: 'manual', created_by: V }];
+  const seen: number[] = [];
+  for (const who of [vlad, max, bogdan]) {
+    me = who;
+    const { unmount } = show();
+    const text = screen.getByText('+€10.10').closest('li')!.textContent!;
+    seen.push(Number(/your share €([\d.]+)/.exec(text)![1]));
+    unmount();
+  }
+  expect(seen).toEqual([5.05, 2.53, 2.52]);
+  expect(Math.round(seen.reduce((s, x) => s + x, 0) * 100)).toBe(1010);
 });

@@ -4,7 +4,7 @@ import { setShares } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { dmy, parseNum } from '../lib/format';
-import { currentPeriod } from '../lib/money';
+import { currentPeriod, toCents } from '../lib/money';
 import { ordered } from '../lib/people';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
@@ -32,8 +32,11 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
   }, [open]);
 
   const nums = people.map((p) => parseNum(vals[p.id] ?? ''));
-  const total = nums.reduce((s, x) => s + (Number.isFinite(x) ? x : 0), 0);
-  const valid = nums.every((x) => Number.isFinite(x) && x >= 0) && Math.abs(total - 100) < 0.001;
+  // The database keeps shares to hundredths of a percent, so more decimals would be cut on save (33.333 → 33.33).
+  const hundredths = nums.map((x) => (Number.isFinite(x) ? toCents(x) : NaN));
+  const tooFine = nums.some((x, i) => Number.isFinite(x) && Math.abs(x * 100 - hundredths[i]) > 1e-6);
+  const total = hundredths.reduce((s, x) => s + (Number.isFinite(x) ? x : 0), 0) / 100;
+  const valid = !tooFine && nums.every((x) => Number.isFinite(x) && x >= 0) && hundredths.reduce((s, x) => s + x, 0) === 10000;
   const earlier = [...data.periods].filter((p) => p.id !== cur?.id).sort((a, b) => b.starts_on.localeCompare(a.starts_on));
   const line = (parts: Record<string, number>) => people.map((p) => `${p.display_name} ${pctFmt.format(parts[p.id] ?? 0)}%`).join(', ');
 
@@ -43,7 +46,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
     setBusy(true);
     setErr('');
     try {
-      await setShares(people.map((p, i) => ({ profile_id: p.id, pct: nums[i] })));
+      await setShares(people.map((p, i) => ({ profile_id: p.id, pct: hundredths[i] / 100 })));
       await reload();
       toast.show('Shares saved. They apply from today.');
       onClose();
@@ -69,7 +72,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
         </div>
         {canEdit ? (
           <>
-            <p className="hint">Total: {pctFmt.format(total)}%{valid ? '' : ' (must be 100%)'}</p>
+            <p className="hint">{tooFine ? 'Use at most two decimals, like 33.33' : `Total: ${pctFmt.format(total)}%${valid ? '' : ' (must be 100%)'}`}</p>
             <p className="hint">New shares apply from today. Profit earned before today stays split by the old shares.</p>
           </>
         ) : (

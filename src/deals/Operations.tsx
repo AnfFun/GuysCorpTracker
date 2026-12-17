@@ -4,7 +4,7 @@ import { deletePayout, deleteRow, restoreRow, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf } from '../lib/dates';
 import { dm, eur, int, whereN } from '../lib/format';
-import { afterFee, doneDeals, g2g } from '../lib/money';
+import { afterFee, doneDeals, g2g, sumEur } from '../lib/money';
 import { inRange, type Range } from '../lib/period';
 import { nameOf } from '../lib/people';
 import type { Deal, Expense, Payout } from '../lib/types';
@@ -72,8 +72,8 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
     .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || b.key.localeCompare(a.key));
   const page = useShowMore(rows, `${range.from}|${range.to}`);
   // Income and Paid out follow the period; On G2G now is always the whole balance.
-  const income = rows.filter((o) => o.kind === 'income').reduce((s, o) => s + o.amount, 0);
-  const paidOut = rows.filter((o) => o.kind === 'payout').reduce((s, o) => s - o.amount, 0);
+  const income = sumEur(rows.filter((o) => o.kind === 'income'), (o) => o.amount);
+  const paidOut = sumEur(rows.filter((o) => o.kind === 'payout'), (o) => -o.amount);
 
   async function remove(x: Expense) {
     try {

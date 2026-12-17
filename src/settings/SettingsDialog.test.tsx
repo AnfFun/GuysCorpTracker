@@ -62,3 +62,23 @@ test('a partner who is not the owner sees the shares but cannot change them', ()
   expect(screen.getByText('Only Vlad can change shares.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
 });
+
+test('shares are kept to hundredths of a percent, so 33.333 + 33.333 + 33.334 cannot be saved as 99.99%', async () => {
+  render(<SettingsDialog open onClose={() => {}} />);
+  await setShare('Vlad', '33.333');
+  await setShare('Max', '33.333');
+  await setShare('Bogdan', '33.334');
+  expect(screen.getByText('Use at most two decimals, like 33.33')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+});
+
+test('shares with two decimals that add up to 100 are saved as typed', async () => {
+  render(<SettingsDialog open onClose={() => {}} />);
+  await setShare('Vlad', '33.34');
+  await setShare('Max', '33.33');
+  await setShare('Bogdan', '33.33');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(setShares).toHaveBeenCalledWith(expect.arrayContaining([
+    { profile_id: V, pct: 33.34 }, { profile_id: M, pct: 33.33 }, { profile_id: B, pct: 33.33 },
+  ]));
+});

@@ -73,3 +73,9 @@ test('farm stats for a period: gold, hours, gold per hour, and per bot', () => {
     gold: 1500, hours: 20, gph: 75, bots: { pvp: { gold: 1000, hours: 10 }, pve: { gold: 500, hours: 10 } },
   });
 });
+
+test('a month adds money in whole cents: payouts of 0.10 and 0.20 make 0.30, not 0.30000000000000004', () => {
+  const [row] = dealsByMonth([deal('a', '2026-12-02T10:00:00Z', 1, 0.1), deal('b', '2026-12-03T10:00:00Z', 1, 0.2)], [payout('p', '2026-12-01', 0.1), payout('q', '2026-12-05', 0.2)]);
+  expect(row.earned).toBe(0.3);
+  expect(row.paidOut).toBe(0.3);
+});

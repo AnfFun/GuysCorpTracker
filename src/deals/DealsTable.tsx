@@ -3,6 +3,7 @@ import { deleteRow, restoreRow } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf, kyivTimeOf, kyivToday } from '../lib/dates';
 import { dm, eur, whereN } from '../lib/format';
+import { sumEur } from '../lib/money';
 import { initialOf, nameOf } from '../lib/people';
 import { inRange, periodRange, type Period } from '../lib/period';
 import { PeriodPicker } from '../ui/PeriodPicker';
@@ -78,7 +79,7 @@ export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit
             <tr>
               <td colSpan={2}>Total</td>
               <td className="n">{withGold.length ? <Gold value={withGold.reduce((s, d) => s + d.gold_qty, 0)} short /> : ''}</td>
-              <td className="n">{eur(list.reduce((s, d) => s + d.amount_eur, 0))}</td>
+              <td className="n">{eur(sumEur(list, (d) => d.amount_eur))}</td>
               <td colSpan={2} />
             </tr>
           </tfoot>

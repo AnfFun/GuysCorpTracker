@@ -4,6 +4,7 @@ import { useData } from '../data/DataProvider';
 import { useAuth } from '../auth/AuthProvider';
 import { kyivToday } from '../lib/dates';
 import { eur, parseNum } from '../lib/format';
+import { roundEur } from '../lib/money';
 import { ordered } from '../lib/people';
 import type { Expense, ExpenseKind } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
@@ -42,7 +43,7 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
     const n = parseNum(amt);
     if (!note.trim()) return setErr('Say what the money was for.');
     if (!(n > 0)) return setErr('Enter the amount.');
-    const row = { note: note.trim(), amount_eur: Math.round(n * 100) / 100, date, kind, paid_by: by };
+    const row = { note: note.trim(), amount_eur: roundEur(n), date, kind, paid_by: by };
     try {
       const saved = await saveExpense(expense ? { id: expense.id, ...row } : row);
       await reload();

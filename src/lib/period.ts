@@ -1,6 +1,6 @@
 import { addDays, kyivDateOf } from './dates';
 import { dmy } from './format';
-import { doneDeals, earn } from './money';
+import { doneDeals, earn, sumEur, toCents } from './money';
 import type { Deal, FarmEntry, Payout } from './types';
 
 /** A period to look at. Dates are Kyiv calendar days (YYYY-MM-DD); a month is YYYY-MM. */
@@ -70,11 +70,11 @@ export const dealsByMonth = (deals: Deal[], payouts: Payout[]): DealMonth[] => {
     const r = row(kyivDateOf(d.occurred_at).slice(0, 7));
     r.deals += 1;
     r.gold += d.gold_qty;
-    r.earned += d.amount_eur;
+    r.earned += toCents(d.amount_eur); // cents while adding up, euros below
   }
-  for (const p of payouts) row(p.date.slice(0, 7)).paidOut += p.amount_eur;
+  for (const p of payouts) row(p.date.slice(0, 7)).paidOut += toCents(p.amount_eur);
   return [...rows.values()]
-    .map((r) => ({ ...r, earned: Math.round(r.earned * 100) / 100 }))
+    .map((r) => ({ ...r, earned: r.earned / 100, paidOut: r.paidOut / 100 }))
     .sort((a, b) => b.month.localeCompare(a.month));
 };
 
@@ -100,7 +100,7 @@ export const farmByMonth = (entries: FarmEntry[]): FarmMonth[] => {
 /** Completed deals in a period: euros earned, gold sold and how many. No price per 1g: commissions differ by buyer. */
 export const dealStats = (deals: Deal[], r: Range) => {
   const rows = doneDeals(deals).filter((d) => inRange(kyivDateOf(d.occurred_at), r));
-  const earned = Math.round(rows.reduce((s, d) => s + d.amount_eur, 0) * 100) / 100;
+  const earned = sumEur(rows, (d) => d.amount_eur);
   const gold = rows.reduce((s, d) => s + d.gold_qty, 0);
   return { earned, gold, deals: rows.length };
 };

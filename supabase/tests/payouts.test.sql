@@ -2,11 +2,13 @@
 -- Runs against the local seed (supabase/seed.sql): vlad ...0001 (owner), max ...0002, bogdan ...0003.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(23);
 
 insert into public.expenses (id, date, amount_eur, kind, note, paid_by) values
   ('00000000-0000-4000-8000-0000000000e1', '2026-12-12', 20, 'sub', 'Bot subscription', '00000000-0000-4000-8000-000000000002'),
-  ('00000000-0000-4000-8000-0000000000e2', '2026-12-14', 10, 'other', 'VPN', '00000000-0000-4000-8000-000000000003');
+  ('00000000-0000-4000-8000-0000000000e2', '2026-12-14', 10, 'other', 'VPN', '00000000-0000-4000-8000-000000000003'),
+  ('00000000-0000-4000-8000-0000000000e3', '2026-12-15', 6.11, 'other', 'Half-cent check', '00000000-0000-4000-8000-000000000002'),
+  ('00000000-0000-4000-8000-0000000000e4', '2026-12-15', 6.10, 'other', 'Half-cent check', '00000000-0000-4000-8000-000000000002');
 
 select table_privs_are('public', 'payouts', 'authenticated', array['SELECT'], 'partners can only read payouts directly');
 
@@ -123,6 +125,17 @@ select throws_ok(
   $$select save_payout(null, '2026-12-17', 3, '', '{}'::uuid[], 0, 3)$$,
   'P0001', 'The fee takes the whole payout',
   'a fee that eats the whole payout is refused'
+);
+
+-- a half cent of fee rounds up, as on the site: 6.25 at 2.32% is a 0.145 fee → 0.15, so 6.10 reached Vlad
+select throws_ok(
+  $$select save_payout(null, '2026-12-17', 6.25, '', array['00000000-0000-4000-8000-0000000000e3']::uuid[], 2.32, null)$$,
+  'P0001', 'The expenses you picked add up to more than the payout',
+  'after a half-cent fee rounded up, 6.11 does not fit in the 6.10 received'
+);
+select lives_ok(
+  $$select save_payout(null, '2026-12-17', 6.25, '', array['00000000-0000-4000-8000-0000000000e4']::uuid[], 2.32, null)$$,
+  'after a half-cent fee rounded up, 6.10 fits exactly'
 );
 
 -- nobody signed in

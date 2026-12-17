@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { eur, shortN } from '../lib/format';
-import { currentPeriod, doneDeals, g2g, invested, sharesOf } from '../lib/money';
+import { currentPeriod, doneDeals, g2g, invested, sharesOf, sumEur } from '../lib/money';
 import { ordered } from '../lib/people';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
@@ -73,7 +73,7 @@ export function NetDiagram({ pulse }: { pulse: number }) {
     onPointerEnter: () => setHot(id), onPointerLeave: () => setHot(null), onFocus: () => setHot(id), onBlur: () => setHot(null),
   });
   const dot = (own: boolean) => ({ r: own ? 10 : 8, fill: own ? 'var(--ink)' : 'var(--bg)', stroke: own ? 'var(--bg)' : 'var(--ink2)', strokeWidth: own ? 3 : 4 });
-  const botSum = (id: string) => done.filter((d) => d.bot_id === id).reduce((s, d) => s + d.amount_eur, 0);
+  const botSum = (id: string) => sumEur(done.filter((d) => d.bot_id === id), (d) => d.amount_eur);
 
   let H: number, body: ReactNode;
   if (tall) {

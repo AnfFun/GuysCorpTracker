@@ -33,9 +33,9 @@ export function DashboardPage() {
   const by = (id: string | null) => nameOf(data.profiles, id);
 
   const t = g2g(data.deals, data.payouts);
-  const cents = (x: number) => Math.round(x * 100) / 100;
   // Your share of a deal: its amount split by the shares in force on the deal's Kyiv day.
-  const mine = (d: Deal) => (me && data.periods.length ? (d.amount_eur * (periodAt(data.periods, kyivDateOf(d.occurred_at)).parts[me.id] ?? 0)) / 100 : 0);
+  // Split with the same exact split as everything else, so the three partners' shares add up to the deal to the cent.
+  const mine = (d: Deal) => (me && data.periods.length ? sharesOf(d.amount_eur, periodAt(data.periods, kyivDateOf(d.occurred_at)))[me.id] ?? 0 : 0);
   const cur = currentPeriod(data.periods, today);
   const myPct = me ? cur?.parts[me.id] ?? 0 : 0;
   const myShare = me ? sharesOf(t.balance, cur)[me.id] ?? 0 : 0;
@@ -103,7 +103,7 @@ export function DashboardPage() {
                   <li key={d.id}>
                     <span className="sd" style={{ background: bot?.color }} />
                     <span className="t">{dm(kyivDateOf(d.occurred_at))} · {bot ? shortN(bot.name) : 'Unknown bot'}<small>{d.gold_qty ? `${int(d.gold_qty)}g · ` : ''}entered by {by(d.created_by)}</small></span>
-                    <b><span>{eur(d.amount_eur, true)}</span><small>your share {eur(cents(mine(d)))}</small></b>
+                    <b><span>{eur(d.amount_eur, true)}</span><small>your share {eur(mine(d))}</small></b>
                   </li>
                 );
               })}

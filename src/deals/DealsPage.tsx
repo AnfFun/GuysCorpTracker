@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useData } from '../data/DataProvider';
 import { eur } from '../lib/format';
-import { currentPeriod, g2g } from '../lib/money';
+import { currentPeriod, g2g, sumEur } from '../lib/money';
 import { kyivToday } from '../lib/dates';
 import { periodRange, type Period } from '../lib/period';
 import { ordered } from '../lib/people';
@@ -53,7 +53,7 @@ export function DealsPage() {
         <NetDiagram pulse={pulse} />
         <p className="netcap">
           On G2G now: {eur(t.balance)} (income {eur(t.income)} − payouts {eur(t.paidOut)}), split {split} by current shares.
-          {inProgress.length ? ` +${eur(inProgress.reduce((s, d) => s + d.amount_eur, 0))} is still in progress on G2G and not counted yet.` : ''}
+          {inProgress.length ? ` +${eur(sumEur(inProgress, (d) => d.amount_eur))} is still in progress on G2G and not counted yet.` : ''}
           {' '}“+ invested” is money someone paid from his own pocket; it's returned when Vlad picks it in a payout.
         </p>
       </div>

@@ -86,3 +86,39 @@ test('a payout breaks down into what each partner gets after the G2G fee', () =>
   expect(r.total).toEqual({ [V]: 134.02, [M]: 87.01, [B]: 67.01 });
   expect(r.returned.map((x) => x.amount_eur)).toEqual([20]);
 });
+
+test('the G2G fee rounds a half cent up, as the database does', () => {
+  expect(withdrawalFee(6.25, 2.32, null)).toBe(0.15);
+  expect(withdrawalFee(7.5, 8.2, null)).toBe(0.62);
+  expect(withdrawalFee(10506.25, 2.8, 14.4)).toBe(308.58);
+});
+
+/** A small fixed-seed generator, so these checks are the same on every run. */
+const seeded = (seed: number) => () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+
+test('splitting any amount by any shares adds up to the cent, and each part is within a cent of its exact share', () => {
+  const r = seeded(7);
+  for (let i = 0; i < 20000; i++) {
+    const cents = Math.floor(r() * 5_000_000) - 1_000_000; // also negative balances
+    const a = Math.floor(r() * 10001), b = Math.floor(r() * (10001 - a)); // hundredths of a percent
+    const period: SharePeriod = { id: 'p', starts_on: '2026-01-01', parts: { [V]: a / 100, [M]: b / 100, [B]: (10000 - a - b) / 100 } };
+    const parts = sharesOf(cents / 100, period);
+    const sum = Object.values(parts).reduce((s, x) => s + Math.round(x * 100), 0);
+    expect(sum).toBe(cents);
+    for (const [id, pct] of Object.entries(period.parts)) expect(Math.abs(parts[id] * 100 - (cents * pct) / 100)).toBeLessThan(1 + 1e-6);
+  }
+});
+
+test('a payout always adds up: fee + investments returned + every share = the amount withdrawn', () => {
+  const r = seeded(11);
+  for (let i = 0; i < 5000; i++) {
+    const amountC = 1000 + Math.floor(r() * 2_000_000);
+    const pH = Math.floor(r() * 1000), fC = Math.floor(r() * 1500);
+    const backC = Math.floor(r() * (amountC / 4));
+    const p: Payout = { id: 'po', date: '2026-12-17', amount_eur: amountC / 100, fee_pct: pH / 100, fee_fixed_eur: fC / 100, note: '', created_by: V };
+    const r2 = payoutBreakdown(p, [exp('2026-12-01', backC / 100, M, 'po')], [p1]);
+    const totals = Object.values(r2.total).reduce((s, x) => s + Math.round(x * 100), 0);
+    expect(Math.round(r2.fee * 100) + totals).toBe(amountC);
+    expect(Math.round(r2.fee * 100)).toBe(Math.floor((amountC * pH + fC * 10000 + 5000) / 10000));
+  }
+});

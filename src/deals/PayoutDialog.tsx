@@ -3,7 +3,7 @@ import { deletePayout, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { dm, eur, parseNum } from '../lib/format';
-import { g2g, payoutSplit, periodAt, withdrawalFee } from '../lib/money';
+import { g2g, payoutSplit, periodAt, roundEur, toCents, withdrawalFee } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
 import type { Payout } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
@@ -46,9 +46,9 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
   const chosen = waiting.filter((x) => picked.includes(x.id));
   // Money is compared in whole cents: 2.20 + 4.40 is 6.6000000000000005 in floating point.
-  const cents = (x: number) => Math.round(x * 100);
+  const cents = toCents;
   const n = parseNum(amt);
-  const optional = (v: string) => (v.trim() ? Math.round(parseNum(v) * 100) / 100 : null);
+  const optional = (v: string) => (v.trim() ? roundEur(parseNum(v)) : null);
   const feePct = optional(pct), feeFixed = optional(fixed);
   const feeOk = !Number.isNaN(feePct ?? 0) && !Number.isNaN(feeFixed ?? 0);
   const fee = n > 0 && feeOk ? withdrawalFee(n, feePct, feeFixed) : 0;

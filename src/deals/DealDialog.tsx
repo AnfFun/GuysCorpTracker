@@ -3,6 +3,7 @@ import { deleteRow, saveDeal } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf, kyivMoment, kyivToday } from '../lib/dates';
 import { eur, parseNum, whereN } from '../lib/format';
+import { roundEur } from '../lib/money';
 import type { Deal } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
@@ -37,7 +38,7 @@ export function DealDialog({ open, deal, onClose, onSaved }: { open: boolean; de
     if (!(n > 0)) return setErr('Enter the final amount after commission.');
     if (!bot) return setErr('Add a bot first.');
     const occurred_at = deal && kyivDateOf(deal.occurred_at) === date ? deal.occurred_at : kyivMoment(date);
-    const row = { bot_id: bot, occurred_at, gold_qty: q, amount_eur: Math.round(n * 100) / 100 };
+    const row = { bot_id: bot, occurred_at, gold_qty: q, amount_eur: roundEur(n) };
     try {
       const saved = await saveDeal(deal ? { id: deal.id, ...row } : row);
       await reload();
