@@ -1,10 +1,24 @@
 import { kyivToday } from '../lib/dates';
 import type { Period } from '../lib/period';
+import { DatePicker } from './DatePicker';
+import { Dropdown, type Option } from './Dropdown';
+import { MonthPicker } from './MonthPicker';
 
-/** All time by default; this or last month, a picked month, or a from–to range ("last 7 days" on Gold farm). */
+type Kind = Period['kind'];
+
+/** All time by default; this or last month, a picked month, or a from–to range ("last 7 days" on Gold farm).
+ *  Built from the site's own dropdown, month picker and calendar, not the system ones. */
 export function PeriodPicker({ value, onChange, week = false }: { value: Period; onChange: (p: Period) => void; week?: boolean }) {
   const today = kyivToday();
-  const pick = (kind: Period['kind']) => {
+  const options: Option<Kind>[] = [
+    { value: 'all', label: 'All time' },
+    { value: 'this-month', label: 'This month' },
+    { value: 'last-month', label: 'Last month' },
+    ...(week ? [{ value: 'last-7' as const, label: 'Last 7 days' }] : []),
+    { value: 'month', label: 'Pick a month…' },
+    { value: 'range', label: 'From – to…' },
+  ];
+  const pick = (kind: Kind) => {
     if (kind === 'month') onChange({ kind, month: today.slice(0, 7) });
     else if (kind === 'range') onChange({ kind, from: '', to: '' });
     else onChange({ kind } as Period);
@@ -12,23 +26,14 @@ export function PeriodPicker({ value, onChange, week = false }: { value: Period;
 
   return (
     <div className="period">
-      <label>Period
-        <select value={value.kind} onChange={(e) => pick(e.target.value as Period['kind'])}>
-          <option value="all">All time</option>
-          <option value="this-month">This month</option>
-          <option value="last-month">Last month</option>
-          {week && <option value="last-7">Last 7 days</option>}
-          <option value="month">Pick a month…</option>
-          <option value="range">From – to…</option>
-        </select>
-      </label>
+      <Dropdown label="Period" value={value.kind} options={options} onChange={pick} />
       {value.kind === 'month' && (
-        <label>Month<input type="month" value={value.month} max={today.slice(0, 7)} onChange={(e) => e.target.value && onChange({ kind: 'month', month: e.target.value })} /></label>
+        <MonthPicker label="Month" value={value.month} max={today.slice(0, 7)} onChange={(month) => onChange({ kind: 'month', month })} />
       )}
       {value.kind === 'range' && (
         <>
-          <label>From<input type="date" value={value.from} max={today} onChange={(e) => onChange({ ...value, from: e.target.value })} /></label>
-          <label>To<input type="date" value={value.to} max={today} onChange={(e) => onChange({ ...value, to: e.target.value })} /></label>
+          <DatePicker label="From" value={value.from} max={value.to || today} onChange={(from) => onChange({ ...value, from })} />
+          <DatePicker label="To" value={value.to} max={today} onChange={(to) => onChange({ ...value, to })} />
         </>
       )}
     </div>
