@@ -3,7 +3,7 @@
 -- Runs against the local seed (supabase/seed.sql): vlad ...0001 (owner), max ...0002, bogdan ...0003.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(27);
 
 -- Only this test's expenses, so local data can't join a payout by date.
 delete from public.expenses;
@@ -96,28 +96,23 @@ select is_empty(
   'a returned expense cannot be deleted'
 );
 
+-- Max enters a subscription after the payout was recorded, dated before it.
+insert into public.expenses (id, date, amount_eur, kind, note, paid_by) values
+  ('00000000-0000-4000-8000-0000000000e5', '2026-12-16', 6, 'sub', 'WoW Sub', '00000000-0000-4000-8000-000000000002');
 do $$ begin
-  perform public.save_payout('00000000-0000-4000-8000-0000000000f1', '2026-12-11', 300, 'December', array['00000000-0000-4000-8000-0000000000e2']::uuid[]);
+  perform public.save_payout('00000000-0000-4000-8000-0000000000f1', '2026-12-17', 300, 'December, note fixed', array['00000000-0000-4000-8000-0000000000e2']::uuid[]);
 end $$;
 select results_eq(
   $$select string_agg(right(id::text, 2) || ':' || coalesce(right(payout_id::text, 2), '-'), ',' order by id) from expenses$$,
-  array['e1:-,e2:f1,e3:-,e4:-'],
-  'moving a payout before a subscription lets the subscription wait again'
-);
-do $$ begin
-  perform public.save_payout('00000000-0000-4000-8000-0000000000f1', '2026-12-17', 300, 'December', array['00000000-0000-4000-8000-0000000000e2']::uuid[]);
-end $$;
-select results_eq(
-  $$select string_agg(right(id::text, 2) || ':' || coalesce(right(payout_id::text, 2), '-'), ',' order by id) from expenses$$,
-  array['e1:f1,e2:f1,e3:-,e4:-'],
-  'moving it back returns the subscription again'
+  array['e1:f1,e2:f1,e3:-,e4:-,e5:-'],
+  'editing a payout keeps what it returned and takes no subscription entered after it'
 );
 do $$ begin
   perform public.save_payout('00000000-0000-4000-8000-0000000000f1', '2026-12-17', 300, 'December', array[]::uuid[]);
 end $$;
 select results_eq(
   $$select string_agg(right(id::text, 2) || ':' || coalesce(right(payout_id::text, 2), '-'), ',' order by id) from expenses$$,
-  array['e1:f1,e2:-,e3:-,e4:-'],
+  array['e1:f1,e2:-,e3:-,e4:-,e5:-'],
   'an Other dropped from a payout waits again, the subscription stays'
 );
 do $$ begin
@@ -125,22 +120,43 @@ do $$ begin
 end $$;
 
 select results_eq(
-  $$select (delete_payout('00000000-0000-4000-8000-0000000000f1'))->>'expense_ids'$$,
-  array['["00000000-0000-4000-8000-0000000000e2"]'],
-  'deleting a payout hands back its Other expenses for undo, not the subscription'
+  $$select (d->>'expense_ids') || ' ' || (d->>'shared_ids') from (select delete_payout('00000000-0000-4000-8000-0000000000f1') d) x$$,
+  array['["00000000-0000-4000-8000-0000000000e2"] ["00000000-0000-4000-8000-0000000000e1"]'],
+  'deleting a payout hands back its Other expenses and its subscriptions apart, for undo'
 );
 select results_eq(
   $$select string_agg(right(id::text, 2) || ':' || coalesce(right(payout_id::text, 2), '-'), ',' order by id) from expenses$$,
-  array['e1:-,e2:-,e3:-,e4:-'],
+  array['e1:-,e2:-,e3:-,e4:-,e5:-'],
   'deleting a payout frees its expenses'
 );
 do $$ begin
-  perform public.save_payout('00000000-0000-4000-8000-0000000000f1', '2026-12-17', 300, 'December', array['00000000-0000-4000-8000-0000000000e2']::uuid[]);
+  perform public.save_payout('00000000-0000-4000-8000-0000000000f1', '2026-12-17', 300, 'December', array['00000000-0000-4000-8000-0000000000e2']::uuid[], array['00000000-0000-4000-8000-0000000000e1']::uuid[]);
 end $$;
 select results_eq(
   $$select string_agg(right(id::text, 2) || ':' || coalesce(right(payout_id::text, 2), '-'), ',' order by id) from expenses$$,
-  array['e1:f1,e2:f1,e3:-,e4:-'],
-  'undo brings the payout back with the same expenses'
+  array['e1:f1,e2:f1,e3:-,e4:-,e5:-'],
+  'undo brings back exactly the same expenses, not the subscription entered since'
+);
+do $$ begin
+  perform public.save_payout('00000000-0000-4000-8000-0000000000f1', '2026-12-11', 300, 'December', array['00000000-0000-4000-8000-0000000000e2']::uuid[]);
+end $$;
+select results_eq(
+  $$select string_agg(right(id::text, 2) || ':' || coalesce(right(payout_id::text, 2), '-'), ',' order by id) from expenses$$,
+  array['e1:-,e2:f1,e3:-,e4:-,e5:-'],
+  'moving a payout before a subscription lets the subscription wait for the next payout'
+);
+do $$ begin
+  perform public.save_payout(null, '2026-12-17', 50, 'Next', array[]::uuid[]);
+end $$;
+select results_eq(
+  $$select string_agg(right(id::text, 2) || ':' || case when payout_id is null then '-' when payout_id = '00000000-0000-4000-8000-0000000000f1' then 'f1' else 'new' end, ',' order by id) from expenses$$,
+  array['e1:new,e2:f1,e3:-,e4:-,e5:new'],
+  'the next new payout returns the subscriptions waiting up to its date'
+);
+select throws_ok(
+  $$select save_payout(null, '2026-12-25', 50, '', array[]::uuid[], array['00000000-0000-4000-8000-0000000000e2']::uuid[])$$,
+  'P0001', 'Only subscriptions and services are brought back with a payout that way',
+  'only shared costs can be handed to a payout to bring back'
 );
 
 select throws_ok(

@@ -104,18 +104,19 @@ export async function restoreRow(table: Table, row: Record<string, unknown>): Pr
   must(await supabase.from(table).insert(table === 'expenses' ? rest : row));
 }
 
-/** expense_ids are the Other expenses Vlad picked; the database returns the subscriptions and services waiting by itself. */
-export type PayoutInput = { id?: string; date: string; amount_eur: number; note: string; expense_ids: string[] };
+/** expense_ids are the Other expenses Vlad picked. A new payout also returns the subscriptions and services waiting by
+ *  itself, and an edited one keeps those it returns. shared_ids is for Undo: bring back exactly those shared costs. */
+export type PayoutInput = { id?: string; date: string; amount_eur: number; note: string; expense_ids: string[]; shared_ids?: string[] };
 
 /** Records or updates a payout and the expenses it returns (owner only). Saving a deleted payout's id brings it back. */
 export async function savePayout(p: PayoutInput): Promise<string> {
-  return must(await supabase.rpc('save_payout', { p_id: p.id ?? null, p_date: p.date, p_amount: p.amount_eur, p_note: p.note, p_expense_ids: p.expense_ids }));
+  return must(await supabase.rpc('save_payout', { p_id: p.id ?? null, p_date: p.date, p_amount: p.amount_eur, p_note: p.note, p_expense_ids: p.expense_ids, p_shared_ids: p.shared_ids ?? null }));
 }
 
 /** Deletes a payout (its expenses wait again) and returns it, for Undo through savePayout. */
 export async function deletePayout(id: string): Promise<Required<PayoutInput>> {
   const r: any = must(await supabase.rpc('delete_payout', { p_id: id }));
-  return { id: r.id, date: r.date, amount_eur: n(r.amount_eur), note: r.note ?? '', expense_ids: r.expense_ids ?? [] };
+  return { id: r.id, date: r.date, amount_eur: n(r.amount_eur), note: r.note ?? '', expense_ids: r.expense_ids ?? [], shared_ids: r.shared_ids ?? [] };
 }
 
 export async function addBot(b: Pick<Bot, 'line_id' | 'name' | 'vm' | 'color'>): Promise<Bot> {

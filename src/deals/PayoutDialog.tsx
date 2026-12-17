@@ -41,11 +41,12 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     .filter((x) => !isShared(x.kind) && (x.payout_id == null || (payout != null && x.payout_id === payout.id)))
     .sort(byDate);
   const chosen = waiting.filter((x) => picked.includes(x.id));
-  // Subscriptions and services go back by themselves: those waiting up to the payout's date, and those it already returns.
-  const auto = [
-    ...waitingShared(data.expenses, date),
-    ...data.expenses.filter((x) => payout != null && isShared(x.kind) && x.payout_id === payout.id && x.date <= date),
-  ].sort(byDate);
+  // Subscriptions and services go back by themselves: a new payout takes those waiting up to its date; an edited one
+  // keeps those it returns (unless it now comes before them), and the ones waiting go to the next payout.
+  const auto = (payout
+    ? data.expenses.filter((x) => isShared(x.kind) && x.payout_id === payout.id && x.date <= date)
+    : waitingShared(data.expenses, date)
+  ).sort(byDate);
   // Money is compared in whole cents: 2.20 + 4.40 is 6.6000000000000005 in floating point.
   const cents = toCents;
   const n = parseNum(amt);

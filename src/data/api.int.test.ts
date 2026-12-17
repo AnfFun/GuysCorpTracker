@@ -93,7 +93,7 @@ test('a payout returns waiting subscriptions by itself, and undo after delete re
   expect((await loadAll()).expenses.find((e) => e.id === x.id)?.payout_id).toBe(id);
 
   const gone = await deletePayout(id);
-  expect(gone.expense_ids).toEqual([]);
+  expect(gone).toMatchObject({ expense_ids: [], shared_ids: [x.id] });
   expect((await loadAll()).expenses.find((e) => e.id === x.id)?.payout_id).toBeNull();
 
   await savePayout(gone);

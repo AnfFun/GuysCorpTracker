@@ -103,6 +103,15 @@ test('editing a payout shows the expenses it returned as picked', async () => {
   expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ id: 'po1', expense_ids: ['x2'] }));
 });
 
+test('editing a payout keeps the subscriptions it returned and takes no waiting one', () => {
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
+  data.payouts.push(po1);
+  data.expenses[1].payout_id = 'po1';
+  // The Bot subscription (12 Dec) is still waiting: it goes back with the next new payout, not this one.
+  render(<PayoutDialog open payout={po1} onClose={() => {}} />);
+  expect(screen.queryByText(/Returned automatically/)).not.toBeInTheDocument();
+});
+
 test('with nothing to return the list says so', () => {
   data.expenses = [];
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
