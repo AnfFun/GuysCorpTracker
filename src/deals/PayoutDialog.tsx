@@ -54,7 +54,8 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
   const fee = n > 0 && feeOk ? withdrawalFee(n, feePct, feeFixed) : 0;
   const received = (cents(n) - cents(fee)) / 100;
   const split = n > 0 && received > 0 ? payoutSplit(received, chosen, periodAt(data.periods, date)) : null;
-  const onG2G = g2g(data.deals, data.payouts).balance + (payout?.amount_eur ?? 0);
+  // What Vlad can take out: the G2G balance, plus this payout's own amount when he is editing it.
+  const onG2G = (toCents(g2g(data.deals, data.payouts).balance) + toCents(payout?.amount_eur ?? 0)) / 100;
   const preview = split && [
     ...people.filter((p) => split.back[p.id]).map((p) => `${p.display_name} gets ${eur(split.back[p.id])} back`),
     `${eur(split.rest)} split: ` + people.map((p) => `${p.display_name} ${eur(split.parts[p.id] ?? 0)}`).join(' · '),
@@ -92,6 +93,13 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     <Dialog open={open} onClose={onClose}>
       <form className="dlg" onSubmit={submit} noValidate>
         <h2>{payout ? 'Edit payout' : 'New payout'}</h2>
+        <div className="g2gnow" data-testid="g2g-now">
+          <span>{payout ? 'Available for this payout' : 'On G2G now'}</span>
+          <b>{eur(onG2G)}</b>
+          {onG2G > 0 && (
+            <button type="button" className="lnk" aria-label={`Use all ${eur(onG2G)}`} onClick={() => setAmt(String(onG2G))}>Use all</button>
+          )}
+        </div>
         <div className="g2">
           <label>Amount withdrawn, €<input inputMode="decimal" autoComplete="off" placeholder="300.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
           <DatePicker label="Date" value={date} max={today} clearable={false} onChange={(d) => setDate(d || today)} />

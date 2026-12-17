@@ -146,3 +146,29 @@ test('the payout dialog uses no system date field', () => {
   const { container } = render(<PayoutDialog open payout={null} onClose={() => {}} />);
   expect(container.querySelectorAll('select, input[type=date]')).toHaveLength(0);
 });
+
+test('a new payout shows what is on G2G now, so Vlad knows how much he can withdraw', () => {
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  expect(screen.getByTestId('g2g-now')).toHaveTextContent('On G2G now€400.00');
+});
+
+test('use all puts the whole G2G balance into the amount', async () => {
+  data.payouts.push({ id: 'po0', date: '2026-12-11', amount_eur: 112.35, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V });
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Use all €287.65' }));
+  expect(amount()).toHaveValue('287.65');
+});
+
+test('editing a payout shows what was available for it, its own amount included', () => {
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, fee_pct: null, fee_fixed_eur: null, note: '', created_by: V };
+  data.payouts.push(po1);
+  render(<PayoutDialog open payout={po1} onClose={() => {}} />);
+  expect(screen.getByTestId('g2g-now')).toHaveTextContent('Available for this payout€400.00');
+});
+
+test('with nothing on G2G there is nothing to use', () => {
+  data.deals = [];
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  expect(screen.getByTestId('g2g-now')).toHaveTextContent('On G2G now€0.00');
+  expect(screen.queryByRole('button', { name: /Use all/ })).not.toBeInTheDocument();
+});

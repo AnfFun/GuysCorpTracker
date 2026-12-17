@@ -82,3 +82,9 @@ tr.clk:hover td{background:var(--panel2)}
 .months button[aria-pressed=true],.days button[aria-pressed=true]{background:var(--red);color:#fff6f4}
 .months button:disabled,.days button:disabled{color:var(--dim);cursor:default}
 .calclear{margin-top:8px}
+
+/* Payout form: the G2G balance Vlad can withdraw, with a button that puts all of it into the amount. */
+.g2gnow{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:10px 16px;border:1px solid var(--line2);border-radius:10px;background:var(--bg)}
+.g2gnow span{font:600 13px/1.2 var(--cond);text-transform:uppercase;letter-spacing:.09em;color:var(--mut)}
+.g2gnow b{font:600 22px/1.2 var(--cond)}
+.g2gnow .lnk{margin-left:auto;min-height:36px}
