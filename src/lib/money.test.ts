@@ -85,6 +85,8 @@ test('a payout breaks down into what each partner gets after the G2G fee', () =>
   expect(r).toMatchObject({ fee: 11.96, received: 288.04, rule: '2.99% + €2.99', back: { [M]: 20 }, parts: { [V]: 134.02, [M]: 67.01, [B]: 67.01 } });
   expect(r.total).toEqual({ [V]: 134.02, [M]: 87.01, [B]: 67.01 });
   expect(r.returned.map((x) => x.amount_eur)).toEqual([20]);
+  expect(r.cuts.map((c) => c.by)).toEqual([{ [V]: 10, [M]: 5, [B]: 5 }]);
+  expect(r.start).toEqual({ [V]: 144.02, [M]: 72.01, [B]: 72.01 });
 });
 
 test('the G2G fee rounds a half cent up, as the database does', () => {
@@ -119,6 +121,10 @@ test('a payout always adds up: fee + investments returned + every share = the am
     const r2 = payoutBreakdown(p, [exp('2026-12-01', backC / 100, M, 'po')], [p1]);
     const totals = Object.values(r2.total).reduce((s, x) => s + Math.round(x * 100), 0);
     expect(Math.round(r2.fee * 100) + totals).toBe(amountC);
+    const cents = (o: Record<string, number>) => Object.values(o).reduce((s, x) => s + Math.round(x * 100), 0);
+    expect(cents(r2.cuts[0].by)).toBe(backC);
+    expect(cents(r2.start)).toBe(Math.round(r2.received * 100));
+    for (const id of Object.keys(r2.parts)) expect(Math.round(r2.start[id] * 100) - Math.round(r2.cuts[0].by[id] * 100)).toBe(Math.round(r2.parts[id] * 100));
     expect(Math.round(r2.fee * 100)).toBe(Math.floor((amountC * pH + fC * 10000 + 5000) / 10000));
   }
 });

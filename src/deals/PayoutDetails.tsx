@@ -2,11 +2,12 @@ import { useData } from '../data/DataProvider';
 import { dmy, eur } from '../lib/format';
 import { payoutBreakdown } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
-import type { Payout } from '../lib/types';
+import type { Expense, Payout } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { KIND } from './ExpenseDialog';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
+const label = (x: Expense) => x.note || KIND[x.kind];
 
 /** How one payout is shared out: each partner's share of profit and returned investments, apart and in total. */
 export function PayoutDetails({ payout, onClose }: { payout: Payout | null; onClose: () => void }) {
@@ -27,12 +28,21 @@ export function PayoutDetails({ payout, onClose }: { payout: Payout | null; onCl
           </p>
           <ul className="payto" aria-label="Who gets what">
             {people.map((p) => {
-              const share = split.parts[p.id] ?? 0, back = split.back[p.id] ?? 0, total = split.total[p.id] ?? 0;
+              const total = split.total[p.id] ?? 0;
+              // One step a line: the share before investments, what the partner chipped in to whom and for what, what came back.
+              const steps: [string, string][] = [
+                ['Share of profit', eur(split.start[p.id] ?? 0)],
+                ...split.cuts.filter((c) => (c.by[p.id] ?? 0) > 0)
+                  .map((c): [string, string] => [c.x.paid_by ? `${nameOf(data.profiles, c.x.paid_by)}: ${label(c.x)}` : label(c.x), `−${eur(c.by[p.id])}`]),
+                ...returned.filter((x) => x.paid_by === p.id).map((x): [string, string] => [`Investment back: ${label(x)}`, eur(x.amount_eur, true)]),
+              ];
               return (
                 <li key={p.id}>
                   <span className="payee"><b>{p.display_name}</b> <span className="mut">{pctFmt.format(period?.parts[p.id] ?? 0)}%</span></span>
                   <b className="amt">{eur(total)}</b>
-                  <small>{`share of profit ${eur(share)}${back ? ` · investments ${eur(back)}` : ''}`}</small>
+                  <dl className="steps">
+                    {steps.map(([what, amt], i) => <div key={i}><dt>{what}</dt><dd>{amt}</dd></div>)}
+                  </dl>
                 </li>
               );
             })}
