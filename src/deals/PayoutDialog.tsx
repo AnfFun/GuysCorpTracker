@@ -3,12 +3,13 @@ import { deletePayout, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { dm, eur, parseNum } from '../lib/format';
-import { g2g, isShared, leftEur, payoutSplit, periodAt, roundEur, toCents, waitingShared } from '../lib/money';
-import { nameOf, ordered } from '../lib/people';
+import { g2g, isShared, leftEur, periodAt, roundEur, splitOf, toCents, waitingShared } from '../lib/money';
+import { nameOf } from '../lib/people';
 import type { Expense, Payout } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
 import { KIND } from './ExpenseDialog';
+import { PayoutSplit } from './PayoutSplit';
 import { DatePicker } from '../ui/DatePicker';
 
 /** Vlad records money withdrawn from G2G and picks which partners' expenses it returns. G2G's withdrawal fees are not counted. */
@@ -35,7 +36,6 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, payout?.id]);
 
-  const people = ordered(data.profiles);
   const byDate = (a: Expense, b: Expense) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
   // Other spending Vlad can pick, with what is left of each; this payout's own part counts as not returned yet.
   const left = (x: Expense) => leftEur(x, payout?.id);
@@ -53,16 +53,12 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
   // Money is compared in whole cents: 2.20 + 4.40 is 6.6000000000000005 in floating point.
   const cents = toCents;
   const n = parseNum(amt);
-  const split = n > 0 ? payoutSplit(n, [...auto, ...chosen], periodAt(data.periods, date)) : null;
+  const split = n > 0 ? splitOf(n, [...auto, ...chosen], periodAt(data.periods, date)) : null;
   // What Vlad can take out: the G2G balance, plus this payout's own amount when he is editing it.
   const onG2G = (toCents(g2g(data.deals, data.payouts).balance) + toCents(payout?.amount_eur ?? 0)) / 100;
   // What the payout gives back, in cents: when it is more than the amount, the split would go below zero.
   const backC = [...auto, ...chosen].reduce((s, x) => s + cents(x.amount_eur), 0);
   const over = n > 0 && backC > cents(n);
-  const preview = split && !over && [
-    ...people.filter((p) => split.back[p.id]).map((p) => `${p.display_name} gets ${eur(split.back[p.id])} back`),
-    `${eur(split.rest)} split: ` + people.map((p) => `${p.display_name} ${eur(split.parts[p.id] ?? 0)}`).join(' · '),
-  ].join(' · ');
 
   // Ticking fills in all that is left; Vlad can lower it.
   const toggle = (x: Expense) => setPicked(({ [x.id]: had, ...rest }) => (had !== undefined ? rest : { ...rest, [x.id]: String(left(x)) }));
@@ -129,14 +125,14 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
                 </label>
               )}
             </div>
-          )) : <p className="mut">Nothing to return.</p>}
+          )) : <p className="mut">No Other spending waits to be returned.</p>}
         </fieldset>
         {auto.length > 0 && (
           <p className="hint">{'Returned automatically: ' + auto.map((x) => `${nameOf(data.profiles, x.paid_by)} · ${x.note || KIND[x.kind]} ${eur(x.amount_eur)}`).join(', ')}</p>
         )}
         <label>Note<input autoComplete="off" placeholder="Optional" value={note} onChange={(e) => setNote(e.target.value)} /></label>
         {over && <p className="hint warn">{`Returning ${eur(backC / 100)} is more than the ${eur(n)} withdrawn.`}</p>}
-        {preview && <p className="hint">{preview}</p>}
+        {split && !over && <PayoutSplit split={split} profiles={data.profiles} />}
         <p className="err" role="alert">{err}</p>
         <div className="acts">
           <button className="btn pri" type="submit" disabled={busy} aria-busy={busy}>Save payout</button>

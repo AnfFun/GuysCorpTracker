@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { AllData } from '../data/api';
 import type { Payout } from '../lib/types';
 import { M, V, baseData } from '../test/fixtures';
+import { splitRow } from '../test/ui';
 import { PayoutDetails } from './PayoutDetails';
 
 let data: AllData = baseData();
@@ -18,12 +19,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 });
 
-/** One partner's line: [name, what to send, how it is made up, one step a line]. */
-const row = (name: string) => {
-  const li = within(screen.getByRole('list', { name: 'Who gets what' })).getByText(name).closest('li')!;
-  const steps = [...li.querySelectorAll('.steps div')].map((d) => `${d.querySelector('dt')!.textContent} ${d.querySelector('dd')!.textContent}`);
-  return [li.querySelector('.payee')!.textContent, li.querySelector('.amt')!.textContent, steps];
-};
+const row = splitRow;
 
 test('a payout shows what each partner gets: share of profit, who each chipped in to and for what, investments back, and the total', () => {
   render(<PayoutDetails payout={po1} onClose={() => {}} />);

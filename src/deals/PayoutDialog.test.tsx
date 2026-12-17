@@ -5,6 +5,7 @@ import type { AllData } from '../data/api';
 import { kyivToday } from '../lib/dates';
 import type { Expense, Payout } from '../lib/types';
 import { B, M, PVP, V, baseData, vlad } from '../test/fixtures';
+import { splitRow as row } from '../test/ui';
 import { PayoutDialog } from './PayoutDialog';
 
 const savePayout = vi.fn();
@@ -33,7 +34,10 @@ const amount = () => screen.getByLabelText('Amount withdrawn, €');
 test('the preview returns the subscription by itself and splits the rest by shares', async () => {
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   await userEvent.type(amount(), '300');
-  expect(screen.getByText('Max gets €20.00 back · €280.00 split: Vlad €140.00 · Max €70.00 · Bogdan €70.00')).toBeInTheDocument();
+  // The same breakdown as a saved payout shows, while Vlad types.
+  expect(row('Vlad')).toEqual(['Vlad 50%', '€140.00', ['Share of profit €150.00', 'Max: Bot subscription −€10.00']]);
+  expect(row('Max')).toEqual(['Max 25%', '€90.00', ['Share of profit €75.00', 'Max: Bot subscription −€5.00', 'Investment back: Bot subscription +€20.00']]);
+  expect(row('Bogdan')).toEqual(['Bogdan 25%', '€70.00', ['Share of profit €75.00', 'Max: Bot subscription −€5.00']]);
 });
 
 test('a subscription has no checkbox: it is listed as returned automatically', () => {
@@ -53,7 +57,8 @@ test('picking an Other expense returns it too; only the picked ones are sent', a
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   await userEvent.type(amount(), '300');
   await userEvent.click(screen.getByRole('checkbox', { name: X2 }));
-  expect(screen.getByText('Max gets €20.00 back · Bogdan gets €10.00 back · €270.00 split: Vlad €135.00 · Max €67.50 · Bogdan €67.50')).toBeInTheDocument();
+  expect(row('Max')).toEqual(['Max 25%', '€87.50', ['Share of profit €75.00', 'Max: Bot subscription −€5.00', 'Bogdan: VPN −€2.50', 'Investment back: Bot subscription +€20.00']]);
+  expect(row('Bogdan')).toEqual(['Bogdan 25%', '€77.50', ['Share of profit €75.00', 'Max: Bot subscription −€5.00', 'Bogdan: VPN −€2.50', 'Investment back: VPN +€10.00']]);
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
   expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 300, returns: [{ expense_id: 'x2', amount_eur: 10 }] }));
 });
@@ -69,7 +74,7 @@ test('a payout smaller than the subscriptions and services waiting is refused', 
 test('a comma decimal is read as a decimal', async () => {
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   await userEvent.type(amount(), '100,4');
-  expect(screen.getByText('Max gets €20.00 back · €80.40 split: Vlad €40.20 · Max €20.10 · Bogdan €20.10')).toBeInTheDocument();
+  expect(row('Vlad')).toEqual(['Vlad 50%', '€40.20', ['Share of profit €50.20', 'Max: Bot subscription −€10.00']]);
 });
 
 test('picking more than the payout is refused', async () => {
@@ -134,7 +139,7 @@ test('returning more than the payout says so instead of a split below zero', asy
   await userEvent.type(amount(), '300');
   await userEvent.click(screen.getByRole('checkbox', { name: '10 Dec · Vlad · Computer · €1,000.00' }));
   expect(screen.getByText('Returning €1,000.00 is more than the €300.00 withdrawn.')).toBeInTheDocument();
-  expect(screen.queryByText(/split/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('list', { name: 'Who gets what' })).not.toBeInTheDocument();
 });
 
 test('part of an Other expense can be returned', async () => {
@@ -144,7 +149,8 @@ test('part of an Other expense can be returned', async () => {
   await userEvent.click(screen.getByRole('checkbox', { name: '10 Dec · Vlad · Computer · €1,000.00' }));
   await userEvent.clear(screen.getByLabelText('Return now: Computer'));
   await userEvent.type(screen.getByLabelText('Return now: Computer'), '200');
-  expect(screen.getByText('Vlad gets €200.00 back · €100.00 split: Vlad €50.00 · Max €25.00 · Bogdan €25.00')).toBeInTheDocument();
+  expect(row('Vlad')).toEqual(['Vlad 50%', '€250.00', ['Share of profit €150.00', 'Vlad: Computer −€100.00', 'Investment back: Computer +€200.00']]);
+  expect(row('Max')).toEqual(['Max 25%', '€25.00', ['Share of profit €75.00', 'Vlad: Computer −€50.00']]);
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
   expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 300, returns: [{ expense_id: 'x3', amount_eur: 200 }] }));
 });
@@ -175,7 +181,7 @@ test('editing a payout fills in what it returned of each Other expense', () => {
 test('with nothing to return the list says so', () => {
   data.expenses = [];
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
-  expect(screen.getByText('Nothing to return.')).toBeInTheDocument();
+  expect(screen.getByText('No Other spending waits to be returned.')).toBeInTheDocument();
 });
 
 test('a payout equal to the picked expenses is accepted', async () => {
@@ -209,7 +215,7 @@ test('a payout has no withdrawal fee: the whole amount is split', async () => {
   expect(screen.queryByLabelText('Fixed fee, €')).not.toBeInTheDocument();
   await userEvent.type(amount(), '300');
   expect(screen.queryByText(/received/)).not.toBeInTheDocument();
-  expect(screen.getByText('€300.00 split: Vlad €150.00 · Max €75.00 · Bogdan €75.00')).toBeInTheDocument();
+  expect(row('Vlad')).toEqual(['Vlad 50%', '€150.00', ['Share of profit €150.00']]);
 });
 
 test('the payout dialog uses no system date field', () => {

@@ -106,21 +106,27 @@ export const payoutSplit = (amount: number, returned: Expense[], period: SharePe
   return { back, rest, parts: sharesOf(rest, period) };
 };
 
-/** Everything about one payout: the investments it returned, and per partner the share of profit (parts),
+/** Who gets what from a payout of `amount` that returns these expenses: per partner the share of profit (parts),
  *  the investments back (back) and what to send in total. No withdrawal fee is counted.
  *  Spelled out per partner: the share before investments (start), less what each returned investment took
  *  from it (cuts: each one split by the period's percentages), is the share of profit, to the cent. */
-export const payoutBreakdown = (p: Payout, expenses: Expense[], periods: SharePeriod[]) => {
-  // The subscriptions and services it returned, whole, and of each Other expense the part it returned.
-  const returned = [
-    ...expenses.filter((x) => isShared(x.kind) && x.payout_id === p.id),
-    ...expenses.flatMap((x) => (isShared(x.kind) ? [] : (x.returns ?? []).filter((r) => r.payout_id === p.id).map((r) => ({ ...x, amount_eur: r.amount_eur })))),
-  ].sort(byDate);
-  const period = periods.length ? periodAt(periods, p.date) : undefined;
-  const split = payoutSplit(p.amount_eur, returned, period);
+export const splitOf = (amount: number, returnedExpenses: Expense[], period: SharePeriod | undefined) => {
+  const returned = [...returnedExpenses].sort(byDate);
+  const split = payoutSplit(amount, returned, period);
   const ids = new Set([...Object.keys(split.parts), ...Object.keys(split.back)]);
   const total = Object.fromEntries([...ids].map((id) => [id, (toCents(split.parts[id] ?? 0) + toCents(split.back[id] ?? 0)) / 100]));
   const cuts = returned.map((x) => ({ x, by: sharesOf(x.amount_eur, period) }));
   const start = Object.fromEntries(Object.entries(split.parts).map(([id, v]) => [id, (toCents(v) + sum(cuts, (c) => toCents(c.by[id] ?? 0))) / 100]));
   return { ...split, returned, period, total, cuts, start };
+};
+export type Split = ReturnType<typeof splitOf>;
+
+/** Everything about one saved payout (see splitOf): what it returned, and who gets what. */
+export const payoutBreakdown = (p: Payout, expenses: Expense[], periods: SharePeriod[]): Split => {
+  // The subscriptions and services it returned, whole, and of each Other expense the part it returned.
+  const returned = [
+    ...expenses.filter((x) => isShared(x.kind) && x.payout_id === p.id),
+    ...expenses.flatMap((x) => (isShared(x.kind) ? [] : (x.returns ?? []).filter((r) => r.payout_id === p.id).map((r) => ({ ...x, amount_eur: r.amount_eur })))),
+  ];
+  return splitOf(p.amount_eur, returned, periods.length ? periodAt(periods, p.date) : undefined);
 };
