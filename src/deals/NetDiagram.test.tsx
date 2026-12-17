@@ -25,11 +25,30 @@ test('the G2G station shows the money on G2G now, and an investment shows as + u
   expect(texts.some((t) => t?.includes('expenses'))).toBe(false);
 });
 
-test('on a phone, no partner branch runs past its dot into the label', () => {
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 330, height: 300, top: 0, left: 0, right: 330, bottom: 300, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+const phone = () => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 330, height: 300, top: 0, left: 0, right: 330, bottom: 300, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+const cy = (c: Element) => Number(c.getAttribute('cy'));
+
+test('on a phone the split runs top to bottom: bots, then G2G, then the partners', () => {
+  phone();
   const { container } = render(<NetDiagram pulse={0} />);
-  const dots = [...container.querySelectorAll('circle.tdot')].map((c) => Number(c.getAttribute('cx')));
-  const reach = [...container.querySelectorAll('path.br')].map((p) => Math.max(...[...p.getAttribute('d')!.matchAll(/[MHL](\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]))));
-  expect(reach).toHaveLength(3);
-  reach.forEach((x, i) => expect(x).toBeLessThanOrEqual(dots[i]));
+  const bots = [...container.querySelectorAll('circle.bdot')].map(cy);
+  const hub = cy(container.querySelector('circle.hub')!);
+  const partners = [...container.querySelectorAll('circle.tdot')].map(cy);
+  expect(bots.length).toBe(2);
+  expect(partners.length).toBe(3);
+  bots.forEach((y) => expect(y).toBeLessThan(hub));
+  partners.forEach((y) => expect(y).toBeGreaterThan(hub));
+  // the partners sit side by side in one row
+  expect(new Set(partners).size).toBe(1);
+});
+
+test('on a phone each partner branch ends exactly at its dot', () => {
+  phone();
+  const { container } = render(<NetDiagram pulse={0} />);
+  const dots = [...container.querySelectorAll('circle.tdot')].map((c) => `${c.getAttribute('cx')},${c.getAttribute('cy')}`);
+  const ends = [...container.querySelectorAll('path.br')].map((p) => {
+    const n = p.getAttribute('d')!.match(/-?\d+(?:\.\d+)?/g)!;
+    return `${n[n.length - 2]},${n[n.length - 1]}`;
+  });
+  expect(ends).toEqual(dots);
 });

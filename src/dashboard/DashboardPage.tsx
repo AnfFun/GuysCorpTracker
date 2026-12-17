@@ -7,10 +7,11 @@ import { NetDiagram } from '../deals/NetDiagram';
 import { PayoutDetails } from '../deals/PayoutDetails';
 import { kyivDateOf, kyivToday } from '../lib/dates';
 import { dm, eur, eurParts, int, shortN } from '../lib/format';
-import { currentPeriod, doneDeals, g2g, invested, payoutBreakdown, sharesOf } from '../lib/money';
+import { currentPeriod, doneDeals, g2g, invested, payoutBreakdown, periodAt, sharesOf } from '../lib/money';
 import { nameOf } from '../lib/people';
-import { dealStats, inRange, monthLabel, periodRange } from '../lib/period';
+import { inRange, monthLabel, periodRange } from '../lib/period';
 import type { Payout } from '../lib/types';
+import { Hint } from '../ui/Hint';
 import { Icon } from '../ui/Icon';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
@@ -34,11 +35,18 @@ export function DashboardPage() {
   const by = (id: string | null) => nameOf(data.profiles, id);
 
   const t = g2g(data.deals, data.payouts);
-  // Income and Paid out on the dashboard are this month's; G2G now is the whole balance.
+  // Income and Paid out on the dashboard are this month's and only your part; G2G now is the whole balance.
   const month = periodRange({ kind: 'this-month' }, today);
   const mon = monthLabel(today.slice(0, 7)).slice(0, 3);
-  const incomeMonth = dealStats(data.deals, month).earned;
-  const paidMonth = Math.round(data.payouts.filter((p) => inRange(p.date, month)).reduce((s, p) => s + p.amount_eur, 0) * 100) / 100;
+  const cents = (x: number) => Math.round(x * 100) / 100;
+  const myIncome = me
+    ? cents(doneDeals(data.deals)
+      .filter((d) => inRange(kyivDateOf(d.occurred_at), month))
+      .reduce((s, d) => s + (d.amount_eur * (data.periods.length ? periodAt(data.periods, kyivDateOf(d.occurred_at)).parts[me.id] ?? 0 : 0)) / 100, 0))
+    : 0;
+  const myPaid = me
+    ? cents(data.payouts.filter((p) => inRange(p.date, month)).reduce((s, p) => s + (payoutBreakdown(p, data.expenses, data.periods).total[me.id] ?? 0), 0))
+    : 0;
   const cur = currentPeriod(data.periods, today);
   const myPct = me ? cur?.parts[me.id] ?? 0 : 0;
   const myShare = me ? sharesOf(t.balance, cur)[me.id] ?? 0 : 0;
@@ -65,8 +73,8 @@ export function DashboardPage() {
           <dl className="trio" data-testid="dash-trio">
             <div><dt>G2G now</dt><dd>{eur(t.balance)}</dd></div>
             <div><dt>Your share</dt><dd>{pctFmt.format(myPct)}%</dd></div>
-            <div><dt>Income, {mon}</dt><dd>{eur(incomeMonth)}</dd></div>
-            <div><dt>Paid out, {mon}</dt><dd>{eur(paidMonth)}</dd></div>
+            <div><dt>Income, {mon}<Hint label="Income" text="Your share of this month's deals, by the shares in force on each deal's day." /></dt><dd>{eur(myIncome)}</dd></div>
+            <div><dt>Paid out, {mon}<Hint label="Paid out" text="Your part of this month's payouts: share of profit plus investments returned, after G2G's withdrawal fee where one was entered." /></dt><dd>{eur(myPaid)}</dd></div>
           </dl>
         </div>
         <div className="pn">
