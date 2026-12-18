@@ -63,8 +63,22 @@ test('farm by month: gold, hours and gold per hour, newest month first', () => {
 
 test('deal stats for a period: earned, gold sold and deal count', () => {
   const deals = [deal('a', '2026-12-02T10:00:00Z', 1000, 100), deal('b', '2026-11-10T10:00:00Z', 1000, 120)];
-  expect(dealStats(deals, { from: '2026-12-01', to: '2026-12-31' })).toEqual({ earned: 100, gold: 1000, deals: 1 });
-  expect(dealStats(deals, { from: null, to: null })).toEqual({ earned: 220, gold: 2000, deals: 2 });
+  expect(dealStats(deals, { from: '2026-11-01', to: '2026-11-30' }, today)).toEqual({ earned: 120, gold: 1000, deals: 1, days: 30, perDay: 4 });
+  expect(dealStats(deals, { from: null, to: null }, today)).toMatchObject({ earned: 220, gold: 2000, deals: 2 });
+});
+
+test("per day counts the period's days up to today: the month so far, all time from the first deal", () => {
+  const deals = [deal('a', '2026-12-02T10:00:00Z', 1000, 102), deal('b', '2026-11-10T10:00:00Z', 1000, 120)];
+  expect(dealStats(deals, { from: '2026-12-01', to: '2026-12-31' }, today)).toMatchObject({ days: 17, perDay: 6 });
+  expect(dealStats(deals, { from: null, to: null }, today)).toMatchObject({ days: 38 }); // 10 Nov – 17 Dec
+  expect(dealStats(deals, { from: null, to: null }, today).perDay).toBeCloseTo(222 / 38);
+  expect(dealStats(deals, { from: '2026-11-20', to: null }, today)).toMatchObject({ days: 28, perDay: 102 / 28 });
+});
+
+test('per day is 0 for a period that has not started, or is open at the start and has no deals', () => {
+  const deals = [deal('a', '2026-12-02T10:00:00Z', 1000, 100)];
+  expect(dealStats(deals, { from: '2027-01-01', to: '2027-01-31' }, today)).toMatchObject({ days: 0, perDay: 0 });
+  expect(dealStats(deals, { from: null, to: '2026-11-30' }, today)).toMatchObject({ days: 0, perDay: 0 });
 });
 
 test('farm stats for a period: gold, hours, gold per hour, and per bot', () => {

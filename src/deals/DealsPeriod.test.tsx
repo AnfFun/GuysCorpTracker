@@ -21,3 +21,13 @@ test('all time sums everything', () => {
   render(<DealsPeriod period={{ kind: 'all' }} onChange={() => {}} />);
   expect(screen.getByTestId('period-sum')).toHaveTextContent('Earned€160.00Sold1,500gDeals2');
 });
+
+test('a fourth tile shows euros earned per day of the period, counted up to today', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-20T10:00:00Z'));
+  const { rerender } = render(<DealsPeriod period={{ kind: 'month', month: '2026-12' }} onChange={() => {}} />);
+  expect(screen.getByTestId('period-sum')).toHaveTextContent('Avg per day€5.00'); // €100 over 1–20 Dec
+  rerender(<DealsPeriod period={{ kind: 'month', month: '2026-11' }} onChange={() => {}} />);
+  expect(screen.getByTestId('period-sum')).toHaveTextContent('Avg per day€2.00'); // €60 over 30 days
+  vi.useRealTimers();
+});

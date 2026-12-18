@@ -97,12 +97,23 @@ export const farmByMonth = (entries: FarmEntry[]): FarmMonth[] => {
   return [...rows.values()].map((r) => ({ ...r, gph: r.hours ? r.gold / r.hours : 0 })).sort((a, b) => b.month.localeCompare(a.month));
 };
 
-/** Completed deals in a period: euros earned, gold sold and how many. No price per 1g: commissions differ by buyer. */
-export const dealStats = (deals: Deal[], r: Range) => {
-  const rows = doneDeals(deals).filter((d) => inRange(kyivDateOf(d.occurred_at), r));
-  const earned = sumEur(rows, (d) => d.amount_eur);
-  const gold = rows.reduce((s, d) => s + d.gold_qty, 0);
-  return { earned, gold, deals: rows.length };
+const dayNo = (date: string): number => {
+  const [y, m, d] = date.split('-').map(Number);
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+};
+
+/**
+ * Completed deals in a period: euros earned, gold sold, how many, and euros per day. No price per 1g: commissions differ by buyer.
+ * The days run from the period's first day (the first deal's, when the period is open at the start) to its last day, but not past today.
+ */
+export const dealStats = (deals: Deal[], r: Range, today: string) => {
+  const rows = doneDeals(deals).map((d) => ({ d, day: kyivDateOf(d.occurred_at) })).filter((x) => inRange(x.day, r));
+  const earned = sumEur(rows, (x) => x.d.amount_eur);
+  const gold = rows.reduce((s, x) => s + x.d.gold_qty, 0);
+  const first = r.from ?? rows.reduce<string | null>((m, x) => (m == null || x.day < m ? x.day : m), null);
+  const last = r.to == null || r.to > today ? today : r.to;
+  const days = first == null ? 0 : Math.max(0, dayNo(last) - dayNo(first) + 1);
+  return { earned, gold, deals: rows.length, days, perDay: days ? earned / days : 0 };
 };
 
 /** Farm entries in a period: gold, hours, gold per hour, and gold and hours per bot. */
