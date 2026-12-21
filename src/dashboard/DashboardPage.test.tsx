@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, expect, test, vi } from 'vitest';
 import type { AllData } from '../data/api';
@@ -29,14 +29,22 @@ beforeEach(() => {
 });
 
 const show = () => render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+/** The steps under the big number, one string a step. */
+const route = () => within(screen.getByRole('list', { name: 'How your share adds up' })).getAllByRole('listitem').map((li) => li.textContent);
 
 test('your share already counts the subscriptions waiting: Max paid the €6 one, so it comes back on his share', () => {
   show();
   // €100 on G2G less the €6 subscription is €94, a quarter is €23.50, plus the €6 Max paid.
   expect(screen.getByTestId('my-share')).toHaveTextContent('€29.50');
   expect(screen.queryByTestId('my-invested')).not.toBeInTheDocument();
-  // Under the big number there is one figure only: your share in percent.
-  expect(screen.getByTestId('dash-trio').textContent).toBe('Your share25%');
+  // The steps under the big number lead to it, one by one.
+  expect(route()).toEqual([
+    'On G2G now€100.00',
+    'Subscriptions and services−€6.00',
+    'Your 25% of €94.00€23.50',
+    'Paid by you, comes back+€6.00',
+    'Your share€29.50',
+  ]);
 });
 
 test('each partner sees their own share', () => {
@@ -44,15 +52,24 @@ test('each partner sees their own share', () => {
   show();
   expect(screen.getByTestId('my-share')).toHaveTextContent('€47.00');
   expect(screen.queryByTestId('my-invested')).not.toBeInTheDocument();
-  expect(screen.getByTestId('dash-trio').textContent).toBe('Your share50%');
+  // Vlad paid none of the subscriptions waiting, so his percentage is where the route ends.
+  expect(route()).toEqual(['On G2G now€100.00', 'Subscriptions and services−€6.00', 'Your 50% of €94.00€47.00']);
 });
 
-test('Other spending waiting to be returned shows as Invested beside the share', () => {
+test('with no subscriptions waiting, the route goes straight from G2G to your percentage', () => {
+  data.expenses = [];
+  show();
+  expect(route()).toEqual(['On G2G now€100.00', 'Your 25%€25.00']);
+  expect(screen.getByTestId('my-share')).toHaveTextContent('€25.00');
+});
+
+test('Other spending waiting to be returned shows as Invested under the share, and is not part of it', () => {
   me = bogdan;
   show();
   expect(screen.getByTestId('my-share')).toHaveTextContent('€23.50');
   expect(screen.getByTestId('my-invested')).toHaveTextContent('Invested');
   expect(screen.getByTestId('my-invested')).toHaveTextContent('€10.00');
+  expect(route().join()).not.toContain('€10.00');
 });
 
 test('with less on G2G than the subscriptions waiting, a share shows €0.00, not a minus', () => {
@@ -61,6 +78,16 @@ test('with less on G2G than the subscriptions waiting, a share shows €0.00, no
   show();
   expect(screen.getByTestId('my-share')).toHaveTextContent('€0.00');
   expect(screen.getByTestId('my-share').textContent).not.toMatch(/[−-]/);
+  // The steps would end below zero, so the page says why it is €0.00 instead.
+  expect(screen.queryByRole('list', { name: 'How your share adds up' })).not.toBeInTheDocument();
+  expect(screen.getByText('G2G holds €0.00, less than the €6.00 of subscriptions and services to return first.')).toBeInTheDocument();
+});
+
+test('when more was paid out than came in, the page says so under €0.00', () => {
+  data.payouts[0].amount_eur = 450;
+  show();
+  expect(screen.getByTestId('my-share')).toHaveTextContent('€0.00');
+  expect(screen.getByText('Payouts add up to €50.00 more than the income on G2G.')).toBeInTheDocument();
 });
 
 test('latest payouts show who withdrew how much and what you got from each', () => {

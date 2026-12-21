@@ -6,7 +6,7 @@ import { KIND } from '../deals/ExpenseDialog';
 import { PayoutDetails } from '../deals/PayoutDetails';
 import { kyivDateOf, kyivToday } from '../lib/dates';
 import { dm, eur, eurParts, int, shortN } from '../lib/format';
-import { currentPeriod, doneDeals, g2g, g2gShares, invested, isShared, leftEur, payoutBreakdown, periodAt, sharesOf } from '../lib/money';
+import { currentPeriod, doneDeals, g2g, g2gShares, g2gSplit, invested, isShared, leftEur, payoutBreakdown, periodAt, sharesOf, toCents } from '../lib/money';
 import { nameOf } from '../lib/people';
 import type { Deal, Payout } from '../lib/types';
 import { Icon } from '../ui/Icon';
@@ -14,13 +14,30 @@ import { Icon } from '../ui/Icon';
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 const LATEST = 5;
 
-/** A big euro amount with the currency sign and the cents set smaller, as in the prototype's balance. */
+/** A big euro amount with the currency sign and the cents set smaller. */
 function Money({ value }: { value: number }) {
   const parts = eurParts(value);
   const cur = parts.filter((p) => p.type === 'currency').map((p) => p.value).join('');
   const dec = parts.filter((p) => p.type === 'decimal' || p.type === 'fraction').map((p) => p.value).join('');
   const main = parts.filter((p) => !['currency', 'decimal', 'fraction', 'literal'].includes(p.type)).map((p) => p.value).join('');
   return <><span className="cur">{cur}</span>{main}<span className="dec">{dec}</span></>;
+}
+
+/** How your share adds up, one station a step: what G2G holds, less the subscriptions and services to return, your
+ *  percentage of the rest, and what you paid for those yourself, back. The red dot is where your money ends up. */
+function ShareRoute({ balance, rest, pct, part, back, total }: { balance: number; rest: number; pct: string; part: number; back: number; total: number }) {
+  const shared = (toCents(balance) - toCents(rest)) / 100;
+  if (balance < 0) return <p className="hint">{`Payouts add up to ${eur(-balance)} more than the income on G2G.`}</p>;
+  if (rest < 0) return <p className="hint">{`G2G holds ${eur(balance)}, less than the ${eur(shared)} of subscriptions and services to return first.`}</p>;
+  return (
+    <ol className="route" aria-label="How your share adds up">
+      <li className="x"><span>On G2G now</span><b>{eur(balance)}</b></li>
+      {shared > 0 && <li><span>Subscriptions and services</span><b>{`−${eur(shared)}`}</b></li>}
+      <li className={back > 0 ? undefined : 'you'}><span>{`Your ${pct}%${shared > 0 ? ` of ${eur(rest)}` : ''}`}</span><b>{eur(part)}</b></li>
+      {back > 0 && <li><span>Paid by you, comes back</span><b>{eur(back, true)}</b></li>}
+      {back > 0 && <li className="you"><span>Your share</span><b>{eur(total)}</b></li>}
+    </ol>
+  );
 }
 
 /** The summary page: your share of the money on G2G now, the latest payouts and deals, and what needs attention. */
@@ -39,6 +56,7 @@ export function DashboardPage() {
   const myPct = me ? cur?.parts[me.id] ?? 0 : 0;
   // Subscriptions and services waiting already count; below zero (less on G2G than they add up to) shows as 0.
   const myShare = me ? Math.max(0, g2gShares(t.balance, data.expenses, cur)[me.id] ?? 0) : 0;
+  const split = g2gSplit(t.balance, data.expenses, cur);
   const pending = invested(data.expenses);
   const myInvested = me ? pending[me.id] ?? 0 : 0;
 
@@ -54,23 +72,17 @@ export function DashboardPage() {
   return (
     <section>
       <div className="hero">
-        <div>
+        <div className="mine">
           <h1>Dashboard</h1>
-          <div className="balrow">
-            <div>
-              <p className="wl">Your share on G2G now</p>
-              <div className="bal" data-testid="my-share" aria-live="polite"><Money value={myShare} /></div>
+          <p className="wl">Your share on G2G now</p>
+          <div className="bal" data-testid="my-share" aria-live="polite"><Money value={myShare} /></div>
+          {me && <ShareRoute balance={t.balance} rest={split.rest} pct={pctFmt.format(myPct)} part={split.parts[me.id] ?? 0} back={split.back[me.id] ?? 0} total={myShare} />}
+          {myInvested > 0 && (
+            <div className="inv" data-testid="my-invested">
+              <p>Invested<small>Your own money, not counted above</small></p>
+              <b>{eur(myInvested)}</b>
             </div>
-            {myInvested > 0 && (
-              <div className="inv" data-testid="my-invested">
-                <p className="wl">Invested</p>
-                <div className="bal sm"><Money value={myInvested} /></div>
-              </div>
-            )}
-          </div>
-          <dl className="trio" data-testid="dash-trio">
-            <div><dt>Your share</dt><dd>{pctFmt.format(myPct)}%</dd></div>
-          </dl>
+          )}
         </div>
         <div className="pn">
           <div className="ph"><h2>Latest deals</h2><Link className="lnk" to="/deals">All deals</Link></div>

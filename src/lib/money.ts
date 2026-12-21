@@ -70,12 +70,15 @@ const byDate = (a: Expense, b: Expense) => a.date.localeCompare(b.date) || a.id.
 export const waitingShared = (expenses: Expense[], date: string): Expense[] =>
   expenses.filter((x) => isShared(x.kind) && x.payout_id == null && x.date <= date).sort(byDate);
 
-/** Each partner's part of the money on G2G now: the balance less the subscriptions and services waiting, split by
- *  the period, plus the ones they paid themselves. Below zero when G2G holds less than what is waiting. */
+/** The money on G2G now, step by step: the subscriptions and services waiting go back to whoever paid them (back),
+ *  what is left (rest, below zero when G2G holds less than what is waiting) is split by the period (parts). */
+export const g2gSplit = (balance: number, expenses: Expense[], period: SharePeriod | undefined) =>
+  payoutSplit(balance, expenses.filter((x) => x.payout_id == null && isShared(x.kind)), period);
+
+/** Each partner's part of the money on G2G now: their percentage of what is left, plus the subscriptions and services
+ *  they paid themselves (see g2gSplit). Can be below zero. */
 export const g2gShares = (balance: number, expenses: Expense[], period: SharePeriod | undefined): Record<string, number> => {
-  const waiting = expenses.filter((x) => x.payout_id == null && isShared(x.kind));
-  const parts = sharesOf((toCents(balance) - sum(waiting, (x) => toCents(x.amount_eur))) / 100, period);
-  const back = paidBy(waiting);
+  const { parts, back } = g2gSplit(balance, expenses, period);
   const ids = new Set([...Object.keys(parts), ...Object.keys(back)]);
   return Object.fromEntries([...ids].map((id) => [id, (toCents(parts[id] ?? 0) + toCents(back[id] ?? 0)) / 100]));
 };
