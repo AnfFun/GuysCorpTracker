@@ -228,7 +228,7 @@ Desktop (1024px and up) is a two-column shell: a 252px sticky network rail on th
 
 On Каса, from 1100px the hero splits about 0.85 : 1.15 between the balance and the network diagram; the three panels below (departures, alerts, route strip) sit in a 1.15 : 1 : 0.9 row. Фарм and Угоди split into a main column and a 380px or 1 : 1.25 side column from 1180px, the side sticky at 88px.
 
-Under 1024px the rail disappears: the brand moves into the top bar and a fixed bottom station bar (four slots, 56px targets, safe-area padding) takes over navigation. Under 640px panels pad 16px, the balance drops to 64px, and the ledger and deals tables reflow from columns into two- and three-line grid rows with less important columns hidden. The network diagram recomputes its geometry for narrow widths (under 560px) rather than scaling.
+Under 1024px the rail disappears: the brand moves into the top bar and a fixed bottom station bar (five slots, 56px targets, safe-area padding) takes over navigation. Under 640px panels pad 16px, the balance drops to 64px, and the ledger and deals tables reflow from columns into two- and three-line grid rows with less important columns hidden. The network diagram recomputes its geometry for narrow widths (under 560px) rather than scaling.
 
 Spacing runs on 4 / 8 / 12 / 16 / 20 / 28px; 20px is the gap between panels and sections, panels pad 20px by 22px. Interactive targets are at least 44px.
 

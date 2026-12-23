@@ -10,6 +10,7 @@ import { FarmPage } from './farm/FarmPage';
 import { ProfilePage } from './profile/ProfilePage';
 import { Shell } from './shell/Shell';
 import { ToastProvider } from './shell/Toast';
+import { TransferPage } from './transfer/TransferPage';
 
 const signedIn = (el: ReactNode) => (
   <RequireAuth>
@@ -28,6 +29,7 @@ export function App() {
           <Route path="/dashboard" element={signedIn(<DashboardPage />)} />
           <Route path="/farm" element={signedIn(<FarmPage />)} />
           <Route path="/deals" element={signedIn(<DealsPage />)} />
+          <Route path="/transfer" element={signedIn(<TransferPage />)} />
           <Route path="/profile" element={signedIn(<ProfilePage />)} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

@@ -70,6 +70,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <li><NavLink to="/dashboard">Dashboard</NavLink></li>
             <li><NavLink to="/farm">Gold farm</NavLink></li>
             <li><NavLink to="/deals">G2G deals</NavLink></li>
+            <li><NavLink to="/transfer">File transfer</NavLink></li>
           </ul>
         </div>
         <div className="rfoot">
@@ -103,6 +104,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <NavLink to="/dashboard"><Icon name="dash" size={22} />Dashboard</NavLink>
         <NavLink to="/farm"><Icon name="farm" size={22} />Farm</NavLink>
         <NavLink to="/deals"><Icon name="deals" size={22} />Deals</NavLink>
+        <NavLink to="/transfer"><Icon name="transfer" size={22} />Files</NavLink>
         <button type="button" id="more" aria-label="Menu" aria-expanded={menu} onClick={() => { setMenu(!menu); window.scrollTo({ top: 0 }); }}>
           <Icon name="menu" size={22} />More
         </button>

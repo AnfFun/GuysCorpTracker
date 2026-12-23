@@ -8,6 +8,7 @@ const P: Record<string, string> = {
   dash: '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/><path d="M6 7V5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V7"/>',
   farm: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><path d="M12 9.8v4.4"/>',
   deals: '<path d="M6 8h13M15 4l4 4-4 4M18 16H5M9 12l-4 4 4 4"/>',
+  transfer: '<path d="M12 15V4M8 8l4-4 4 4M4 14v5h16v-5"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   archive: '<path d="M4 7h16v3H4zM6 10v9h12v-9M10 14h4"/>',
 };
