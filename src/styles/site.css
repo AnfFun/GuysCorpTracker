@@ -189,6 +189,14 @@ textarea:focus{outline:none;border-color:var(--redt);box-shadow:0 0 0 3px rgba(2
  .btab td:empty{display:none}
 }
 /* Scripts: a message's title and Copy, its fields, then the text as it will be copied. */
+.scnav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px}
+.scnav input{flex:0 1 300px;min-height:44px;padding-block:8px}
+.scnav small{font-size:13px;opacity:.7}
+.scgroup{display:grid;gap:14px}
+.scgroup ul{list-style:none;margin:0;padding:0;columns:2;column-gap:20px}
+.scgroup li{display:grid;gap:12px;break-inside:avoid;margin-bottom:20px}
+@media(max-width:1179px){.scgroup ul{columns:1}}
+@media(max-width:640px){.scnav input{flex:1 1 100%}}
 .sch{display:flex;align-items:center;gap:8px}
 .sch h3{flex:1;margin:0;font:600 18px/1.25 var(--cond)}
 .sch .btn,.sch .act{flex:none}

@@ -17,6 +17,12 @@ export interface Script {
   position: number;
 }
 
+/** Whether a script has every word of the query in its title or text. */
+export const matches = (s: Script, query: string): boolean => {
+  const text = `${s.title} ${s.body}`.toLowerCase();
+  return query.toLowerCase().split(/\s+/).every((w) => text.includes(w));
+};
+
 export type Values = Record<string, string>;
 
 const FIELD = /(\{[^{}\n]+\})/;

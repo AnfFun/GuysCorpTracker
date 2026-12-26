@@ -4,7 +4,7 @@ import { copyText } from '../transfer/clipboard';
 import { Icon } from '../ui/Icon';
 import { addScript, changeScript, deleteScript, loadScripts } from './api';
 import { ScriptDialog, type Draft } from './ScriptDialog';
-import { fieldsOf, pieces, STAGES, type Script, type Stage, type Values } from './scripts';
+import { fieldsOf, matches, pieces, STAGES, type Script, type Stage, type Values } from './scripts';
 
 const message = (x: unknown): string => (x instanceof Error ? x.message : String(x));
 
@@ -28,7 +28,7 @@ function ScriptItem({ script, onEdit, onDelete }: { script: Script; onEdit: () =
   }
 
   return (
-    <li>
+    <li className="pn">
       <div className="sch">
         <h3>{script.title}</h3>
         <div className="act">
@@ -54,6 +54,9 @@ export function ScriptsPage() {
   const toast = useToast();
   const [scripts, setScripts] = useState<Script[] | null>(null);
   const [error, setError] = useState('');
+  /** One stage at a time, so the page stays short; a search looks through all of them. */
+  const [view, setView] = useState<Stage | 'all'>('start');
+  const [query, setQuery] = useState('');
   /** What the dialog edits: a script, or a new one for a stage. */
   const [editing, setEditing] = useState<Script | Draft | null>(null);
 
@@ -74,6 +77,8 @@ export function ScriptsPage() {
     const position = old?.stage === d.stage ? old.position : last(d.stage) + 1;
     await (old ? changeScript({ ...d, id: old.id, position }) : addScript({ ...d, position }));
     setEditing(null);
+    if (view !== 'all') setView(d.stage);
+    if (!old) setQuery('');
     await load();
     toast.show(old ? 'Script saved' : 'Script added', old ? async () => { await changeScript(old); await load(); } : undefined);
   }
@@ -87,16 +92,13 @@ export function ScriptsPage() {
     }
   }
 
-  const panel = ({ value, label }: (typeof STAGES)[number]) => {
-    const mine = scripts!.filter((s) => s.stage === value);
-    return (
-      <div className="pn" key={value}>
-        <div className="ph"><h2>{label}</h2></div>
-        {mine.length
-          ? <ul className="tlist">{mine.map((s) => <ScriptItem key={s.id} script={s} onEdit={() => setEditing(s)} onDelete={() => void remove(s)} />)}</ul>
-          : <p className="empty">No scripts here yet.</p>}
-      </div>
-    );
+  const q = query.trim();
+  const found = (scripts ?? []).filter((s) => !q || matches(s, q));
+  const shown = q ? 'all' : view;
+  const stages = STAGES.filter((s) => (q ? found.some((x) => x.stage === s.value) : shown === 'all' || shown === s.value));
+  const open = (v: Stage | 'all') => {
+    setView(v);
+    setQuery('');
   };
 
   return (
@@ -106,15 +108,38 @@ export function ScriptsPage() {
           <h1>Scripts</h1>
           <p className="sub">Ready messages for the chat with a buyer, in the order a deal goes. All three partners see and edit the same texts. The batches themselves are written by the AH batch helper.</p>
         </div>
-        <button className="btn" type="button" disabled={!scripts} onClick={() => setEditing({ stage: 'start', title: '', body: '' })}><Icon name="plus" size={18} />New script</button>
+        <button className="btn" type="button" disabled={!scripts} onClick={() => setEditing({ stage: view === 'all' ? 'start' : view, title: '', body: '' })}><Icon name="plus" size={18} />New script</button>
       </div>
       {error && <p className="err" role="alert">Couldn't load the scripts: {error} <button className="lnk" type="button" onClick={() => void load()}>Retry</button></p>}
       {!scripts && !error && <p className="empty" aria-busy="true">Loading…</p>}
       {scripts && (
-        <div className="batch">
-          <div className="bcol">{STAGES.slice(0, 1).map(panel)}</div>
-          <div className="bcol">{STAGES.slice(1).map(panel)}</div>
-        </div>
+        <>
+          <div className="scnav">
+            <div className="chips" role="group" aria-label="Sections">
+              {[...STAGES, { value: 'all' as const, label: 'All' }].map(({ value, label }) => (
+                <button key={value} type="button" aria-pressed={shown === value} onClick={() => open(value)}>
+                  {label} <small>{value === 'all' ? found.length : found.filter((s) => s.stage === value).length}</small>
+                </button>
+              ))}
+            </div>
+            <input
+              type="search" aria-label="Search scripts" placeholder="Search all scripts" value={query} onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') setQuery(''); }}
+            />
+          </div>
+          {stages.map(({ value, label }) => {
+            const mine = found.filter((s) => s.stage === value);
+            return (
+              <div key={value} className="scgroup">
+                {shown === 'all' && <h2>{label}</h2>}
+                {mine.length
+                  ? <ul aria-label={label}>{mine.map((s) => <ScriptItem key={s.id} script={s} onEdit={() => setEditing(s)} onDelete={() => void remove(s)} />)}</ul>
+                  : <p className="empty">No scripts here yet.</p>}
+              </div>
+            );
+          })}
+          {q && !found.length && <p className="empty" role="status">Nothing found for “{q}”.</p>}
+        </>
       )}
       <ScriptDialog script={editing} isNew={!!editing && !('id' in editing)} onClose={() => setEditing(null)} onSave={save} />
     </section>

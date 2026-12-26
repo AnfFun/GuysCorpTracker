@@ -20,6 +20,11 @@ beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset().mockResolvedValue(undefined));
   api.loadScripts.mockResolvedValue([level, done]);
 });
+/** Opens the page with every section shown. */
+const openAll = async () => {
+  render(<ScriptsPage />);
+  await userEvent.click(await screen.findByRole('button', { name: /^All/ }));
+};
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
 test('fields come from the text itself, each once, with their starting values', () => {
@@ -28,8 +33,7 @@ test('fields come from the text itself, each once, with their starting values', 
 });
 
 test('a message is copied only when its fields are filled in', async () => {
-  render(<ScriptsPage />);
-  await screen.findByText('Too much');
+  await openAll();
   await click('Copy: Too much');
   expect(copyText).not.toHaveBeenCalled();
   expect(screen.getByLabelText('They want')).toHaveFocus();
@@ -40,8 +44,7 @@ test('a message is copied only when its fields are filled in', async () => {
 });
 
 test('an edited script is saved in its place, and Undo brings the old text back', async () => {
-  render(<ScriptsPage />);
-  await screen.findByText('All bought');
+  await openAll();
   await click('Edit: All bought');
   const text = within(screen.getByRole('dialog')).getByLabelText('Message');
   expect(text).toHaveValue('Done!');
@@ -57,8 +60,7 @@ test('an edited script is saved in its place, and Undo brings the old text back'
 });
 
 test('a script moved to another stage, or a new one, goes to its end', async () => {
-  render(<ScriptsPage />);
-  await screen.findByText('Too much');
+  await openAll();
   await click('Edit: Too much');
   await userEvent.click(screen.getByRole('button', { name: /^Stage / }));
   await userEvent.click(screen.getByRole('option', { name: 'Finish' }));
@@ -74,17 +76,37 @@ test('a script moved to another stage, or a new one, goes to its end', async () 
 
 test('when saving fails the text stays in the form', async () => {
   api.changeScript.mockRejectedValue(new Error('offline'));
-  render(<ScriptsPage />);
-  await screen.findByText('All bought');
+  await openAll();
   await click('Edit: All bought');
   await click('Save');
   expect(await screen.findByText("Couldn't save: offline")).toBeInTheDocument();
   expect(within(screen.getByRole('dialog')).getByLabelText('Message')).toHaveValue('Done!');
 });
 
-test('a deleted script can be put back', async () => {
+test('one section is shown at a time, and its cloud says how many scripts it has', async () => {
   render(<ScriptsPage />);
-  await screen.findByText('All bought');
+  expect(await screen.findByRole('button', { name: 'Start 0' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('No scripts here yet.')).toBeInTheDocument();
+  await click('Finish 1');
+  expect(screen.getByText('All bought')).toBeInTheDocument();
+  expect(screen.queryByText('Too much')).not.toBeInTheDocument();
+});
+
+test('search looks through titles and texts of all sections, and a cloud leaves it', async () => {
+  render(<ScriptsPage />);
+  const search = await screen.findByRole('searchbox', { name: 'Search scripts' });
+  await userEvent.type(search, 'LEVEL sorry');
+  expect(screen.getByText('Too much')).toBeInTheDocument();
+  expect(screen.queryByText('All bought')).not.toBeInTheDocument();
+  await userEvent.type(search, ' zzz');
+  expect(screen.getByRole('status')).toHaveTextContent('Nothing found for “LEVEL sorry zzz”.');
+  await click('Finish 0');
+  expect(search).toHaveValue('');
+  expect(screen.getByText('All bought')).toBeInTheDocument();
+});
+
+test('a deleted script can be put back', async () => {
+  await openAll();
   await click('Delete: All bought');
   expect(api.deleteScript).toHaveBeenCalledWith('s2');
   await waitFor(() => expect(show).toHaveBeenCalledWith('Script deleted', expect.any(Function)));
