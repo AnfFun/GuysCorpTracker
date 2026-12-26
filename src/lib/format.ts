@@ -51,3 +51,7 @@ export const shortN = (name: string): string => {
 };
 
 export const plural = (n: number, forms: [string, string]): string => (Math.abs(n) === 1 ? forms[0] : forms[1]);
+
+/** 1 KB is 1024 bytes, as file managers count. */
+export const fileSize = (bytes: number): string =>
+  bytes < 1024 ? `${bytes} B` : bytes < 1024 ** 2 ? `${int(bytes / 1024)} KB` : `${one(bytes / 1024 ** 2)} MB`;

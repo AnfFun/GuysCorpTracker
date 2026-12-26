@@ -7,16 +7,18 @@ import { TransferPage } from './TransferPage';
 
 const show = vi.fn();
 const api = vi.hoisted(() => ({
-  loadTransfers: vi.fn(), transfersMark: vi.fn(), sendText: vi.fn(), sendImage: vi.fn(),
-  loadImage: vi.fn(), deleteTransfer: vi.fn(), restoreTransfer: vi.fn(),
+  loadTransfers: vi.fn(), transfersMark: vi.fn(), sendText: vi.fn(), sendImage: vi.fn(), sendFile: vi.fn(), downloadFile: vi.fn(),
+  loadStored: vi.fn(), deleteTransfer: vi.fn(), restoreTransfer: vi.fn(),
 }));
 vi.mock('./api', async (orig) => ({ ...(await orig<typeof import('./api')>()), ...api }));
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data: baseData(), error: null, reload: vi.fn() }) }));
 vi.mock('../shell/Toast', () => ({ useToast: () => ({ show }) }));
 
 const at = '2026-12-23T10:00:00Z';
-const note: Transfer = { id: 't1', body: 'line one\nline two', image_path: null, created_by: V, created_at: at };
-const shot: Transfer = { id: 't2', body: null, image_path: 'a.png', created_by: M, created_at: at };
+const none = { body: null, image_path: null, file_path: null, file_name: null, file_size: null };
+const note: Transfer = { ...none, id: 't1', body: 'line one\nline two', created_by: V, created_at: at };
+const shot: Transfer = { ...none, id: 't2', image_path: 'a.png', created_by: M, created_at: at };
+const zip: Transfer = { ...none, id: 't3', file_path: 'f1', file_name: 'звіт 1.zip', file_size: 2 * 1024 * 1024, created_by: M, created_at: at };
 const png = (name = 's.png', size = 3) => new File([new Uint8Array(size)], name, { type: 'image/png' });
 const paste = (target: Element, files: File[], text = '') =>
   fireEvent.paste(target, { clipboardData: { files, getData: (t: string) => (t === 'text/plain' ? text : '') } });
@@ -29,7 +31,7 @@ beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset().mockResolvedValue(undefined));
   api.loadTransfers.mockResolvedValue([]);
   api.transfersMark.mockResolvedValue('0:');
-  api.loadImage.mockResolvedValue(new Blob(['x'], { type: 'image/png' }));
+  api.loadStored.mockResolvedValue(new Blob(['x'], { type: 'image/png' }));
   api.deleteTransfer.mockImplementation(async (item: Transfer, file: Blob | null) => ({ item, file }));
   URL.createObjectURL = vi.fn(() => `blob:${Math.random()}`);
   URL.revokeObjectURL = vi.fn();
@@ -78,13 +80,61 @@ test('text copied from an office app stays text, though its clipboard also holds
   expect(screen.queryByAltText('Screenshot 1')).not.toBeInTheDocument();
 });
 
-test('files that are too big or not pictures are refused with a reason', async () => {
+test('any other file, and a picture too big to show, waits by name and is sent as a file', async () => {
   render(<TransferPage />);
   await screen.findByText('Nothing sent yet.');
-  paste(document.body, [png('big.png', 10 * 1024 * 1024 + 1)]);
-  expect(await screen.findByText('A screenshot can be up to 10 MB.')).toBeInTheDocument();
-  paste(document.body, [new File(['<svg/>'], 'a.svg', { type: 'image/svg+xml' })]);
-  expect(await screen.findByText('Only PNG, JPEG, WebP and GIF pictures can be sent.')).toBeInTheDocument();
+  const svg = new File(['<svg/>'], 'a.svg', { type: 'image/svg+xml' });
+  const big = png('big.png', 10 * 1024 * 1024 + 1);
+  paste(document.body, [svg, png(), big]);
+  expect(await screen.findByText('a.svg')).toBeInTheDocument();
+  expect(screen.getByText('10 MB')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Text'), 'hi');
+  await userEvent.click(screen.getByRole('button', { name: 'Send text, 1 screenshot and 2 files' }));
+  expect(api.sendFile.mock.calls).toEqual([[svg], [big]]);
+  expect(api.sendImage).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(screen.queryByText('a.svg')).not.toBeInTheDocument());
+});
+
+test('a file can be chosen from the disk and taken off again', async () => {
+  render(<TransferPage />);
+  await screen.findByText('Nothing sent yet.');
+  await userEvent.upload(screen.getByLabelText('Files'), new File(['x'], 'WTF.zip'));
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove WTF.zip' }));
+  expect(screen.queryByText('WTF.zip')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+});
+
+test('a file copied in Finder is a file, though its name comes along as text', async () => {
+  render(<TransferPage />);
+  await screen.findByText('Nothing sent yet.');
+  paste(document.body, [new File(['x'], 'WTF.zip')], 'WTF.zip');
+  expect(await screen.findByRole('button', { name: 'Send 1 file' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Text')).toHaveValue('');
+});
+
+test('a file shows its name and size, downloads under its own name and can be put back after deletion', async () => {
+  api.loadTransfers.mockResolvedValue([zip]);
+  render(<TransferPage />);
+  expect(await screen.findByText('звіт 1.zip')).toBeInTheDocument();
+  expect(screen.getByText('2 MB')).toBeInTheDocument();
+  expect(api.loadStored).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: 'Download звіт 1.zip' }));
+  expect(api.downloadFile).toHaveBeenCalledWith('f1', 'звіт 1.zip');
+  await userEvent.click(screen.getByRole('button', { name: 'Delete file' }));
+  await waitFor(() => expect(show).toHaveBeenCalledWith('File deleted', expect.any(Function)));
+  await act(() => show.mock.calls[0][1]());
+  expect(api.restoreTransfer).toHaveBeenCalledWith({ item: zip, file: expect.any(Blob) });
+});
+
+test('files that are too big or empty are refused with a reason', async () => {
+  render(<TransferPage />);
+  await screen.findByText('Nothing sent yet.');
+  const huge = new File(['x'], 'huge.zip');
+  Object.defineProperty(huge, 'size', { value: 50 * 1024 * 1024 + 1 });
+  paste(document.body, [huge]);
+  expect(await screen.findByText('A file can be up to 50 MB.')).toBeInTheDocument();
+  paste(document.body, [new File([], 'folder')]);
+  expect(await screen.findByText(/An empty file or a folder can't be sent/)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
 });
 

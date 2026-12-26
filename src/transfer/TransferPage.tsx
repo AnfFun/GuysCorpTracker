@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../shell/Toast';
 import { ShowMore, useShowMore } from '../ui/ShowMore';
-import { deleteTransfer, loadTransfers, markOf, restoreTransfer, transfersMark, type Transfer } from './api';
+import { deleteTransfer, loadTransfers, markOf, pathOf, restoreTransfer, transfersMark, type Transfer } from './api';
 import { Composer } from './Composer';
 import { TransferItem } from './TransferItem';
 
 const CHECK_MS = 10_000;
 
-/** Texts and screenshots the partners pass to each other. Loaded here, not with the money data, so neither waits for the other. */
+/** Texts, screenshots and files the partners pass to each other. Loaded here, not with the money data, so neither waits for the other. */
 export function TransferPage() {
   const toast = useToast();
   const [items, setItems] = useState<Transfer[] | null>(null);
@@ -48,12 +48,12 @@ export function TransferPage() {
     try {
       const gone = await deleteTransfer(item, file);
       await load();
-      // A screenshot that never loaded can't be put back, so no Undo is offered for it.
-      const undo = item.image_path && !file ? undefined : async () => {
+      // A screenshot or file that never loaded can't be put back, so no Undo is offered for it.
+      const undo = pathOf(item) && !file ? undefined : async () => {
         await restoreTransfer(gone);
         await load();
       };
-      toast.show(item.image_path ? 'Screenshot deleted' : 'Text deleted', undo);
+      toast.show(item.file_path ? 'File deleted' : item.image_path ? 'Screenshot deleted' : 'Text deleted', undo);
     } catch (x) {
       toast.show(`Couldn't delete: ${x instanceof Error ? x.message : String(x)}`);
     }
@@ -66,7 +66,7 @@ export function TransferPage() {
       <div className="vh">
         <div>
           <h1>File transfer</h1>
-          <p className="sub">Texts and screenshots for all three partners. Paste here, copy on any other device.</p>
+          <p className="sub">Texts, screenshots and files for all three partners. Paste here, copy or download on any other device.</p>
         </div>
       </div>
       <Composer onSent={load} />

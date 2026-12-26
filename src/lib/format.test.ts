@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { eur, goldParts, parseNum, whereN } from './format';
+import { eur, fileSize, goldParts, parseNum, whereN } from './format';
 
 test('parseNum reads commas, spaces and thousands separators', () => {
   expect(parseNum('10,5')).toBe(10.5);
@@ -19,6 +19,10 @@ test('eur formats euros with an optional plus sign', () => {
   expect(eur(7.8, true)).toBe('+€7.80');
   expect(eur(0.004)).toBe('€0.00');
   expect(eur(-10)).toBe('-€10.00');
+});
+
+test('fileSize picks the unit', () => {
+  expect([fileSize(300), fileSize(2048), fileSize(12.4 * 1024 ** 2)]).toEqual(['300 B', '2 KB', '12.4 MB']);
 });
 
 test('whereN shows region-type-faction', () => {

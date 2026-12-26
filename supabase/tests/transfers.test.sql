@@ -1,7 +1,7 @@
 -- File transfer rules. Runs against the local seed (supabase/seed.sql): vlad ...0001, max ...0002.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(16);
 
 insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000ff', 'stranger@test.local');
 
@@ -18,6 +18,10 @@ select results_eq(
 );
 select throws_ok($$insert into transfers (body) values ('')$$, '23514', null, 'an empty text is refused');
 select throws_ok($$insert into transfers (body, image_path) values ('a', 'a.png')$$, '23514', null, 'a row is a text or a screenshot, not both');
+select lives_ok($$insert into transfers (file_path, file_name, file_size) values ('f1', 'звіт.zip', 10)$$, 'a partner adds a file with its name and size');
+select throws_ok($$insert into transfers (file_path) values ('f2')$$, '23514', null, 'a file without a name and size is refused');
+select throws_ok($$insert into transfers (body, file_name) values ('a', 'b.zip')$$, '23514', null, 'a text has no file name');
+select throws_ok($$insert into transfers (image_path, file_path, file_name, file_size) values ('a.png', 'f3', 'b.zip', 1)$$, '23514', null, 'a row is a screenshot or a file, not both');
 select throws_ok($$insert into transfers default values$$, '23514', null, 'an empty row is refused');
 select lives_ok($$insert into storage.objects (bucket_id, name) values ('transfers', 'a.png')$$, 'a partner adds a file');
 

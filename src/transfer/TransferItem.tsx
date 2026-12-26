@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf, kyivTimeOf, kyivToday } from '../lib/dates';
-import { rel } from '../lib/format';
+import { fileSize, rel } from '../lib/format';
 import { initialOf, nameOf } from '../lib/people';
 import { useToast } from '../shell/Toast';
 import { Icon } from '../ui/Icon';
-import { loadImage, type Transfer } from './api';
+import { downloadFile, loadStored, type Transfer } from './api';
 import { copyImage, copyText } from './clipboard';
 
 type Pic = { blob: Blob; url: string };
@@ -20,7 +20,7 @@ function usePicture(path: string | null) {
     let live = true;
     let url = '';
     setError('');
-    loadImage(path).then(
+    loadStored(path).then(
       (blob) => {
         if (!live) return;
         url = URL.createObjectURL(blob);
@@ -41,7 +41,7 @@ export function TransferItem({ item, onDelete }: { item: Transfer; onDelete: (it
   const toast = useToast();
   const { pic, error, retry } = usePicture(item.image_path);
   const [busy, setBusy] = useState(false);
-  const what = item.image_path ? 'screenshot' : 'text';
+  const what = item.file_path ? 'file' : item.image_path ? 'screenshot' : 'text';
   const who = nameOf(data.profiles, item.created_by);
   const when = `${rel(kyivDateOf(item.created_at), kyivToday())}, ${kyivTimeOf(item.created_at)}`;
 
@@ -53,21 +53,33 @@ export function TransferItem({ item, onDelete }: { item: Transfer; onDelete: (it
       toast.show(`Couldn't copy: ${x instanceof Error ? x.message : String(x)}`);
     }
   }
+  async function download() {
+    try {
+      await downloadFile(item.file_path!, item.file_name!);
+    } catch (x) {
+      toast.show(`Couldn't download: ${x instanceof Error ? x.message : String(x)}`);
+    }
+  }
   async function remove() {
     setBusy(true);
-    await onDelete(item, pic?.blob ?? null);
+    // A file is not on the page yet, so it is read before it goes: without it there is no Undo.
+    const file = item.file_path ? await loadStored(item.file_path).catch(() => null) : pic?.blob ?? null;
+    await onDelete(item, file);
     setBusy(false);
   }
 
   return (
     <li>
       <div className="tby"><span className="rd sm" aria-hidden="true">{initialOf(data.profiles, item.created_by)}</span><b>{who}</b><span className="mut">{when}</span></div>
-      {item.body !== null ? <pre className="tbody" tabIndex={0}>{item.body}</pre>
+      {item.file_path ? <p className="tfile"><Icon name="file" size={22} /><b>{item.file_name}</b><span className="mut">{fileSize(item.file_size!)}</span></p>
+        : item.body !== null ? <pre className="tbody" tabIndex={0}>{item.body}</pre>
         : pic ? <a className="tpic" href={pic.url} target="_blank" rel="noreferrer" aria-label="Open the screenshot full size"><img src={pic.url} alt={`Screenshot from ${who}, ${when}`} /></a>
           : error ? <p className="err">Couldn't load the screenshot: {error} <button className="lnk" type="button" onClick={retry}>Retry</button></p>
             : <div className="tpic wait mut">Loading…</div>}
       <div className="acts">
-        <button className="btn sm" type="button" aria-label={`Copy ${what}`} disabled={!!item.image_path && !pic} onClick={() => void copy()}>Copy</button>
+        {item.file_path
+          ? <button className="btn sm" type="button" aria-label={`Download ${item.file_name}`} onClick={() => void download()}>Download</button>
+          : <button className="btn sm" type="button" aria-label={`Copy ${what}`} disabled={!!item.image_path && !pic} onClick={() => void copy()}>Copy</button>}
         {pic && <a className="btn sm" href={pic.url} download={`screenshot-${item.image_path}`}>Download</a>}
         <div className="act"><button type="button" aria-label={`Delete ${what}`} disabled={busy} onClick={() => void remove()}><Icon name="del" size={18} /></button></div>
       </div>
