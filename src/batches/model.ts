@@ -1,6 +1,7 @@
 // The orders, their batches and the two lists that follow (buying back, reposting). Everything is kept in this browser.
 // Money is in copper, except the settings and an order's amount, which are in gold.
 import { goldSum, sellPrice } from './money';
+import type { Groups, ReadListed } from './ocr';
 import { newWording, thingFor, type Wording } from './words';
 
 /** In the order names are written: region, ruleset, faction. */
@@ -15,6 +16,8 @@ export interface Batch {
   sell: number;
   message: string;
   at: number;
+  /** The buyer had these on the AH already: they spend nothing on them (`lots` are zeros) and get no message. */
+  listed?: boolean;
 }
 /** One copy to buy back: lot `k` of batch `b`. */
 export interface Copy {
@@ -89,6 +92,9 @@ export const withOrder = (s: State, change: Partial<Order>): State => {
   return { ...s, orders: s.orders.map((o) => (o.id === id ? { ...o, ...change } : o)) };
 };
 
+/** The batches the buyer was written about. */
+export const written = (o: Order): Batch[] => o.batches.filter((b) => !b.listed);
+
 const sum = (a: number[]): number => a.reduce((x, y) => x + y, 0);
 type Sold = Pick<Batch, 'lots' | 'sell'>;
 export const paid = (b: Sold): number => sum(b.lots);
@@ -103,15 +109,16 @@ export function totals(o: Order, extra?: Sold) {
 
 /** The part of the sales the buyer spends on the lots: as in every batch so far, 9% until there are 100g of history. */
 export function spendShare(s: State): number {
-  const all = s.orders.flatMap((o) => o.batches);
+  const all = s.orders.flatMap(written);
   const get = sum(all.map(received));
   return get < 1_000_000 ? 0.09 : Math.min(0.2, Math.max(0.04, sum(all.map(paid)) / get));
 }
 
-/** "around X-Y g in total" = the order's gold plus what the buyer spends on the lots; 10g wide, or 2% of a big order. */
+/** "around X-Y g in total" = the order's gold plus what the buyer spends on the lots (nothing on what they had listed); 10g wide, or 2% of a big order. */
 export function aroundRange(s: State, o: Order): { lo: number; hi: number; fixed: boolean } {
-  if (o.batches.length && o.aroundLo !== null && o.aroundHi !== null) return { lo: o.aroundLo, hi: o.aroundHi, fixed: true };
-  const total = o.amount / (1 - spendShare(s));
+  if (written(o).length && o.aroundLo !== null && o.aroundHi !== null) return { lo: o.aroundLo, hi: o.aroundHi, fixed: true };
+  const listed = sum(o.batches.filter((b) => b.listed).map(received)) / 10000;
+  const total = listed + Math.max(0, o.amount - listed) / (1 - spendShare(s));
   const width = Math.max(10, Math.round((o.amount * 0.02) / 10) * 10);
   const lo = Math.round((total - width / 2) / 10) * 10;
   return { lo, hi: lo + width, fixed: false };
@@ -119,10 +126,10 @@ export function aroundRange(s: State, o: Order): { lo: number; hi: number; fixed
 
 /** Roughly how many batches the order takes: this one, then the rest in batches of the usual size (115g until there are 3). */
 function batchesText(s: State, o: Order, firstGet: number): string {
-  const all = s.orders.flatMap((x) => x.batches);
+  const all = s.orders.flatMap(written);
   const usual = all.length >= 3 ? sum(all.map(received)) / all.length : 1_150_000;
   const r = aroundRange(s, o);
-  const x = 1 + Math.max(0, ((r.lo + r.hi) / 2) * 10000 - firstGet) / usual;
+  const x = 1 + Math.max(0, ((r.lo + r.hi) / 2) * 10000 - totals(o).get - firstGet) / usual;
   const lo = Math.max(1, Math.floor(x)), hi = Math.max(lo, Math.ceil(x));
   return lo === hi ? `about ${lo} batch${lo === 1 ? '' : 'es'}` : `about ${lo}-${hi} batches`;
 }
@@ -201,7 +208,7 @@ export function messageFor(s: State, d: Draft): string {
   const lots = draftLots(d);
   if (d.message !== null || !lots.length) return d.message ?? '';
   const o = orderOf(s), w = d.wording, b = { lots, sell: d.sell };
-  const n = o.batches.length + 1, before = totals(o), after = totals(o, b);
+  const n = written(o).length + 1, before = totals(o), after = totals(o, b);
   const lines: string[] = [];
   // The first message explains how it goes, then gives the batch.
   if (n === 1) {
@@ -212,7 +219,7 @@ export function messageFor(s: State, d: Draft): string {
     `${n} - ${w.verb} ${d.thing.trim() || 'items'} and ${w.put} ${w.priceStyle === 'dec' ? goldSum(d.sell) : sellPrice(d.sell)} each`,
     `${w.pay} ${goldSum(paid(b))} and receive ${goldSum(received(b))}`,
   );
-  if (n > 1) lines.push(`${w.total} ${goldSum(after.get)}, ${w.spent.replace('{pay}', goldSum(after.pay))}`);
+  if (before.get > 0) lines.push(`${w.total} ${goldSum(after.get)}, ${w.spent.replace('{pay}', goldSum(after.pay))}`);
   if (before.sent < before.goal && after.sent >= after.goal) lines.push(w.done);
   return lines.join('\n');
 }
@@ -224,6 +231,66 @@ export function addBatch(s: State, d: Draft): State {
     name: d.name.trim(), level: d.level.trim(), thing: d.thing.trim() || 'items', lots: draftLots(d), sell: d.sell, message: messageFor(s, d), at: Date.now(),
   };
   return withOrder(s, { batches: [...o.batches, batch], aroundLo: r.lo, aroundHi: r.hi, buy: null });
+}
+
+// ---------------------------------------------------------------- items the buyer has listed already
+
+/** One item in the form: `count` copies at `price`. */
+export interface ListedRow {
+  id: number;
+  on: boolean;
+  name: string;
+  level: string;
+  count: number;
+  price: number;
+  /** What was typed as the price. */
+  raw: string;
+  doubt: boolean;
+  /** Copies on the screenshot that the order's batches have already. */
+  known: number;
+  /** The digits of every copy's price, for learning. */
+  groups: Groups[];
+}
+
+export const listedRow = (): ListedRow => ({ id: ++lotId, on: true, name: '', level: '', count: 1, price: NaN, raw: '', doubt: false, known: 0, groups: [] });
+
+/** How many letters differ, for names read with a slip or two. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length];
+}
+const alike = (a: string, b: string): boolean => distance(a.trim().toLowerCase(), b.trim().toLowerCase()) <= 2;
+
+/** The rows of a screenshot as items: equal ones together, and those the batches have already left out. */
+export function groupListed(read: ReadListed[], o: Order): ListedRow[] {
+  const groups: ReadListed[][] = [];
+  for (const r of read) {
+    const same = groups.find(([x]) => x.copper === r.copper && alike(x.name, r.name));
+    if (same) same.push(r);
+    else groups.push([r]);
+  }
+  return groups.map((g) => {
+    const names = g.map((r) => r.name);
+    const name = names.reduce((best, n) => (names.filter((x) => x === n).length > names.filter((x) => x === best).length ? n : best));
+    const inBatches = sum(o.batches.filter((b) => b.sell === g[0].copper && alike(b.name, name)).map((b) => b.lots.length));
+    const left = g.length - inBatches;
+    return {
+      ...listedRow(), on: left > 0, name, level: String(g.find((r) => r.level !== null)?.level ?? ''), count: left > 0 ? left : g.length,
+      price: g[0].copper || NaN, doubt: g.some((r) => r.doubtful), known: Math.min(inBatches, g.length), groups: g.map((r) => r.groups),
+    };
+  });
+}
+
+export function addListed(s: State, rows: Pick<ListedRow, 'name' | 'level' | 'count' | 'price'>[]): State {
+  const batches = rows.map((r): Batch => ({
+    name: r.name.trim(), level: r.level, thing: thingFor(r.name), lots: Array<number>(r.count).fill(0), sell: r.price, message: '', at: Date.now(), listed: true,
+  }));
+  return withOrder(s, { batches: [...orderOf(s).batches, ...batches], buy: null });
 }
 
 // ---------------------------------------------------------------- buying back

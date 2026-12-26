@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest';
 import {
-  addBatch, aroundRange, bought, closingRange, draftLot, emptyDraft, fitSell, loadState, messageFor, named, newOrder, nextCopy, orderOf, postpone, repostRows,
-  saveState, spread, startBuying, totals, withOrder, withPercents, withRepost, type Copy, type Order, type State,
+  addBatch, addListed, aroundRange, bought, closingRange, draftLot, emptyDraft, fitSell, groupListed, loadState, messageFor, named, newOrder, nextCopy, orderOf, postpone, repostRows,
+  saveState, spread, startBuying, totals, withOrder, withPercents, withRepost, written, type Copy, type Order, type State,
 } from './model';
 import { goldSum, lotPrice, parsePrice, sellPrice } from './money';
 import { thingFor } from './words';
@@ -109,4 +109,48 @@ test('orders come back after a reload, also ones saved by the old local helper',
   localStorage.setItem('ahbh.state.v1', '{broken');
   expect(loadState().orders).toHaveLength(1);
   expect(withOrder(s, { amount: 5 }).orders[0].amount).toBe(5);
+});
+
+const seen = (name: string, gold: number, n: number, doubtful = false) =>
+  Array.from({ length: n }, () => ({ name, level: null, copper: g(gold), doubtful, groups: [null, null, null] }));
+
+test('a list of items on sale is put together by item and price, without what the batches have already', () => {
+  let s = fresh();
+  s = addBatch(s, draftOf(s, 'Superior Belt of the Whale', [g(0.1), g(0.1), g(0.1)], g(33.88)));
+  s = addBatch(s, draftOf(s, 'Fortified Boots of Spirit', [g(0.1)], g(30.16)));
+  const rows = groupListed([
+    ...seen('Magiskull Cuffs', 34.75, 3), ...seen('Magiskuil Cuffs', 34.75, 1, true), ...seen('Magiskull Cuffs', 30, 1),
+    ...seen('Superior Belt of the Whale', 33.88, 3), ...seen('Fortified Boots of Spirit', 30.16, 4),
+  ], orderOf(s));
+  expect(rows.map(({ on, name, count, price, known, doubt }) => ({ on, name, count, price, known, doubt }))).toEqual([
+    { on: true, name: 'Magiskull Cuffs', count: 4, price: g(34.75), known: 0, doubt: true },
+    { on: true, name: 'Magiskull Cuffs', count: 1, price: g(30), known: 0, doubt: false },
+    { on: false, name: 'Superior Belt of the Whale', count: 3, price: g(33.88), known: 3, doubt: false },
+    { on: true, name: 'Fortified Boots of Spirit', count: 3, price: g(30.16), known: 1, doubt: false },
+  ]);
+});
+
+test('listed items count towards the order for free, and leave the messages numbered by batch', () => {
+  let s = addListed(fresh(500), [{ name: 'Magiskull Cuffs', level: '', count: 6, price: g(34.75) }]);
+  expect(totals(orderOf(s))).toMatchObject({ pay: 0, get: g(208.5), sent: g(208.5), lots: 6 });
+  expect(written(orderOf(s))).toEqual([]);
+  // 208.5g are on sale already; the other 291.5g cost the buyer about 9% on top.
+  expect(aroundRange(s, orderOf(s))).toEqual({ lo: 520, hi: 530, fixed: false });
+  const first = messageFor(s, draftOf(s, 'Superior Belt', [g(0.1), g(0.1)], g(33)));
+  expect(first).toContain('520-530g in total');
+  expect(first).toMatch(/\n1 - buy/);
+  expect(first).toMatch(/otal will be 274\.5g, .*0\.2g/);
+  s = addBatch(s, draftOf(s, 'Superior Belt', [g(0.1), g(0.1)], g(33)));
+  expect(messageFor(s, draftOf(s, 'Boots', [g(1)], g(30)))).toMatch(/^2 - /);
+});
+
+test('listed items are bought back in the same random order and reposted', () => {
+  let s = addListed(fresh(), [{ name: 'Cuffs', level: '', count: 3, price: g(34.75) }]);
+  s = addBatch(s, draftOf(s, 'Belt', [g(1), g(1), g(1)], g(30)));
+  const o = orderOf(s), buy = startBuying(o);
+  expect(buy.queue).toHaveLength(6);
+  expect(buy.queue.some((x, i) => i > 0 && x.name === buy.queue[i - 1].name)).toBe(false);
+  expect(buy.queue.filter((x) => x.name === 'Cuffs').map((x) => x.sell)).toEqual([g(34.75), g(34.75), g(34.75)]);
+  const all = { ...buy, queue: buy.queue.map((x) => ({ ...x, done: true })) };
+  expect(repostRows({ ...o, buy: all }).find((r) => r.name === 'Cuffs')).toMatchObject({ bought: 3, cost: g(34.75) });
 });

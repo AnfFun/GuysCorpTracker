@@ -1,5 +1,6 @@
-// Reads a screenshot of the AH's item view (the item name with its level and the list of
-// lots): item name, level and the buyout price of every lot, in copper.
+// Reads two kinds of screenshots, prices in copper:
+// - the AH's item view (the item name with its level and the list of lots): name, level, the buyout price of every lot;
+// - a list of items the player has on sale (Auctionator's Cancelling tab): name, level and price of every row.
 // Coins are found by colour and shape first, so each number's place says gold, silver or copper;
 // the digits between them are read by example, and only the item name by Tesseract.
 import type { PSM, Worker } from 'tesseract.js';
@@ -19,13 +20,16 @@ export interface ReadLot {
   doubtful: boolean;
   groups: Groups;
 }
-export interface Reading {
+export interface ReadListed extends ReadLot {
   name: string;
   level: number | null;
-  lots: ReadLot[];
 }
+export type Reading =
+  | { kind: 'lots'; name: string; level: number | null; lots: ReadLot[] }
+  | { kind: 'listed'; items: ReadListed[] };
 
 interface Pixels { w: number; h: number; data: Uint8ClampedArray }
+interface Box { x0: number; y0: number; x1: number; y1: number }
 interface Shape { x0: number; y0: number; x1: number; y1: number; w: number; h: number; n: number; fill: number; cx: number; cy: number; inner: number }
 
 const NONE = 0, WARM = 1, LIGHT = 2;
@@ -252,19 +256,20 @@ function digitSpan(cls: Uint8Array, P: Pixels, right: number, y0: number, y1: nu
   return { x0: x + blank + 1, x1: last };
 }
 
+/** Green, blue or purple, as item names are. */
+function isName({ data }: Pixels, k: number): boolean {
+  const r = data[k * 4], g = data[k * 4 + 1], b = data[k * 4 + 2];
+  if (Math.max(r, g, b) < 90) return false;
+  return (g > r + 35 && g > b + 35) || (b > r + 35 && b > g - 10) || (r > g + 35 && b > g + 35);
+}
+
+/** The item name in the band of coloured text above the lots. */
 async function readName(P: Pixels, bottom: number): Promise<{ name: string; level: number | null }> {
-  // the item name: the band of coloured (green / blue / purple) text above the lots
-  const { w, data } = P;
-  const isName = (k: number) => {
-    const r = data[k * 4], g = data[k * 4 + 1], b = data[k * 4 + 2];
-    const mx = Math.max(r, g, b);
-    if (mx < 90) return false;
-    return (g > r + 35 && g > b + 35) || (b > r + 35 && b > g - 10) || (r > g + 35 && b > g + 35);
-  };
+  const { w } = P;
   const rows: number[] = [];
   for (let y = 0; y < bottom; y++) {
     let n = 0;
-    for (let x = 0; x < w; x++) if (isName(y * w + x)) n++;
+    for (let x = 0; x < w; x++) if (isName(P, y * w + x)) n++;
     rows.push(n);
   }
   type Band = { y0: number; y1: number; sum: number };
@@ -280,19 +285,37 @@ async function readName(P: Pixels, bottom: number): Promise<{ name: string; leve
   }
   if (cur && (!best || cur.sum > best.sum)) best = cur;
   if (!best) return { name: '', level: null };
-  let x0 = w, x1 = 0;
-  for (let y = best.y0; y <= best.y1; y++) {
-    for (let x = 0; x < w; x++) if (isName(y * w + x)) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+  const box = coloured(P, best.y0, best.y1, w);
+  return box ? readText(P, { ...box, y0: best.y0, y1: best.y1 }) : { name: '', level: null };
+}
+
+/** The box around the coloured text of some lines, left of `right`. */
+function coloured(P: Pixels, y0: number, y1: number, right: number): Box | null {
+  const box = { x0: P.w, y0: P.h, x1: -1, y1: -1 };
+  let n = 0;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = 0; x < right; x++) {
+      if (!isName(P, y * P.w + x)) continue;
+      n++;
+      box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x);
+      box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y);
+    }
   }
-  const pad = 4, scale = Math.max(2, Math.round(48 / (best.y1 - best.y0 + 1)));
-  const cw = x1 - x0 + 1 + pad * 2, ch = best.y1 - best.y0 + 1 + pad * 2;
+  return n >= 20 ? box : null;
+}
+
+/** One line of an item name, "Bonecaster's Belt of the Channeler (50)". */
+async function readText(P: Pixels, { x0, y0, x1, y1 }: Box): Promise<{ name: string; level: number | null }> {
+  const { data } = P;
+  const pad = 4, scale = Math.max(2, Math.round(48 / (y1 - y0 + 1)));
+  const cw = x1 - x0 + 1 + pad * 2, ch = y1 - y0 + 1 + pad * 2;
   const small = document.createElement('canvas');
   small.width = cw; small.height = ch;
   const sctx = small.getContext('2d')!;
   const img = sctx.createImageData(cw, ch);
   for (let y = 0; y < ch; y++) {
     for (let x = 0; x < cw; x++) {
-      const sx = x0 - pad + x, sy = best.y0 - pad + y;
+      const sx = x0 - pad + x, sy = y0 - pad + y;
       let v = 255;
       if (sx >= 0 && sy >= 0 && sx < P.w && sy < P.h) {
         const k = sy * P.w + sx;
@@ -315,7 +338,8 @@ async function readName(P: Pixels, bottom: number): Promise<{ name: string; leve
     tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'-() 0123456789",
     tessedit_pageseg_mode: '7' as PSM,
   });
-  const { data: res } = await wk.recognize(c);
+  // a data URL, not the canvas: Tesseract would turn that into a blob, which a covered window holds back for a second
+  const { data: res } = await wk.recognize(c.toDataURL());
   const text = (res.text || '').replace(/\s+/g, ' ').trim();
   const m = text.match(/^(.*?)\s*\(\s*(\d{1,2})\s*\)?\s*$/) || text.match(/^(.*?)\s*\(\s*(\d{1,2})/);
   let name = m ? m[1] : text;
@@ -412,7 +436,7 @@ export function examplesFrom(lots: Groups[], prices: number[]): Example[] {
 }
 
 /** Finds the lots and cuts out their digits, without reading them. `top` is where the item name's area ends. */
-export async function findLots(src: string): Promise<{ P: Pixels; lots: Groups[]; top: number }> {
+export async function findLots(src: string): Promise<{ P: Pixels; lots: Groups[]; top: number; names: (Box | null)[] }> {
   const P = pixels(await loadImage(src));
   const cls = new Uint8Array(P.w * P.h);
   const bgs = lineBackgrounds(P);
@@ -428,15 +452,16 @@ export async function findLots(src: string): Promise<{ P: Pixels; lots: Groups[]
   const coinW = median(warm.map(c => c.w)), coinH = median(warm.map(c => c.h));
   const sized = (c: Shape) => c.w > coinW * 0.6 && c.w < coinW * 1.5 && c.h > coinH * 0.6 && c.h < coinH * 1.5;
 
-  // the buyout column: the biggest group of coins in one column (rightmost on a tie:
-  // the gold coins of equal-width prices also line up, and so may the bid column)
+  // the buyout column: the rightmost of the big groups of coins in one column. The gold coins of
+  // equal-width prices also line up, and so may the bid column; a stray coin elsewhere on the
+  // screen can make either of them a little bigger than the copper one
   const cand = warm.filter(sized);
-  let column: Shape[] = [];
-  for (const c of cand) {
-    const group = cand.filter(o => Math.abs(o.cx - c.cx) <= coinW * 0.7);
-    const colX = column.length ? median(column.map(o => o.cx)) : -1;
-    if (group.length > column.length || (group.length === column.length && median(group.map(o => o.cx)) > colX + coinW)) column = group;
-  }
+  const columns = cand.map(c => cand.filter(o => Math.abs(o.cx - c.cx) <= coinW * 0.7));
+  const most = Math.max(...columns.map(g => g.length));
+  const middle = (g: Shape[]) => median(g.map(o => o.cx));
+  const right = Math.max(...columns.filter(g => g.length >= most * 0.8).map(middle));
+  // of the groups around that column, the fullest one
+  const column = columns.filter(g => Math.abs(middle(g) - right) <= coinW).reduce((a, b) => (b.length > a.length ? b : a));
   const golds = cand.filter(c => !column.includes(c));
   column.sort((a, b) => a.cy - b.cy);
   // drop duplicates (one coin split into two blobs)
@@ -452,6 +477,8 @@ export async function findLots(src: string): Promise<{ P: Pixels; lots: Groups[]
 
   const gap = Math.max(2, Math.round(coinW * 0.6));
   const lots: Groups[] = [];
+  const names: (Box | null)[] = [];
+  const pitch = Math.min(coinH * 2, ...rowsCoins.slice(1).map((c, i) => c.cy - rowsCoins[i].cy));
   for (const cu of rowsCoins) {
     const y0 = Math.max(0, Math.round(cu.y0 - coinH * 0.25)), y1 = Math.min(P.h - 1, Math.round(cu.y1 + coinH * 0.25));
     const inRow = (c: Shape) => Math.abs(c.cy - cu.cy) < coinH * 0.6 && c.x1 < cu.x0 && cu.x0 - c.x1 < coinW * 9;
@@ -467,11 +494,20 @@ export async function findLots(src: string): Promise<{ P: Pixels; lots: Groups[]
       return g && g.map(glyphVector);
     };
     lots.push([digits(gSpan), digits(sSpan), digits(cSpan)]);
+    const half = Math.floor(pitch / 2) - 1;
+    names.push(coloured(P, Math.max(0, Math.round(cu.cy) - half), Math.min(P.h - 1, Math.round(cu.cy) + half), (gSpan ?? sSpan ?? cSpan)?.x0 ?? cu.x0));
   }
-  return { P, lots, top: Math.max(0, rowsCoins[0].y0 - Math.round(coinH * 1.5)) };
+  return { P, lots, top: Math.max(0, rowsCoins[0].y0 - Math.round(coinH * 1.5)), names };
 }
 
 export async function readShot(src: string, examples: Example[]): Promise<Reading> {
-  const { P, lots, top } = await findLots(src);
-  return { ...(await readName(P, top)), lots: lots.map((groups) => ({ groups, ...readPrice(groups, examples) })) };
+  const { P, lots, top, names } = await findLots(src);
+  const read = lots.map((groups) => ({ groups, ...readPrice(groups, examples) }));
+  // In a list of items on sale every row has its own name; in the item view the rows are only prices.
+  if (names.filter(Boolean).length * 2 > names.length) {
+    const items: ReadListed[] = [];
+    for (const [i, box] of names.entries()) items.push({ ...read[i], ...(box ? await readText(P, box) : { name: '', level: null }) });
+    return { kind: 'listed', items: items.filter((r) => r.name || r.copper) }; // neither: a stray coin, not a row
+  }
+  return { kind: 'lots', ...(await readName(P, top)), lots: read };
 }

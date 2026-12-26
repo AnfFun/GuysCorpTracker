@@ -22,7 +22,7 @@ beforeEach(() => {
   digits.learn.mockReset();
   ocr.textReader.mockReset().mockResolvedValue({});
   ocr.readShot.mockReset().mockResolvedValue({
-    name: "Bonecaster's Belt of the Channeler", level: 50, lots: [{ copper: 11999, doubtful: false, groups }, { copper: 19900, doubtful: true, groups }],
+    kind: 'lots', name: "Bonecaster's Belt of the Channeler", level: 50, lots: [{ copper: 11999, doubtful: false, groups }, { copper: 19900, doubtful: true, groups }],
   });
   URL.createObjectURL = vi.fn(() => 'blob:x');
   URL.revokeObjectURL = vi.fn();
@@ -93,4 +93,37 @@ test('a new order takes its own ruleset, region and faction', async () => {
   expect(saved.lists.region).toEqual(['EU', 'US', 'Asia']);
   await pickOption('Region', 'EU');
   expect(JSON.parse(localStorage.getItem('ahbh.state.v1')!).orders[1].region).toBe('EU');
+});
+
+const cuffs = { name: 'Magiskull Cuffs', level: null, copper: 347500, doubtful: false, groups };
+
+test('a screenshot of the items on sale opens its own form, and they join the order without a message', async () => {
+  ocr.readShot.mockResolvedValue({ kind: 'listed', items: [cuffs, cuffs, { ...cuffs, name: 'Boots', copper: 301600, doubtful: true }] });
+  render(<BatchPage />);
+  shot();
+  const dlg = within(await screen.findByRole('dialog'));
+  expect(dlg.getByText(/3 items for 99\.66g/)).toBeInTheDocument();
+  await userEvent.click(dlg.getByRole('checkbox', { name: 'Add Boots' }));
+  await userEvent.click(dlg.getByRole('button', { name: 'Add 2 items' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(copyText).not.toHaveBeenCalled();
+  expect(digits.learn).toHaveBeenCalledWith([groups, groups], [347500, 347500]);
+  expect(screen.getByText('listed already, 2 lots')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Next batch, #1' })).toBeInTheDocument();
+  expect(show).toHaveBeenCalledWith('2 items added', expect.any(Function));
+  expect(screen.getByRole('button', { name: 'Remove Magiskull Cuffs' })).toBeInTheDocument();
+  shot(); // the same screenshot again: what is in the order already is not offered twice
+  expect(within(await screen.findByRole('dialog')).getByRole('checkbox', { name: 'Add Magiskull Cuffs' })).not.toBeChecked();
+});
+
+test('listed items can be typed in by hand', async () => {
+  render(<BatchPage />);
+  await userEvent.click(screen.getByRole('button', { name: 'Listed items' }));
+  const dlg = within(screen.getByRole('dialog'));
+  await userEvent.type(dlg.getByLabelText('Item'), 'Cuffs');
+  await userEvent.click(dlg.getByRole('button', { name: 'Add 1 item' }));
+  expect(dlg.getByRole('alert')).toHaveTextContent('A price is not readable');
+  await userEvent.type(dlg.getByLabelText('Price each'), '34.75');
+  await userEvent.click(dlg.getByRole('button', { name: 'Add 1 item' }));
+  expect(screen.getByText('listed already, 1 lot')).toBeInTheDocument();
 });

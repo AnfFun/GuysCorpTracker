@@ -6,10 +6,10 @@ import { Icon } from '../ui/Icon';
 import { CommitInput } from './CommitInput';
 import { examples, learn } from './digits';
 import {
-  addBatch, allLotsRead, closingRange, draftLot, draftLots, emptyDraft, fitSell, messageFor, named, orderOf, paid, received, totals, type Draft, type State,
+  addBatch, allLotsRead, closingRange, draftLot, draftLots, emptyDraft, fitSell, messageFor, named, orderOf, paid, received, totals, written, type Draft, type State,
 } from './model';
 import { goldSum, lotPrice, parsePrice } from './money';
-import { readShot, type Groups } from './ocr';
+import { readShot, type Groups, type ReadListed } from './ocr';
 import { newWording, thingFor } from './words';
 
 interface Props {
@@ -17,10 +17,12 @@ interface Props {
   draft: Draft;
   setDraft: (d: Draft | ((old: Draft) => Draft)) => void;
   onAdded: (s: State, next: Draft) => void;
+  /** The screenshot shows items the buyer has on sale, not one item's lots. */
+  onListed: (items: ReadListed[], shot: File) => void;
 }
 
 /** The next batch: a screenshot fills it in, the player corrects it, and the message for the buyer writes itself. */
-export function DraftPanel({ state, draft, setDraft, onAdded }: Props) {
+export function DraftPanel({ state, draft, setDraft, onAdded, onListed }: Props) {
   const toast = useToast();
   const [shot, setShot] = useState<string | null>(null);
   const [status, setStatus] = useState('');
@@ -47,6 +49,11 @@ export function DraftPanel({ state, draft, setDraft, onAdded }: Props) {
     try {
       const r = await readShot(url, await examples());
       if (my !== run.current) return;
+      if (r.kind === 'listed') {
+        reset();
+        onListed(r.items, file);
+        return;
+      }
       read.current = r.lots.map((l) => l.groups);
       setDraft((d) => fitSell(now.current, {
         ...d, name: r.name, level: r.level === null ? '' : String(r.level), thing: thingFor(r.name), thingTyped: false,
@@ -108,13 +115,13 @@ export function DraftPanel({ state, draft, setDraft, onAdded }: Props) {
 
   return (
     <div className="pn bform">
-      <div className="ph"><h2>Next batch, #{o.batches.length + 1}</h2></div>
+      <div className="ph"><h2>Next batch, #{written(o).length + 1}</h2></div>
       <label
         className={over ? 'bdrop over' : 'bdrop'}
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); void open([...e.dataTransfer.files].find((f) => f.type.startsWith('image/'))); }}
       >
-        {shot ? <img src={shot} alt="The item's lots" /> : <span>Paste a screenshot of the item's lots with Ctrl+V, drop it here or click to choose</span>}
+        {shot ? <img src={shot} alt="The item's lots" /> : <span>Paste a screenshot with Ctrl+V, drop it here or click to choose: an item's lots, or the items the buyer already has on the AH</span>}
         <input type="file" accept="image/*" aria-label="Screenshot of the lots" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ''; }} />
       </label>
       <p className="hint" role="status">{status}</p>

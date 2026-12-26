@@ -21,30 +21,32 @@ function useCopy() {
   };
 }
 
-export function BatchesPanel({ state, update }: Props) {
+export function BatchesPanel({ state, update, onListed }: Props & { onListed: () => void }) {
   const toast = useToast();
   const copy = useCopy();
   const o = orderOf(state), t = totals(o);
+  /** Listed items have no number: the buyer's messages count only the batches. */
+  const number = (i: number) => o.batches.slice(0, i + 1).filter((b) => !b.listed).length;
   const remove = (i: number) => {
     update(withOrder(state, { batches: o.batches.filter((_, k) => k !== i), buy: null }));
-    toast.show(`Batch #${i + 1} removed`, () => update(state));
+    toast.show(o.batches[i].listed ? `${o.batches[i].name} removed` : `Batch #${number(i)} removed`, () => update(state));
   };
   return (
     <div className="pn">
-      <div className="ph"><h2>Batches</h2></div>
+      <div className="ph"><h2>Batches</h2><button className="btn sm" type="button" onClick={onListed}><Icon name="plus" size={16} />Listed items</button></div>
       {o.batches.length === 0 ? <p className="empty">No batches yet.</p> : (
         <div className="scroll">
           <table className="btab">
             <thead><tr><th>Item</th><th className="n">They pay</th><th className="n">Each at</th><th className="n">They get</th><th><span className="mut">Actions</span></th></tr></thead>
             <tbody>
               {o.batches.map((b, i) => (
-                <tr key={b.at}>
-                  <td>{b.name}<small>#{i + 1}, level {b.level || '?'}, {b.lots.length} {plural(b.lots.length, ['lot', 'lots'])}</small></td>
-                  <td className="n" data-l="They pay">{goldSum(paid(b))}</td><td className="n" data-l="Each at">{sellPrice(b.sell)}</td><td className="n" data-l="They get">{goldSum(received(b))}</td>
+                <tr key={i}>
+                  <td>{b.name}<small>{b.listed ? 'listed already' : `#${number(i)}, level ${b.level || '?'}`}, {b.lots.length} {plural(b.lots.length, ['lot', 'lots'])}</small></td>
+                  <td className="n" data-l="They pay">{b.listed ? '—' : goldSum(paid(b))}</td><td className="n" data-l="Each at">{sellPrice(b.sell)}</td><td className="n" data-l="They get">{goldSum(received(b))}</td>
                   <td>
                     <div className="act">
-                      <button type="button" aria-label={`Copy the message of batch ${i + 1}`} onClick={() => copy(b.message, 'Message')}><Icon name="copy" size={18} /></button>
-                      <button type="button" aria-label={`Remove batch ${i + 1}`} onClick={() => remove(i)}><Icon name="del" size={18} /></button>
+                      {!b.listed && <button type="button" aria-label={`Copy the message of batch ${number(i)}`} onClick={() => copy(b.message, 'Message')}><Icon name="copy" size={18} /></button>}
+                      <button type="button" aria-label={b.listed ? `Remove ${b.name}` : `Remove batch ${number(i)}`} onClick={() => remove(i)}><Icon name="del" size={18} /></button>
                     </div>
                   </td>
                 </tr>
@@ -145,7 +147,7 @@ export function RepostPanel({ state, update }: Props) {
                   const left = r.bought - r.posted, pct = (r.price / r.cost - 1) * 100;
                   return (
                     <tr key={r.key} className={left > 0 ? undefined : 'pend'}>
-                      <td>{r.name}<small>level {r.level || '?'}, {r.bought} of {r.copies} bought</small></td>
+                      <td>{r.name}<small>{r.level && `level ${r.level}, `}{r.bought} of {r.copies} bought</small></td>
                       <td className="n" data-l="You paid">{goldSum(r.cost)}{r.lowest !== r.highest && <small>{goldSum(r.lowest)} – {goldSum(r.highest)}</small>}</td>
                       <td className="n" data-l="Post at">
                         <CommitInput
