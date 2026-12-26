@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { fieldsOf, pieces, type Script } from './scripts';
@@ -112,4 +112,18 @@ test('a deleted script can be put back', async () => {
   await waitFor(() => expect(show).toHaveBeenCalledWith('Script deleted', expect.any(Function)));
   await act(() => show.mock.lastCall![1]());
   expect(api.addScript).toHaveBeenCalledWith(done);
+});
+
+test('a form being written closes only by its X', async () => {
+  await openAll();
+  await click('Edit: All bought');
+  const dlg = screen.getByRole('dialog');
+  await userEvent.type(within(dlg).getByLabelText('Message'), ' and more');
+  await userEvent.click(dlg); // the backdrop
+  await userEvent.keyboard('{Escape}');
+  fireEvent(dlg, new Event('cancel', { cancelable: true }));
+  expect(within(dlg).getByLabelText('Message')).toHaveValue('Done! and more');
+  expect(within(dlg).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+  await userEvent.click(within(dlg).getByRole('button', { name: 'Close' }));
+  expect(screen.queryByLabelText('Message')).not.toBeInTheDocument();
 });

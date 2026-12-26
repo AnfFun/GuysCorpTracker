@@ -7,10 +7,10 @@ export type Draft = Omit<Script, 'id' | 'position'>;
 
 /** `script` is what the form starts from: an existing script, or an empty one. */
 export function ScriptDialog({ script, isNew, onClose, onSave }: { script: Draft | null; isNew: boolean; onClose: () => void; onSave: (d: Draft) => Promise<void> }) {
-  return <Dialog open={script !== null} onClose={onClose}>{script && <ScriptForm script={script} isNew={isNew} onClose={onClose} onSave={onSave} />}</Dialog>;
+  return <Dialog open={script !== null} onClose={onClose} onlyX>{script && <ScriptForm script={script} isNew={isNew} onSave={onSave} />}</Dialog>;
 }
 
-function ScriptForm({ script, isNew, onClose, onSave }: { script: Draft; isNew: boolean; onClose: () => void; onSave: (d: Draft) => Promise<void> }) {
+function ScriptForm({ script, isNew, onSave }: { script: Draft; isNew: boolean; onSave: (d: Draft) => Promise<void> }) {
   const [stage, setStage] = useState(script.stage);
   const [title, setTitle] = useState(script.title);
   const [body, setBody] = useState(script.body);
@@ -41,7 +41,6 @@ function ScriptForm({ script, isNew, onClose, onSave }: { script: Draft; isNew: 
       <p className="err" role="alert">{err}</p>
       <div className="acts">
         <button className="btn pri" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
-        <button className="btn" type="button" onClick={onClose}>Cancel</button>
       </div>
     </form>
   );
