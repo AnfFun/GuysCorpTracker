@@ -22,6 +22,12 @@ const stations = (path: string) => {
 
 test('each line shows its own stations, and the phone bar has a way to the other line', () => {
   expect(stations('/farm')).toEqual({ line: 'WoWForever', stops: ['Dashboard', 'Gold farm', 'G2G deals'], bar: ['Dashboard', 'Farm', 'Deals', 'Auto'] });
-  expect(stations('/transfer')).toEqual({ line: 'Automatisation', stops: ['File transfer', 'AH batch helper'], bar: ['Files', 'Batches', 'WoW'] });
+  expect(stations('/transfer')).toEqual({ line: 'Automatisation', stops: ['AH batch helper', 'File transfer'], bar: ['Batches', 'Files', 'WoW'] });
   expect(stations('/ah-batch').line).toBe('Automatisation');
+});
+
+test('Automatisation opens on the batch helper', () => {
+  render(<MemoryRouter initialEntries={['/farm']}><Shell>x</Shell></MemoryRouter>);
+  expect(screen.getByRole('link', { name: /^Automatisation/ })).toHaveAttribute('href', '/ah-batch');
+  expect(screen.getByRole('link', { name: 'Line Automatisation' })).toHaveAttribute('href', '/ah-batch');
 });

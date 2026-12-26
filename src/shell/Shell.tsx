@@ -10,7 +10,7 @@ import { Icon } from '../ui/Icon';
 const clockFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
 
 /** The second line: tools that don't belong to one farm. It lives here, not in the `lines` table, whose lines hold bots. */
-const TOOLS = { name: 'Automatisation', ink: '#6f93a6', paths: ['/transfer', '/ah-batch'] };
+const TOOLS = { name: 'Automatisation', ink: '#6f93a6', paths: ['/ah-batch', '/transfer'] };
 
 function useKyivClock() {
   const [now, setNow] = useState(() => clockFmt.format(new Date()));
@@ -66,7 +66,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <span><b>{l.name}</b><small>{activeBots} {plural(activeBots, ['station', 'stations'])} · active</small></span>
               </Link>
             ))}
-            <Link className={tools ? 'ln on' : 'ln'} to="/transfer" aria-current={tools ? 'true' : undefined} style={{ '--c': TOOLS.ink } as CSSProperties}>
+            <Link className={tools ? 'ln on' : 'ln'} to={TOOLS.paths[0]} aria-current={tools ? 'true' : undefined} style={{ '--c': TOOLS.ink } as CSSProperties}>
               <i />
               <span><b>{TOOLS.name}</b><small>{TOOLS.paths.length} stations · active</small></span>
             </Link>
@@ -76,8 +76,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <h2>Line stations</h2>
           {tools ? (
             <ul className="stns" style={{ '--c': TOOLS.ink } as CSSProperties}>
-              <li><NavLink to="/transfer">File transfer</NavLink></li>
               <li><NavLink to="/ah-batch">AH batch helper</NavLink></li>
+              <li><NavLink to="/transfer">File transfer</NavLink></li>
             </ul>
           ) : (
             <ul className="stns">
@@ -118,8 +118,8 @@ export function Shell({ children }: { children: ReactNode }) {
         {/* The bar has no room for both lines: it shows the stations of one and a way to the other. */}
         {tools ? (
           <>
-            <NavLink to="/transfer"><Icon name="transfer" size={22} />Files</NavLink>
             <NavLink to="/ah-batch"><Icon name="batch" size={22} />Batches</NavLink>
+            <NavLink to="/transfer"><Icon name="transfer" size={22} />Files</NavLink>
             <Link to="/dashboard" aria-label="Line WoWForever"><Icon name="line" size={22} />WoW</Link>
           </>
         ) : (
@@ -127,7 +127,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <NavLink to="/dashboard"><Icon name="dash" size={22} />Dashboard</NavLink>
             <NavLink to="/farm"><Icon name="farm" size={22} />Farm</NavLink>
             <NavLink to="/deals"><Icon name="deals" size={22} />Deals</NavLink>
-            <Link to="/transfer" aria-label={`Line ${TOOLS.name}`}><Icon name="line" size={22} />Auto</Link>
+            <Link to={TOOLS.paths[0]} aria-label={`Line ${TOOLS.name}`}><Icon name="line" size={22} />Auto</Link>
           </>
         )}
         <button type="button" id="more" aria-label="Menu" aria-expanded={menu} onClick={() => { setMenu(!menu); window.scrollTo({ top: 0 }); }}>

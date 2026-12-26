@@ -1,6 +1,6 @@
 # WoWForever Farm
 
-Приватний сайт для трьох партнерів: дві лінії, WoWForever (Dashboard, Gold farm, G2G deals) і Automatisation (File transfer, AH batch helper), та особистий профіль. Wallet буде наступним етапом.
+Приватний сайт для трьох партнерів: дві лінії, WoWForever (Dashboard, Gold farm, G2G deals) і Automatisation (AH batch helper, File transfer), та особистий профіль. Wallet буде наступним етапом.
 
 - Фронтенд: статичний SPA на Vite, React і TypeScript. На хостингу немає серверного коду.
 - Бекенд: Supabase (Postgres, Auth, Row Level Security).
