@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
@@ -8,6 +8,9 @@ import { Brand } from '../ui/Brand';
 import { Icon } from '../ui/Icon';
 
 const clockFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
+
+/** The second line: tools that don't belong to one farm. It lives here, not in the `lines` table, whose lines hold bots. */
+const TOOLS = { name: 'Automatisation', ink: '#6f93a6', paths: ['/transfer', '/ah-batch'] };
 
 function useKyivClock() {
   const [now, setNow] = useState(() => clockFmt.format(new Date()));
@@ -27,6 +30,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const [cfg, setCfg] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const who = useRef<HTMLDivElement>(null);
+  const tools = TOOLS.paths.includes(loc.pathname);
   const activeBots = data.bots.filter((b) => !b.archived_at).length;
 
   useEffect(() => setMenu(false), [loc.pathname]);
@@ -57,21 +61,31 @@ export function Shell({ children }: { children: ReactNode }) {
           <h2>Lines</h2>
           <div className="lines">
             {data.lines.map((l) => (
-              <div className="ln on" key={l.id}>
+              <Link className={tools ? 'ln' : 'ln on'} key={l.id} to="/dashboard" aria-current={tools ? undefined : 'true'}>
                 <i />
                 <span><b>{l.name}</b><small>{activeBots} {plural(activeBots, ['station', 'stations'])} · active</small></span>
-              </div>
+              </Link>
             ))}
+            <Link className={tools ? 'ln on' : 'ln'} to="/transfer" aria-current={tools ? 'true' : undefined} style={{ '--c': TOOLS.ink } as CSSProperties}>
+              <i />
+              <span><b>{TOOLS.name}</b><small>{TOOLS.paths.length} stations · active</small></span>
+            </Link>
           </div>
         </div>
         <div className="rs">
           <h2>Line stations</h2>
-          <ul className="stns">
-            <li><NavLink to="/dashboard">Dashboard</NavLink></li>
-            <li><NavLink to="/farm">Gold farm</NavLink></li>
-            <li><NavLink to="/deals">G2G deals</NavLink></li>
-            <li><NavLink to="/transfer">File transfer</NavLink></li>
-          </ul>
+          {tools ? (
+            <ul className="stns" style={{ '--c': TOOLS.ink } as CSSProperties}>
+              <li><NavLink to="/transfer">File transfer</NavLink></li>
+              <li><NavLink to="/ah-batch">AH batch helper</NavLink></li>
+            </ul>
+          ) : (
+            <ul className="stns">
+              <li><NavLink to="/dashboard">Dashboard</NavLink></li>
+              <li><NavLink to="/farm">Gold farm</NavLink></li>
+              <li><NavLink to="/deals">G2G deals</NavLink></li>
+            </ul>
+          )}
         </div>
         <div className="rfoot">
           <div className="sys"><b><i className="live" />G2G</b><span>manual entry</span></div>
@@ -101,10 +115,21 @@ export function Shell({ children }: { children: ReactNode }) {
       </main>
 
       <nav className="bbar" aria-label="Sections">
-        <NavLink to="/dashboard"><Icon name="dash" size={22} />Dashboard</NavLink>
-        <NavLink to="/farm"><Icon name="farm" size={22} />Farm</NavLink>
-        <NavLink to="/deals"><Icon name="deals" size={22} />Deals</NavLink>
-        <NavLink to="/transfer"><Icon name="transfer" size={22} />Files</NavLink>
+        {/* The bar has no room for both lines: it shows the stations of one and a way to the other. */}
+        {tools ? (
+          <>
+            <NavLink to="/transfer"><Icon name="transfer" size={22} />Files</NavLink>
+            <NavLink to="/ah-batch"><Icon name="batch" size={22} />Batches</NavLink>
+            <Link to="/dashboard" aria-label="Line WoWForever"><Icon name="line" size={22} />WoW</Link>
+          </>
+        ) : (
+          <>
+            <NavLink to="/dashboard"><Icon name="dash" size={22} />Dashboard</NavLink>
+            <NavLink to="/farm"><Icon name="farm" size={22} />Farm</NavLink>
+            <NavLink to="/deals"><Icon name="deals" size={22} />Deals</NavLink>
+            <Link to="/transfer" aria-label={`Line ${TOOLS.name}`}><Icon name="line" size={22} />Auto</Link>
+          </>
+        )}
         <button type="button" id="more" aria-label="Menu" aria-expanded={menu} onClick={() => { setMenu(!menu); window.scrollTo({ top: 0 }); }}>
           <Icon name="menu" size={22} />More
         </button>

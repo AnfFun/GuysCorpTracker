@@ -276,7 +276,7 @@ Confident, signage-like, uppercase.
 
 ### Navigation
 - **Rail stations:** a vertical Signal Scarlet line with porcelain station dots; labels in 16px condensed caps, porcelain-soft. The current station becomes a ring (ground fill, 4px porcelain border) and its label turns porcelain. Hover gives a Panel Enamel row.
-- **Lines list:** each project is a 5px line swatch with its name and a small caption; biomes are dashed. The selected line sits on Panel Raised.
+- **Lines list:** each project is a 5px line swatch with its name and a small caption; biomes are dashed. The selected line sits on Panel Raised, and the station line below shows its stations in its own ink (WoWForever Signal Scarlet, Automatisation `#6f93a6`). The mobile bar shows one line's stations and an item that leads to the other line.
 - **Mobile:** the fixed bottom bar, muted caps under icons; the current item turns porcelain with a 30 by 4px Signal Scarlet bar on its lower edge.
 
 ### Network Diagram (signature)

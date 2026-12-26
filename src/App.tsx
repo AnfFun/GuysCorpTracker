@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { AuthProvider } from './auth/AuthProvider';
+import { BatchPage } from './batches/BatchPage';
 import { DashboardPage } from './dashboard/DashboardPage';
 import { LoginPage } from './auth/LoginPage';
 import { RequireAuth } from './auth/RequireAuth';
@@ -30,6 +31,7 @@ export function App() {
           <Route path="/farm" element={signedIn(<FarmPage />)} />
           <Route path="/deals" element={signedIn(<DealsPage />)} />
           <Route path="/transfer" element={signedIn(<TransferPage />)} />
+          <Route path="/ah-batch" element={signedIn(<BatchPage />)} />
           <Route path="/profile" element={signedIn(<ProfilePage />)} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

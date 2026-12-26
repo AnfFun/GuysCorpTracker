@@ -128,3 +128,63 @@ textarea:focus{outline:none;border-color:var(--redt);box-shadow:0 0 0 3px rgba(2
 .tlist .act{margin-left:auto}
 /* Five stations in the bottom bar: the labels tighten on narrow phones. */
 @media(max-width:400px){.bbar{padding-inline:2px}.bbar a,.bbar button{font-size:12px;letter-spacing:.02em}}
+/* AH batch helper: the order and its next batch on the left, what follows from them on the right. */
+.batch,.bcol,.bform{display:grid;gap:20px;align-content:start}
+.bform{gap:16px}
+.bform>.ph{margin-bottom:0}
+.bform .ddb,.dlg .ddb{min-width:0;width:100%;min-height:48px}
+@media(min-width:1180px){.batch{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.border{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.border .btn{min-height:44px}
+.bprog{height:6px;border-radius:3px;background:var(--dim)}
+.bprog i{display:block;height:100%;border-radius:3px;background:var(--redl);transition:width .2s}
+.bprog.done i{background:var(--bone)}
+.bstats{margin:0;border-top:0}
+.bstats div{padding-top:0}
+.bdrop{position:relative;place-items:center;align-content:center;min-height:112px;padding:14px;border:1px dashed var(--line2);border-radius:10px;font:400 15px/1.45 var(--sans);text-transform:none;letter-spacing:0;text-align:center;color:var(--ink2);cursor:pointer}
+.bdrop:hover,.bdrop.over{border-color:var(--mut);color:var(--ink)}
+.bdrop:focus-within{border-color:var(--redt);box-shadow:0 0 0 3px rgba(239,113,119,.18)}
+.bdrop img{display:block;max-width:100%;max-height:260px;border-radius:6px}
+.bdrop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.bform .hint:empty{display:none}
+.bitem{display:grid;grid-template-columns:minmax(0,1fr) 84px 130px;gap:12px}
+.blots{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.blots legend{padding:0;margin:0 0 6px;font:600 13px/1.2 var(--cond);text-transform:uppercase;letter-spacing:.09em;color:var(--mut)}
+.blot{position:relative;width:168px}
+.blot input{padding-right:44px;text-align:right}
+.blot.doubt input{border-color:var(--amber);color:var(--amber)}
+.blot button{position:absolute;right:0;top:0;width:44px;height:48px;border:0;background:none;color:var(--mut);cursor:pointer;display:grid;place-items:center}
+.blot button:hover{color:var(--ink)}
+.blots .btn{min-height:48px}
+.bsell{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.bsell label{width:180px}
+.btab td:first-child{white-space:normal;min-width:110px}
+.g2.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.btab :is(th,td):not(:first-child){padding-left:8px}
+.btab :is(th,td):not(:last-child){padding-right:8px}
+.btab .act{align-items:center}
+.btab .act .btn{width:auto;height:auto;border:1px solid var(--line2);color:var(--ink);display:inline-flex}
+.bpost{width:112px;min-height:44px;padding:8px 12px;text-align:right}
+.bnext{display:grid;gap:4px;padding:14px 16px;border:1px solid var(--line2);border-radius:10px;background:var(--bg)}
+.bnext b{font:600 20px/1.25 var(--cond)}
+.bnext strong{font:600 28px/1.15 var(--cond)}
+.bqueue{position:relative;list-style:none;margin:0;padding:0;max-height:280px;overflow:auto;font-size:15px}
+.bqueue li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);color:var(--ink2)}
+.bqueue li:first-child{border-top:0}
+.bqueue li span:last-child{white-space:nowrap}
+.bqueue li.done{color:var(--mut);text-decoration:line-through}
+.bqueue li.cur{color:var(--ink);font-weight:600}
+@media(max-width:640px){.bitem{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bitem label:first-child{grid-column:1/-1}.blot{width:calc(50% - 4px)}}
+/* On a phone a row is the item with its buttons, and under them the amounts with their names. */
+@media(max-width:640px){
+ .btab thead{display:none}
+ .btab tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .btab tbody tr:last-child{border-bottom:0}
+ .btab tfoot tr{border-top:1px solid var(--line2);border-bottom:0}
+ .btab td,.btab :is(th,td):not(:first-child),.btab :is(th,td):not(:last-child){border:0;padding:0;background:none}
+ .btab td:first-child{flex:1 1 0}
+ .btab td.n{order:1;text-align:left}
+ .btab td.n::before{content:attr(data-l);display:block;font:600 12.5px/1.4 var(--cond);text-transform:uppercase;letter-spacing:.09em;color:var(--mut)}
+ .btab tr::after{content:'';flex-basis:100%;order:0}
+ .btab td:empty{display:none}
+}
