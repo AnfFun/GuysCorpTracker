@@ -10,7 +10,7 @@ import { Icon } from '../ui/Icon';
 const clockFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
 
 /** The second line: tools that don't belong to one farm. It lives here, not in the `lines` table, whose lines hold bots. */
-const TOOLS = { name: 'Automatisation', ink: '#6f93a6', paths: ['/ah-batch', '/transfer'] };
+const TOOLS = { name: 'Automatisation', ink: '#6f93a6', paths: ['/ah-batch', '/scripts', '/transfer'] };
 
 function useKyivClock() {
   const [now, setNow] = useState(() => clockFmt.format(new Date()));
@@ -77,6 +77,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {tools ? (
             <ul className="stns" style={{ '--c': TOOLS.ink } as CSSProperties}>
               <li><NavLink to="/ah-batch">AH batch helper</NavLink></li>
+              <li><NavLink to="/scripts">Scripts</NavLink></li>
               <li><NavLink to="/transfer">File transfer</NavLink></li>
             </ul>
           ) : (
@@ -119,6 +120,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {tools ? (
           <>
             <NavLink to="/ah-batch"><Icon name="batch" size={22} />Batches</NavLink>
+            <NavLink to="/scripts"><Icon name="script" size={22} />Scripts</NavLink>
             <NavLink to="/transfer"><Icon name="transfer" size={22} />Files</NavLink>
             <Link to="/dashboard" aria-label="Line WoWForever"><Icon name="line" size={22} />WoW</Link>
           </>

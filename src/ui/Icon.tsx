@@ -11,6 +11,7 @@ const P: Record<string, string> = {
   transfer: '<path d="M12 15V4M8 8l4-4 4 4M4 14v5h16v-5"/>',
   file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>',
   batch: '<path d="M4 8l8-4 8 4-8 4zM4 12l8 4 8-4M4 16l8 4 8-4"/>',
+  script: '<path d="M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12h5"/>',
   line: '<path d="M6 18V8l6-4M18 6v10l-6 4"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',

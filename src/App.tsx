@@ -9,6 +9,7 @@ import { DataProvider } from './data/DataProvider';
 import { DealsPage } from './deals/DealsPage';
 import { FarmPage } from './farm/FarmPage';
 import { ProfilePage } from './profile/ProfilePage';
+import { ScriptsPage } from './scripts/ScriptsPage';
 import { Shell } from './shell/Shell';
 import { ToastProvider } from './shell/Toast';
 import { TransferPage } from './transfer/TransferPage';
@@ -32,6 +33,7 @@ export function App() {
           <Route path="/deals" element={signedIn(<DealsPage />)} />
           <Route path="/transfer" element={signedIn(<TransferPage />)} />
           <Route path="/ah-batch" element={signedIn(<BatchPage />)} />
+          <Route path="/scripts" element={signedIn(<ScriptsPage />)} />
           <Route path="/profile" element={signedIn(<ProfilePage />)} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

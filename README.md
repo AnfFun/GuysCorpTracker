@@ -1,6 +1,6 @@
 # WoWForever Farm
 
-Приватний сайт для трьох партнерів: дві лінії, WoWForever (Dashboard, Gold farm, G2G deals) і Automatisation (AH batch helper, File transfer), та особистий профіль. Wallet буде наступним етапом.
+Приватний сайт для трьох партнерів: дві лінії, WoWForever (Dashboard, Gold farm, G2G deals) і Automatisation (AH batch helper, Scripts, File transfer), та особистий профіль. Wallet буде наступним етапом.
 
 - Фронтенд: статичний SPA на Vite, React і TypeScript. На хостингу немає серверного коду.
 - Бекенд: Supabase (Postgres, Auth, Row Level Security).
@@ -24,6 +24,10 @@
 - Замовлення й вивчені цифри лежать лише в браузері (localStorage, ключі `ahbh.*`): у кожного партнера й на кожному пристрої свої. База для цього не потрібна.
 - Ціни читаються за зразками з `src/batches/samples` і з кожного доданого батча. Непевна ціна має бурштинову рамку. Зміниш зразки, підніми номер у ключі `BUILTIN` (`digits.ts`).
 - Назву предмета читає Tesseract. Його код для розпізнавання й дані (кілька МБ) браузер один раз завантажує з jsDelivr.
+
+## Scripts
+
+Сторінка `/scripts`: готові повідомлення для чату з покупцем, за етапами угоди, по одному на випадок. Тексти лежать у `src/scripts/scripts.ts`: `{ключ}` у тексті це поле, яке заповнюють перед копіюванням.
 
 ## Запуск локально
 
