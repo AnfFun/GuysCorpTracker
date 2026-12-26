@@ -133,7 +133,7 @@ textarea:focus{outline:none;border-color:var(--redt);box-shadow:0 0 0 3px rgba(2
 .bform{gap:16px}
 .bform>.ph{margin-bottom:0}
 .bform .ddb,.dlg .ddb{min-width:0;width:100%;min-height:48px}
-@media(min-width:1180px){.batch{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1360px){.batch{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .border{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
 .border .btn{min-height:44px}
 .bprog{height:6px;border-radius:3px;background:var(--dim)}
@@ -205,3 +205,26 @@ textarea:focus{outline:none;border-color:var(--redt);box-shadow:0 0 0 3px rgba(2
 .scf label{flex:0 1 170px}
 .sct{margin:0;max-width:68ch;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink2)}
 .sct mark{padding:1px 6px;border-radius:6px;background:rgba(227,166,61,.16);color:var(--amber)}
+/* The rail folds into a strip of icons; the page takes the width, so its two-column views start on narrower screens. */
+.stns .ic{display:none}
+@media(max-width:1023px){.fold{display:none}}
+@media(min-width:1024px){
+ .app.mini{grid-template-columns:72px minmax(0,1fr)}
+ .mini .rail{padding-inline:12px;align-items:stretch}
+ .mini .rail .brand{justify-content:center}
+ .mini .rail .brand>:not(svg),.mini .rs>h2,.mini .ln span,.mini .stns span,.mini .sys,.mini .clock span{display:none}
+ .mini .ln{grid-template-columns:24px;justify-content:center;padding-inline:0}
+ .mini .stns::before,.mini .stns a::before{display:none}
+ .mini .stns a{justify-content:center;padding:0}
+ .mini .stns .ic{display:block}
+ .mini .stns a[aria-current=page]{background:var(--panel2)}
+ .mini .clock{text-align:center}
+ .mini .clock b{font-size:18px}
+ .mini .hero{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+ .mini .row2{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:start}
+ .mini .farm{grid-template-columns:minmax(0,1fr) minmax(0,380px);align-items:start}
+ .mini .side{position:sticky;top:88px}
+ .mini .split{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+ @media(min-width:1180px){.mini .batch{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ .mini .scgroup ul{columns:2}
+}

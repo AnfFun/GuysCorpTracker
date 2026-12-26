@@ -12,6 +12,19 @@ const clockFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-
 /** The second line: tools that don't belong to one farm. It lives here, not in the `lines` table, whose lines hold bots. */
 const TOOLS = { name: 'Automatisation', ink: '#6f93a6', paths: ['/ah-batch', '/scripts', '/transfer'] };
 
+const RAIL = 'rail';
+/** Whether this browser keeps the rail folded into a strip of icons, so the page gets its width. */
+function useMini(): [boolean, () => void] {
+  const [mini, setMini] = useState(() => localStorage.getItem(RAIL) === 'mini');
+  const toggle = () => {
+    setMini(!mini);
+    try {
+      localStorage.setItem(RAIL, mini ? 'full' : 'mini');
+    } catch { /* storage is full or off: the choice lasts until the page is left */ }
+  };
+  return [mini, toggle];
+}
+
 function useKyivClock() {
   const [now, setNow] = useState(() => clockFmt.format(new Date()));
   useEffect(() => {
@@ -26,6 +39,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { data } = useData();
   const clock = useKyivClock();
   const loc = useLocation();
+  const [mini, toggleRail] = useMini();
   const [menu, setMenu] = useState(false);
   const [cfg, setCfg] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -54,19 +68,19 @@ export function Shell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="app">
-      <aside className="rail" aria-label="Network">
-        <Link className="brand" to="/dashboard"><Brand /></Link>
+    <div className={mini ? 'app mini' : 'app'}>
+      <aside className="rail" id="rail" aria-label="Network">
+        <Link className="brand" to="/dashboard" title={mini ? 'Dashboard' : undefined}><Brand /></Link>
         <div className="rs">
           <h2>Lines</h2>
           <div className="lines">
             {data.lines.map((l) => (
-              <Link className={tools ? 'ln' : 'ln on'} key={l.id} to="/dashboard" aria-current={tools ? undefined : 'true'}>
+              <Link className={tools ? 'ln' : 'ln on'} key={l.id} to="/dashboard" title={mini ? l.name : undefined} aria-current={tools ? undefined : 'true'}>
                 <i />
                 <span><b>{l.name}</b><small>{activeBots} {plural(activeBots, ['station', 'stations'])} · active</small></span>
               </Link>
             ))}
-            <Link className={tools ? 'ln on' : 'ln'} to={TOOLS.paths[0]} aria-current={tools ? 'true' : undefined} style={{ '--c': TOOLS.ink } as CSSProperties}>
+            <Link className={tools ? 'ln on' : 'ln'} to={TOOLS.paths[0]} title={mini ? TOOLS.name : undefined} aria-current={tools ? 'true' : undefined} style={{ '--c': TOOLS.ink } as CSSProperties}>
               <i />
               <span><b>{TOOLS.name}</b><small>{TOOLS.paths.length} stations · active</small></span>
             </Link>
@@ -76,15 +90,15 @@ export function Shell({ children }: { children: ReactNode }) {
           <h2>Line stations</h2>
           {tools ? (
             <ul className="stns" style={{ '--c': TOOLS.ink } as CSSProperties}>
-              <li><NavLink to="/ah-batch">AH batch helper</NavLink></li>
-              <li><NavLink to="/scripts">Scripts</NavLink></li>
-              <li><NavLink to="/transfer">File transfer</NavLink></li>
+              <li><NavLink to="/ah-batch" title={mini ? 'AH batch helper' : undefined}><Icon name="batch" size={22} /><span>AH batch helper</span></NavLink></li>
+              <li><NavLink to="/scripts" title={mini ? 'Scripts' : undefined}><Icon name="script" size={22} /><span>Scripts</span></NavLink></li>
+              <li><NavLink to="/transfer" title={mini ? 'File transfer' : undefined}><Icon name="transfer" size={22} /><span>File transfer</span></NavLink></li>
             </ul>
           ) : (
             <ul className="stns">
-              <li><NavLink to="/dashboard">Dashboard</NavLink></li>
-              <li><NavLink to="/farm">Gold farm</NavLink></li>
-              <li><NavLink to="/deals">G2G deals</NavLink></li>
+              <li><NavLink to="/dashboard" title={mini ? 'Dashboard' : undefined}><Icon name="dash" size={22} /><span>Dashboard</span></NavLink></li>
+              <li><NavLink to="/farm" title={mini ? 'Gold farm' : undefined}><Icon name="farm" size={22} /><span>Gold farm</span></NavLink></li>
+              <li><NavLink to="/deals" title={mini ? 'G2G deals' : undefined}><Icon name="deals" size={22} /><span>G2G deals</span></NavLink></li>
             </ul>
           )}
         </div>
@@ -96,6 +110,9 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <main>
         <header className={'top' + (scrolled ? ' scrolled' : '')}>
+          <button className="ib fold" type="button" aria-label="Side panel" title={mini ? 'Unfold the side panel' : 'Fold the side panel'} aria-expanded={!mini} aria-controls="rail" onClick={toggleRail}>
+            <Icon name="rail" size={22} />
+          </button>
           <Link className="brand" to="/dashboard"><Brand size={34} /></Link>
           <div className="who" ref={who}>
             <button className="ib" type="button" aria-label="Settings" onClick={openCfg}><Icon name="cfg" size={22} /></button>
