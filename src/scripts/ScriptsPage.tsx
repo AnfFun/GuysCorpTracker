@@ -1,13 +1,18 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '../shell/Toast';
 import { copyText } from '../transfer/clipboard';
-import { pieces, SCRIPTS, type Script, type Values } from './scripts';
+import { Icon } from '../ui/Icon';
+import { addScript, changeScript, deleteScript, loadScripts } from './api';
+import { ScriptDialog, type Draft } from './ScriptDialog';
+import { fieldsOf, pieces, STAGES, type Script, type Stage, type Values } from './scripts';
 
-function ScriptItem({ script }: { script: Script }) {
+const message = (x: unknown): string => (x instanceof Error ? x.message : String(x));
+
+function ScriptItem({ script, onEdit, onDelete }: { script: Script; onEdit: () => void; onDelete: () => void }) {
   const toast = useToast();
   const [values, setValues] = useState<Values>({});
   const form = useRef<HTMLDivElement>(null);
-  const parts = pieces(script, values);
+  const fields = Object.entries(fieldsOf(script.body)), parts = pieces(script.body, values);
 
   async function copy() {
     if (parts.some((p) => p.missing)) {
@@ -24,17 +29,18 @@ function ScriptItem({ script }: { script: Script }) {
 
   return (
     <li>
-      <div className="sch"><h3>{script.title}</h3><button className="btn sm" type="button" aria-label={`Copy: ${script.title}`} onClick={() => void copy()}>Copy</button></div>
-      {script.fields && (
+      <div className="sch">
+        <h3>{script.title}</h3>
+        <div className="act">
+          <button type="button" aria-label={`Edit: ${script.title}`} onClick={onEdit}><Icon name="edit" size={18} /></button>
+          <button type="button" aria-label={`Delete: ${script.title}`} onClick={onDelete}><Icon name="del" size={18} /></button>
+        </div>
+        <button className="btn sm" type="button" aria-label={`Copy: ${script.title}`} onClick={() => void copy()}>Copy</button>
+      </div>
+      {fields.length > 0 && (
         <div className="scf" ref={form}>
-          {script.fields.map((f) => (
-            <label key={f.key} className={f.key === 'item' ? 'wide' : undefined}>
-              {f.label}
-              <input
-                autoComplete="off" inputMode={f.key === 'item' ? 'text' : 'decimal'} value={values[f.key] ?? f.value ?? ''}
-                onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
-              />
-            </label>
+          {fields.map(([label, start]) => (
+            <label key={label}>{label}<input autoComplete="off" value={values[label] ?? start} onChange={(e) => setValues({ ...values, [label]: e.target.value })} /></label>
           ))}
         </div>
       )}
@@ -43,26 +49,74 @@ function ScriptItem({ script }: { script: Script }) {
   );
 }
 
-/** Ready messages for the chat with a buyer. */
+/** Ready messages for the chat with a buyer, shared by the partners. */
 export function ScriptsPage() {
-  const panel = ({ stage, scripts }: (typeof SCRIPTS)[number]) => (
-    <div className="pn" key={stage}>
-      <div className="ph"><h2>{stage}</h2></div>
-      <ul className="tlist">{scripts.map((s) => <ScriptItem key={s.title} script={s} />)}</ul>
-    </div>
-  );
+  const toast = useToast();
+  const [scripts, setScripts] = useState<Script[] | null>(null);
+  const [error, setError] = useState('');
+  /** What the dialog edits: a script, or a new one for a stage. */
+  const [editing, setEditing] = useState<Script | Draft | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setScripts(await loadScripts());
+      setError('');
+    } catch (x) {
+      setError(message(x));
+    }
+  }, []);
+  useEffect(() => void load(), [load]);
+
+  const last = (stage: Stage) => Math.max(0, ...(scripts ?? []).filter((s) => s.stage === stage).map((s) => s.position));
+  async function save(d: Draft) {
+    const old = editing && 'id' in editing ? editing : null;
+    // A script that is new to its stage goes to the end of it.
+    const position = old?.stage === d.stage ? old.position : last(d.stage) + 1;
+    await (old ? changeScript({ ...d, id: old.id, position }) : addScript({ ...d, position }));
+    setEditing(null);
+    await load();
+    toast.show(old ? 'Script saved' : 'Script added', old ? async () => { await changeScript(old); await load(); } : undefined);
+  }
+  async function remove(s: Script) {
+    try {
+      await deleteScript(s.id);
+      await load();
+      toast.show('Script deleted', async () => { await addScript(s); await load(); });
+    } catch (x) {
+      toast.show(`Couldn't delete: ${message(x)}`);
+    }
+  }
+
+  const panel = ({ value, label }: (typeof STAGES)[number]) => {
+    const mine = scripts!.filter((s) => s.stage === value);
+    return (
+      <div className="pn" key={value}>
+        <div className="ph"><h2>{label}</h2></div>
+        {mine.length
+          ? <ul className="tlist">{mine.map((s) => <ScriptItem key={s.id} script={s} onEdit={() => setEditing(s)} onDelete={() => void remove(s)} />)}</ul>
+          : <p className="empty">No scripts here yet.</p>}
+      </div>
+    );
+  };
+
   return (
     <section>
       <div className="vh">
         <div>
           <h1>Scripts</h1>
-          <p className="sub">Ready messages for the chat with a buyer, in the order a deal goes. The batches themselves are written by the AH batch helper.</p>
+          <p className="sub">Ready messages for the chat with a buyer, in the order a deal goes. All three partners see and edit the same texts. The batches themselves are written by the AH batch helper.</p>
         </div>
+        <button className="btn" type="button" disabled={!scripts} onClick={() => setEditing({ stage: 'start', title: '', body: '' })}><Icon name="plus" size={18} />New script</button>
       </div>
-      <div className="batch">
-        <div className="bcol">{SCRIPTS.slice(0, 1).map(panel)}</div>
-        <div className="bcol">{SCRIPTS.slice(1).map(panel)}</div>
-      </div>
+      {error && <p className="err" role="alert">Couldn't load the scripts: {error} <button className="lnk" type="button" onClick={() => void load()}>Retry</button></p>}
+      {!scripts && !error && <p className="empty" aria-busy="true">Loading…</p>}
+      {scripts && (
+        <div className="batch">
+          <div className="bcol">{STAGES.slice(0, 1).map(panel)}</div>
+          <div className="bcol">{STAGES.slice(1).map(panel)}</div>
+        </div>
+      )}
+      <ScriptDialog script={editing} isNew={!!editing && !('id' in editing)} onClose={() => setEditing(null)} onSave={save} />
     </section>
   );
 }
