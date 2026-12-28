@@ -18,9 +18,9 @@ export const baseData = (): AllData => ({
     { id: PVP, line_id: 'line', name: 'Alliance-PvP-Europe', vm: 'Project_08122258', color: '#d63c47', archived_at: null, created_by: null },
     { id: PVE, line_id: 'line', name: 'Alliance-PvE-Europe', vm: 'Project_11120132', color: '#cfc7bd', archived_at: null, created_by: null },
   ],
-  farm: [],
   deals: [],
   expenses: [],
   payouts: [],
   periods: [{ id: 'p1', starts_on: '2026-01-01', parts: { [V]: 50, [M]: 25, [B]: 25 } }],
+  bookings: [],
 });

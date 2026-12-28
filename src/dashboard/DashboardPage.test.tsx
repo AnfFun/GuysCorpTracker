@@ -23,7 +23,6 @@ beforeEach(() => {
     { id: 'x2', date: '2026-12-14', amount_eur: 10, kind: 'other', note: 'VPN', paid_by: B, payout_id: null, created_by: B },
     { id: 'x3', date: '2026-12-15', amount_eur: 6, kind: 'sub', note: 'WoW subscription', paid_by: M, payout_id: null, created_by: M },
   );
-  data.farm.push({ id: 'f1', bot_id: PVP, date: kyivToday(), gold_per_hour: 10, hours: 10, note: '', created_by: M, updated_by: null });
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 });
@@ -102,10 +101,9 @@ test("what you got from a payout depends on who is looking", () => {
   expect(screen.getByText('you got €140.00 (share of profit €140.00)')).toBeInTheDocument();
 });
 
-test('attention lists bots not logged today and investments waiting to be returned', () => {
+test('attention lists investments waiting to be returned', () => {
   show();
-  expect(screen.getByText('Alliance PvE: not logged today')).toBeInTheDocument();
-  expect(screen.queryByText('Alliance PvP: not logged today')).not.toBeInTheDocument();
+  expect(screen.queryByText(/not logged today/)).not.toBeInTheDocument();
   expect(screen.getByText('Bogdan · VPN €10.00 waits to be returned')).toBeInTheDocument();
   // A subscription comes back by itself, so it needs no attention.
   expect(screen.queryByText(/WoW subscription .* waits to be returned/)).not.toBeInTheDocument();

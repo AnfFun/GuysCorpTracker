@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthProvider';
+import { NextTime } from '../computer/NextTime';
 import { changePassword, updateMyProfile } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
@@ -60,6 +61,7 @@ export function ProfilePage() {
         </div>
         <div className="acts"><button className="btn" type="button" onClick={() => void signOut()}>Sign out</button></div>
       </div>
+      <div className="pn"><NextTime /></div>
       <div className="prof">
         <form className="pn side" onSubmit={saveProfile} noValidate>
           <h2>You</h2>

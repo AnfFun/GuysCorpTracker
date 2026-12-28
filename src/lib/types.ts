@@ -24,18 +24,6 @@ export interface Bot {
   created_by: string | null;
 }
 
-/** One bot, one Kyiv calendar day. `date` is YYYY-MM-DD. */
-export interface FarmEntry {
-  id: string;
-  bot_id: string;
-  date: string;
-  gold_per_hour: number;
-  hours: number;
-  note: string;
-  created_by: string | null;
-  updated_by: string | null;
-}
-
 export interface Deal {
   id: string;
   bot_id: string;
@@ -91,4 +79,13 @@ export interface SharePeriod {
   id: string;
   starts_on: string;
   parts: Record<string, number>;
+}
+
+/** One stretch of the shared computer, booked by one partner. The end is not included: another booking can start then. */
+export interface Booking {
+  id: string;
+  profile_id: string;
+  starts_at: string;
+  ends_at: string;
+  created_at?: string;
 }

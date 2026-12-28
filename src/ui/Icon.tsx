@@ -1,12 +1,10 @@
 const P: Record<string, string> = {
-  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   cfg: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   warn: '<path d="M12 3.8 2.8 19.5h18.4z"/><path d="M12 10v4.3M12 16.9v.2"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   del: '<path d="M6 6l12 12M18 6L6 18"/>',
   dash: '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/><path d="M6 7V5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V7"/>',
-  farm: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><path d="M12 9.8v4.4"/>',
   deals: '<path d="M6 8h13M15 4l4 4-4 4M18 16H5M9 12l-4 4 4 4"/>',
   transfer: '<path d="M12 15V4M8 8l4-4 4 4M4 14v5h16v-5"/>',
   file: '<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>',
@@ -15,6 +13,8 @@ const P: Record<string, string> = {
   line: '<path d="M6 18V8l6-4M18 6v10l-6 4"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/>',
   copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
   rail: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9 5v14"/>',
+  pc: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M12 16.5v3.5M8 20h8"/>',
+  bolt: '<path d="M13 3 5 13.5h6L10 21l9-11h-6.5z"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   archive: '<path d="M4 7h16v3H4zM6 10v9h12v-9M10 14h4"/>',
 };

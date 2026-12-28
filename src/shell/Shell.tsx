@@ -97,8 +97,8 @@ export function Shell({ children }: { children: ReactNode }) {
           ) : (
             <ul className="stns">
               <li><NavLink to="/dashboard" title={mini ? 'Dashboard' : undefined}><Icon name="dash" size={22} /><span>Dashboard</span></NavLink></li>
-              <li><NavLink to="/farm" title={mini ? 'Gold farm' : undefined}><Icon name="farm" size={22} /><span>Gold farm</span></NavLink></li>
               <li><NavLink to="/deals" title={mini ? 'G2G deals' : undefined}><Icon name="deals" size={22} /><span>G2G deals</span></NavLink></li>
+              <li><NavLink to="/computer" title={mini ? 'Computer' : undefined}><Icon name="pc" size={22} /><span>Computer</span></NavLink></li>
             </ul>
           )}
         </div>
@@ -144,8 +144,8 @@ export function Shell({ children }: { children: ReactNode }) {
         ) : (
           <>
             <NavLink to="/dashboard"><Icon name="dash" size={22} />Dashboard</NavLink>
-            <NavLink to="/farm"><Icon name="farm" size={22} />Farm</NavLink>
             <NavLink to="/deals"><Icon name="deals" size={22} />Deals</NavLink>
+            <NavLink to="/computer"><Icon name="pc" size={22} />Computer</NavLink>
             <Link to={TOOLS.paths[0]} aria-label={`Line ${TOOLS.name}`}><Icon name="line" size={22} />Auto</Link>
           </>
         )}

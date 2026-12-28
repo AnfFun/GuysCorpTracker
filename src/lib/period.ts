@@ -1,14 +1,13 @@
-import { addDays, kyivDateOf } from './dates';
+import { kyivDateOf } from './dates';
 import { dmy } from './format';
-import { doneDeals, earn, sumEur, toCents } from './money';
-import type { Deal, FarmEntry, Payout } from './types';
+import { doneDeals, sumEur, toCents } from './money';
+import type { Deal, Payout } from './types';
 
 /** A period to look at. Dates are Kyiv calendar days (YYYY-MM-DD); a month is YYYY-MM. */
 export type Period =
   | { kind: 'all' }
   | { kind: 'this-month' }
   | { kind: 'last-month' }
-  | { kind: 'last-7' }
   | { kind: 'month'; month: string }
   | { kind: 'range'; from: string; to: string };
 
@@ -33,7 +32,6 @@ export const periodRange = (p: Period, today: string): Range => {
     case 'all': return { from: null, to: null };
     case 'this-month': return whole(today.slice(0, 7));
     case 'last-month': return whole(monthBefore(today.slice(0, 7)));
-    case 'last-7': return { from: addDays(today, -6), to: today };
     case 'month': return whole(p.month);
     case 'range': return { from: p.from || null, to: p.to || null };
   }
@@ -48,7 +46,6 @@ export const periodLabel = (p: Period): string => {
     case 'all': return 'All time';
     case 'this-month': return 'This month';
     case 'last-month': return 'Last month';
-    case 'last-7': return 'Last 7 days';
     case 'month': return monthLabel(p.month);
     case 'range': return `${p.from ? dmy(p.from) : '…'} – ${p.to ? dmy(p.to) : '…'}`;
   }
@@ -78,25 +75,6 @@ export const dealsByMonth = (deals: Deal[], payouts: Payout[]): DealMonth[] => {
     .sort((a, b) => b.month.localeCompare(a.month));
 };
 
-export interface FarmMonth {
-  month: string;
-  gold: number;
-  hours: number;
-  gph: number;
-}
-
-/** Farmed gold and hours summed per month, newest first. */
-export const farmByMonth = (entries: FarmEntry[]): FarmMonth[] => {
-  const rows = new Map<string, FarmMonth>();
-  for (const e of entries) {
-    const month = e.date.slice(0, 7);
-    const r = rows.get(month) ?? rows.set(month, { month, gold: 0, hours: 0, gph: 0 }).get(month)!;
-    r.gold += earn(e);
-    r.hours += e.hours || 0;
-  }
-  return [...rows.values()].map((r) => ({ ...r, gph: r.hours ? r.gold / r.hours : 0 })).sort((a, b) => b.month.localeCompare(a.month));
-};
-
 const dayNo = (date: string): number => {
   const [y, m, d] = date.split('-').map(Number);
   return Date.UTC(y, m - 1, d) / 86_400_000;
@@ -116,18 +94,3 @@ export const dealStats = (deals: Deal[], r: Range, today: string) => {
   return { earned, gold, deals: rows.length, days, perDay: days ? earned / days : 0 };
 };
 
-/** Farm entries in a period: gold, hours, gold per hour, and gold and hours per bot. */
-export const farmStats = (entries: FarmEntry[], r: Range) => {
-  const bots: Record<string, { gold: number; hours: number }> = {};
-  let gold = 0, hours = 0;
-  for (const e of entries) {
-    if (!inRange(e.date, r)) continue;
-    const g = earn(e), h = e.hours || 0;
-    gold += g;
-    hours += h;
-    const b = (bots[e.bot_id] ??= { gold: 0, hours: 0 });
-    b.gold += g;
-    b.hours += h;
-  }
-  return { gold, hours, gph: hours ? gold / hours : 0, bots };
-};

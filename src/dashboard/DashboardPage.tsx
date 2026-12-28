@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
+import { NextTime } from '../computer/NextTime';
 import { useData } from '../data/DataProvider';
 import { KIND } from '../deals/ExpenseDialog';
 import { PayoutDetails } from '../deals/PayoutDetails';
@@ -64,7 +65,6 @@ export function DashboardPage() {
     .sort((a, b) => b.date.localeCompare(a.date) || (b.created_at ?? '').localeCompare(a.created_at ?? ''))
     .slice(0, LATEST);
   const deals = [...doneDeals(data.deals)].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)).slice(0, LATEST);
-  const idle = data.bots.filter((b) => !b.archived_at && !data.farm.some((e) => e.bot_id === b.id && e.date === today));
   const waiting = data.expenses
     .filter((x) => !isShared(x.kind) && leftEur(x) > 0)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
@@ -83,6 +83,7 @@ export function DashboardPage() {
               <b>{eur(myInvested)}</b>
             </div>
           )}
+          <NextTime />
         </div>
         <div className="pn">
           <div className="ph"><h2>Latest deals</h2><Link className="lnk" to="/deals">All deals</Link></div>
@@ -129,11 +130,8 @@ export function DashboardPage() {
 
         <div className="pn">
           <div className="ph"><h2>Attention</h2></div>
-          {idle.length || waiting.length ? (
+          {waiting.length ? (
             <ul className="al">
-              {idle.map((b) => (
-                <li key={b.id}><Icon name="warn" size={20} /><div><b>{`${shortN(b.name)}: not logged today`}</b><Link className="lnk" to="/farm">Log it</Link></div></li>
-              ))}
               {waiting.map((x) => (
                 <li key={x.id}><Icon name="warn" size={20} /><div><b>{`${by(x.paid_by)} · ${x.note || KIND[x.kind]} ${eur(leftEur(x))} waits to be returned`}</b></div></li>
               ))}

@@ -8,6 +8,7 @@ import { currentPeriod, toCents } from '../lib/money';
 import { ordered } from '../lib/people';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
+import { Bots } from './Bots';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 
@@ -96,6 +97,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
           )}
         </div>
       </form>
+      <Bots />
     </Dialog>
   );
 }

@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useState, type KeyboardEvent } from 'react';
 import { usePopover } from './usePopover';
 
 export interface Option<T extends string> {
@@ -21,6 +21,11 @@ export function Dropdown<T extends string>({ label, value, options, onChange }: 
     onChange(options[i].value);
     p.close();
   };
+
+  // A long list scrolls: bring the active option into view on opening and as the arrows move.
+  useLayoutEffect(() => {
+    if (p.open) p.pop.current?.children[active]?.scrollIntoView?.({ block: 'nearest' });
+  }, [p.open, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const keys = (e: KeyboardEvent) => {
     const last = options.length - 1;

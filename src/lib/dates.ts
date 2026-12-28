@@ -30,15 +30,32 @@ const kyivOffset = (t: number): number => {
   return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(t / 1000) * 1000;
 };
 
-/** An ISO timestamp for `date` (a Kyiv calendar day) at the current Kyiv wall-clock time. */
-export const kyivMoment = (date: string, now: Date = new Date()): string => {
-  const p = kyivParts(now);
+/** The ISO timestamp of a Kyiv wall-clock time: `seconds` after midnight of `date`, a Kyiv calendar day. */
+const fromWall = (date: string, seconds: number): string => {
   const [y, m, d] = date.split('-').map(Number);
-  const wall = Date.UTC(y, m - 1, d, +p.hour, +p.minute, +p.second);
+  const wall = Date.UTC(y, m - 1, d, 0, 0, seconds);
   // The offset depends on the target day (summer time), so measure it there, twice to settle across a change.
   const first = wall - kyivOffset(wall);
   return new Date(wall - kyivOffset(first)).toISOString();
 };
+
+/** An ISO timestamp for `date` (a Kyiv calendar day) at the current Kyiv wall-clock time. */
+export const kyivMoment = (date: string, now: Date = new Date()): string => {
+  const p = kyivParts(now);
+  return fromWall(date, +p.hour * 3600 + +p.minute * 60 + +p.second);
+};
+
+/** An ISO timestamp `minutes` after midnight of `date` on Kyiv's wall clock; 24 h and more run into the next day. */
+export const kyivAt = (date: string, minutes: number): string => fromWall(date, minutes * 60);
+
+/** Minutes since Kyiv midnight of an ISO timestamp. */
+export const kyivMinutes = (iso: string): number => {
+  const p = kyivParts(new Date(iso));
+  return +p.hour * 60 + +p.minute;
+};
+
+/** The Monday of the week `date` is in. */
+export const weekStart = (date: string): string => addDays(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 
 /** HH:MM of an ISO timestamp in Kyiv. */
 export const kyivTimeOf = (iso: string): string => {

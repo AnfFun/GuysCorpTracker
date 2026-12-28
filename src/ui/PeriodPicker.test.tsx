@@ -7,9 +7,9 @@ import { monthLabel, type Period } from '../lib/period';
 import { PeriodPicker } from './PeriodPicker';
 
 let last: Period = { kind: 'all' };
-function Host({ week = false }: { week?: boolean }) {
+function Host() {
   const [p, setP] = useState<Period>({ kind: 'all' });
-  return <PeriodPicker value={p} week={week} onChange={(v) => { last = v; setP(v); }} />;
+  return <PeriodPicker value={p} onChange={(v) => { last = v; setP(v); }} />;
 }
 const choose = async (option: string) => {
   await userEvent.click(screen.getByRole('button', { name: /^Period / }));
@@ -20,12 +20,6 @@ test('the period starts at all time and offers months and a date range', async (
   render(<Host />);
   await userEvent.click(screen.getByRole('button', { name: 'Period All time' }));
   expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['All time', 'This month', 'Last month', 'Pick a month…', 'From – to…']);
-});
-
-test('gold farm also offers the last 7 days', async () => {
-  render(<Host week />);
-  await userEvent.click(screen.getByRole('button', { name: 'Period All time' }));
-  expect(screen.getByRole('option', { name: 'Last 7 days' })).toBeInTheDocument();
 });
 
 test('picking a month shows a month picker that starts on this month', async () => {

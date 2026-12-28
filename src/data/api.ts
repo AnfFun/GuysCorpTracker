@@ -1,19 +1,21 @@
+import { kyivAt, kyivToday, weekStart } from '../lib/dates';
 import { supabase } from '../lib/supabase';
 import { fetchAll } from './paging';
-import type { Bot, Deal, Expense, FarmEntry, Line, Payout, Profile, SharePeriod } from '../lib/types';
+import type { Booking, Bot, Deal, Expense, Line, Payout, Profile, SharePeriod } from '../lib/types';
 
 export interface AllData {
   profiles: Profile[];
   lines: Line[];
   bots: Bot[];
-  farm: FarmEntry[];
   deals: Deal[];
   expenses: Expense[];
   payouts: Payout[];
   periods: SharePeriod[];
+  /** The shared computer's bookings from this week's Monday on, soonest first. */
+  bookings: Booking[];
 }
 
-export type Table = 'farm_entries' | 'deals' | 'expenses' | 'bots';
+export type Table = 'deals' | 'expenses' | 'bots' | 'pc_bookings';
 
 /** An error with the Postgres code kept, so callers can tell a refused delete from a lost connection. */
 export class ApiError extends Error {
@@ -24,12 +26,12 @@ export class ApiError extends Error {
 
 type Res<T> = { data: T | null; error: { message: string; code?: string } | null };
 const must = <T>({ data, error }: Res<T>): T => {
-  if (error) throw new ApiError(error.message, error.code);
+  // 23P01: only the computer's bookings have an exclusion constraint, so this is always two of them overlapping.
+  if (error) throw new ApiError(error.code === '23P01' ? 'Someone has already booked part of this time.' : error.message, error.code);
   return data as T;
 };
 
 const n = (v: unknown): number => (v == null ? 0 : Number(v));
-const toFarm = (r: any): FarmEntry => ({ ...r, gold_per_hour: n(r.gold_per_hour), hours: n(r.hours), note: r.note ?? '' });
 const toDeal = (r: any): Deal => ({ ...r, gold_qty: n(r.gold_qty), amount_eur: n(r.amount_eur) });
 const toExpense = ({ payout_returns: rets, ...r }: any): Expense => ({
   ...r, amount_eur: n(r.amount_eur), note: r.note ?? '', payout_id: r.payout_id ?? null,
@@ -45,41 +47,26 @@ const toPeriod = (r: any): SharePeriod => ({
 
 export async function loadAll(): Promise<AllData> {
   // Every list is read page by page with a stable order, so nothing is cut off at the API's 1000-row limit.
-  const [profiles, lines, bots, farm, deals, expenses, payouts, periods] = await Promise.all([
+  const [profiles, lines, bots, deals, expenses, payouts, periods, bookings] = await Promise.all([
     supabase.from('profiles').select('*').order('slug'),
     supabase.from('lines').select('*'),
     fetchAll<any>((a, b) => supabase.from('bots').select('*').order('created_at').order('name').order('id').range(a, b)),
-    fetchAll<any>((a, b) => supabase.from('farm_entries').select('*').order('date', { ascending: false }).order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('deals').select('*').order('occurred_at', { ascending: false }).order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('expenses').select('*, payout_returns(payout_id, amount_eur)').order('date', { ascending: false }).order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('payouts').select('*').order('date', { ascending: false }).order('id').range(a, b)),
     fetchAll<any>((a, b) => supabase.from('share_periods').select('id, starts_on, share_period_parts(profile_id, pct)').order('starts_on').range(a, b)),
+    fetchAll<any>((a, b) => supabase.from('pc_bookings').select('*').gt('ends_at', kyivAt(weekStart(kyivToday()), 0)).order('starts_at').range(a, b)),
   ]);
   return {
     profiles: must(profiles).map(toProfile),
     lines: must(lines),
     bots,
-    farm: farm.map(toFarm),
     deals: deals.map(toDeal),
     expenses: expenses.map(toExpense),
     payouts: payouts.map(toPayout),
     periods: periods.map(toPeriod),
+    bookings,
   };
-}
-
-export type FarmInput = Pick<FarmEntry, 'bot_id' | 'date' | 'gold_per_hour' | 'hours' | 'note'> & { id?: string };
-
-/** A new entry for a bot and day that already has one updates it; editing an entry by id keeps its row. */
-export async function saveFarmEntry({ id, ...e }: FarmInput): Promise<FarmEntry> {
-  const q = id
-    ? supabase.from('farm_entries').update(e).eq('id', id)
-    : supabase.from('farm_entries').upsert(e, { onConflict: 'bot_id,date' });
-  try {
-    return toFarm(must(await q.select().single()));
-  } catch (err) {
-    if (err instanceof ApiError && err.code === '23505') throw new ApiError('This bot already has an entry for that day.', err.code);
-    throw err;
-  }
 }
 
 export type DealInput = Pick<Deal, 'bot_id' | 'occurred_at' | 'gold_qty' | 'amount_eur'> & { id?: string };
@@ -94,6 +81,22 @@ export type ExpenseInput = Pick<Expense, 'date' | 'amount_eur' | 'kind' | 'note'
 export async function saveExpense({ id, ...x }: ExpenseInput): Promise<Expense> {
   const q = id ? supabase.from('expenses').update(x).eq('id', id) : supabase.from('expenses').insert(x);
   return toExpense(must(await q.select().single()));
+}
+
+type BookedTime = Pick<Booking, 'starts_at' | 'ends_at'>;
+
+/** Books the computer for the signed-in partner: all of the times or, when one of them overlaps a booking, none. */
+export async function addBookings(times: BookedTime[]): Promise<Booking[]> {
+  return must(await supabase.from('pc_bookings').insert(times).select());
+}
+
+/** Moves a booking of the signed-in partner. The database refuses overlaps. */
+export async function saveBooking({ id, ...b }: BookedTime & { id: string }): Promise<Booking> {
+  return must(await supabase.from('pc_bookings').update(b).eq('id', id).select().single());
+}
+
+export async function deleteBookings(ids: string[]): Promise<void> {
+  must(await supabase.from('pc_bookings').delete().in('id', ids).select('id'));
 }
 
 /** Deletes a row and returns it as it was, for Undo. */

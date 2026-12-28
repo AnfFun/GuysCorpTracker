@@ -24,14 +24,14 @@ const stations = (path: string) => {
 };
 
 test('each line shows its own stations, and the phone bar has a way to the other line', () => {
-  expect(stations('/farm')).toEqual({ line: 'WoWForever', stops: ['Dashboard', 'Gold farm', 'G2G deals'], bar: ['Dashboard', 'Farm', 'Deals', 'Auto'] });
+  expect(stations('/computer')).toEqual({ line: 'WoWForever', stops: ['Dashboard', 'G2G deals', 'Computer'], bar: ['Dashboard', 'Deals', 'Computer', 'Auto'] });
   expect(stations('/transfer')).toEqual({ line: 'Automatisation', stops: ['AH batch helper', 'Scripts', 'File transfer'], bar: ['Batches', 'Scripts', 'Files', 'WoW'] });
   expect(stations('/ah-batch').line).toBe('Automatisation');
   expect(stations('/scripts').line).toBe('Automatisation');
 });
 
 test('Automatisation opens on the batch helper', () => {
-  render(<MemoryRouter initialEntries={['/farm']}><Shell>x</Shell></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/deals']}><Shell>x</Shell></MemoryRouter>);
   expect(screen.getByRole('link', { name: /^Automatisation/ })).toHaveAttribute('href', '/ah-batch');
   expect(screen.getByRole('link', { name: 'Line Automatisation' })).toHaveAttribute('href', '/ah-batch');
 });
@@ -46,7 +46,7 @@ test('the side panel folds into icons with names, and stays folded on the next p
   expect(container.querySelector('.app')).toHaveClass('mini');
   expect(within(screen.getByRole('complementary')).getByTitle('File transfer')).toHaveAttribute('href', '/transfer');
   unmount();
-  expect(page('/farm').container.querySelector('.app')).toHaveClass('mini');
+  expect(page('/deals').container.querySelector('.app')).toHaveClass('mini');
   await userEvent.click(screen.getByRole('button', { name: 'Side panel' }));
   expect(localStorage.getItem('rail')).toBe('full');
 });

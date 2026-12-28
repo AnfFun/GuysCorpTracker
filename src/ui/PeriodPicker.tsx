@@ -6,15 +6,14 @@ import { MonthPicker } from './MonthPicker';
 
 type Kind = Period['kind'];
 
-/** All time by default; this or last month, a picked month, or a from–to range ("last 7 days" on Gold farm).
+/** All time by default; this or last month, a picked month, or a from–to range.
  *  Built from the site's own dropdown, month picker and calendar, not the system ones. */
-export function PeriodPicker({ value, onChange, week = false }: { value: Period; onChange: (p: Period) => void; week?: boolean }) {
+export function PeriodPicker({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   const today = kyivToday();
   const options: Option<Kind>[] = [
     { value: 'all', label: 'All time' },
     { value: 'this-month', label: 'This month' },
     { value: 'last-month', label: 'Last month' },
-    ...(week ? [{ value: 'last-7' as const, label: 'Last 7 days' }] : []),
     { value: 'month', label: 'Pick a month…' },
     { value: 'range', label: 'From – to…' },
   ];

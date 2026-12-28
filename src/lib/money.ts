@@ -1,4 +1,4 @@
-import type { Deal, Expense, ExpenseKind, FarmEntry, Payout, SharePeriod } from './types';
+import type { Deal, Expense, ExpenseKind, Payout, SharePeriod } from './types';
 
 const sum = <T>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0);
 
@@ -14,14 +14,6 @@ export const toCents = (x: number): number => {
 export const roundEur = (x: number): number => toCents(x) / 100;
 /** Adds money in whole cents. */
 export const sumEur = <T>(a: T[], f: (x: T) => number): number => sum(a, (x) => toCents(f(x))) / 100;
-
-export const earn = (e: Pick<FarmEntry, 'gold_per_hour' | 'hours'>): number => (e.gold_per_hour || 0) * (e.hours || 0);
-
-/** Gold and hours of entries dated on or after `since`, for one bot or all. */
-export const farmTotals = (entries: FarmEntry[], since: string, botId?: string): { gold: number; hours: number } => {
-  const rows = entries.filter((e) => e.date >= since && (botId == null || e.bot_id === botId));
-  return { gold: sum(rows, earn), hours: sum(rows, (e) => e.hours || 0) };
-};
 
 export const doneDeals = (deals: Deal[]) => deals.filter((d) => d.status === 'done');
 

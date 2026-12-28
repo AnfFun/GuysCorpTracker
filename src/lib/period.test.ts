@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { dealStats, dealsByMonth, farmByMonth, farmStats, inRange, monthLabel, periodLabel, periodRange } from './period';
-import type { Deal, FarmEntry, Payout } from './types';
+import { dealStats, dealsByMonth, inRange, monthLabel, periodLabel, periodRange } from './period';
+import type { Deal, Payout } from './types';
 
 const today = '2026-12-17';
 
@@ -8,7 +8,6 @@ test('each period kind covers the right Kyiv days', () => {
   expect(periodRange({ kind: 'all' }, today)).toEqual({ from: null, to: null });
   expect(periodRange({ kind: 'this-month' }, today)).toEqual({ from: '2026-12-01', to: '2026-12-31' });
   expect(periodRange({ kind: 'last-month' }, today)).toEqual({ from: '2026-11-01', to: '2026-11-30' });
-  expect(periodRange({ kind: 'last-7' }, today)).toEqual({ from: '2026-12-11', to: '2026-12-17' });
   expect(periodRange({ kind: 'month', month: '2026-02' }, today)).toEqual({ from: '2026-02-01', to: '2026-02-28' });
   expect(periodRange({ kind: 'range', from: '2026-12-05', to: '2026-12-09' }, today)).toEqual({ from: '2026-12-05', to: '2026-12-09' });
 });
@@ -51,16 +50,6 @@ test('deals by month keeps months that only have payouts', () => {
   expect(rows[0]).toEqual({ month: '2026-12', deals: 0, gold: 0, earned: 0, paidOut: 5 });
 });
 
-const entry = (date: string, gph: number, hrs: number): FarmEntry => ({ id: date + gph, bot_id: 'pvp', date, gold_per_hour: gph, hours: hrs, note: '', created_by: null, updated_by: null });
-
-test('farm by month: gold, hours and gold per hour, newest month first', () => {
-  const rows = farmByMonth([entry('2026-12-01', 100, 10), entry('2026-12-02', 50, 10), entry('2026-11-30', 10, 5)]);
-  expect(rows).toEqual([
-    { month: '2026-12', gold: 1500, hours: 20, gph: 75 },
-    { month: '2026-11', gold: 50, hours: 5, gph: 10 },
-  ]);
-});
-
 test('deal stats for a period: earned, gold sold and deal count', () => {
   const deals = [deal('a', '2026-12-02T10:00:00Z', 1000, 100), deal('b', '2026-11-10T10:00:00Z', 1000, 120)];
   expect(dealStats(deals, { from: '2026-11-01', to: '2026-11-30' }, today)).toEqual({ earned: 120, gold: 1000, deals: 1, days: 30, perDay: 4 });
@@ -79,13 +68,6 @@ test('per day is 0 for a period that has not started, or is open at the start an
   const deals = [deal('a', '2026-12-02T10:00:00Z', 1000, 100)];
   expect(dealStats(deals, { from: '2027-01-01', to: '2027-01-31' }, today)).toMatchObject({ days: 0, perDay: 0 });
   expect(dealStats(deals, { from: null, to: '2026-11-30' }, today)).toMatchObject({ days: 0, perDay: 0 });
-});
-
-test('farm stats for a period: gold, hours, gold per hour, and per bot', () => {
-  const rows = [entry('2026-12-01', 100, 10), { ...entry('2026-12-02', 50, 10), bot_id: 'pve' }, entry('2026-11-30', 10, 5)];
-  expect(farmStats(rows, { from: '2026-12-01', to: '2026-12-31' })).toEqual({
-    gold: 1500, hours: 20, gph: 75, bots: { pvp: { gold: 1000, hours: 10 }, pve: { gold: 500, hours: 10 } },
-  });
 });
 
 test('a month adds money in whole cents: payouts of 0.10 and 0.20 make 0.30, not 0.30000000000000004', () => {

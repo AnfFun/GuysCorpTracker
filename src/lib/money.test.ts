@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { currentPeriod, earn, farmTotals, g2g, g2gShares, invested, isShared, leftEur, payoutBreakdown, payoutSplit, sharesOf, waitingShared } from './money';
-import type { Deal, Expense, FarmEntry, Payout, SharePeriod } from './types';
+import { currentPeriod, g2g, g2gShares, invested, isShared, leftEur, payoutBreakdown, payoutSplit, sharesOf, waitingShared } from './money';
+import type { Deal, Expense, Payout, SharePeriod } from './types';
 
 const V = 'id-vlad', M = 'id-max', B = 'id-bogdan';
 const p1: SharePeriod = { id: 'p1', starts_on: '2026-01-01', parts: { [V]: 50, [M]: 25, [B]: 25 } };
@@ -20,20 +20,6 @@ const exp = (date: string, amt: number, paid_by = M, payout_id: string | null = 
 /** A subscription: a shared cost, counted in everyone's share at once. */
 const sub = (date: string, amt: number, paid_by = M, payout_id: string | null = null): Expense => ({ ...exp(date, amt, paid_by), kind: 'sub', payout_id });
 const payout = (date: string, amt: number): Payout => ({ id: 'po' + n++, date, amount_eur: amt, note: '', created_by: V });
-const entry = (bot: string, date: string, gph: number, hrs: number): FarmEntry => ({
-  id: 'f' + n++, bot_id: bot, date, gold_per_hour: gph, hours: hrs, note: '', created_by: M, updated_by: null,
-});
-
-test('earn is gold per hour times hours', () => {
-  expect(earn({ gold_per_hour: 10.5, hours: 12 })).toBe(126);
-});
-
-test('farmTotals sums entries on or after a date, optionally for one bot', () => {
-  const rows = [entry('pvp', '2026-12-09', 10, 10), entry('pvp', '2026-12-10', 10, 2), entry('pve', '2026-12-11', 3, 5)];
-  expect(farmTotals(rows, '2026-12-10')).toEqual({ gold: 35, hours: 7 });
-  expect(farmTotals(rows, '2026-12-10', 'pve')).toEqual({ gold: 15, hours: 5 });
-});
-
 test('currentPeriod is the latest period that has started', () => {
   expect(currentPeriod([p1, p2], '2026-12-09').id).toBe('p1');
   expect(currentPeriod([p2, p1], '2026-12-10').id).toBe('p2');
