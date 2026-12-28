@@ -23,6 +23,8 @@ import { useNow } from './useNow';
 const MINE = '#c4333e';
 const INK: Record<Slug, string> = { vlad: '#cfc7bd', max: '#6f93a6', bogdan: '#9aa36d' };
 const pct = (min: number) => `${(min / DAY) * 100}%`;
+/** The hours written over the line of each day; the grid of `.pctrack` has the same step. */
+const HOURS = [0, 3, 6, 9, 12, 15, 18, 21, 24];
 
 /** The week of the shared computer: who has it when. A day is a line of 24 hours with the bookings on it. */
 export function ComputerPage() {
@@ -175,7 +177,6 @@ export function ComputerPage() {
         {week === 1 && copied.length > 0 && (
           <p className="pccopy">Nothing of yours here yet.<button className="lnk" type="button" disabled={copying} onClick={() => void copyWeek()}>Copy my times from this week</button></p>
         )}
-        <div className="pcaxis" aria-hidden="true">{[0, 6, 12, 18, 24].map((h) => <span key={h} style={{ left: pct(h * 60) }}>{h}</span>)}</div>
         <ol className={drag ? 'pcweek carrying' : 'pcweek'} ref={list}>
           {days.map((d) => {
             const blocks = dayBlocks(bookings, d);
@@ -190,6 +191,7 @@ export function ComputerPage() {
             const past = d < today, name = `${weekday(d)} ${dm(d)}`;
             return (
               <li key={d} aria-label={name} className={past ? 'past' : d === today ? 'today' : undefined}>
+                <div className="pcaxis" aria-hidden="true">{HOURS.map((h) => <span key={h} style={{ left: pct(h * 60) }}>{h}</span>)}</div>
                 <b className="pcday">{weekday(d)}<small>{d === today ? 'today' : dm(d)}</small></b>
                 <button type="button" className="pctrack" aria-label={`Book ${name}`} disabled={past} onPointerDown={past ? undefined : (e) => onPress(e, blocks)} onClick={(e) => onTrack(e, d, blocks)}>
                   {off.map(({ from, to }) => <s key={from} style={{ left: pct(from), width: pct(to - from) }} />)}

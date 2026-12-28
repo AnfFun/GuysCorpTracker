@@ -72,6 +72,14 @@ test('each booking is on its day; a booking past midnight is on both', () => {
   expect(within(day('Thu 31 Dec')).getByText('Free all day')).toBeInTheDocument();
 });
 
+test('every day has its own hours, three apart', () => {
+  page();
+  const days = screen.getAllByRole('listitem', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) / });
+  expect(days).toHaveLength(7);
+  for (const d of days) expect([...d.querySelectorAll('.pcaxis span')].map((x) => x.textContent)).toEqual(['0', '3', '6', '9', '12', '15', '18', '21', '24']);
+  expect(document.querySelectorAll('.pcaxis')).toHaveLength(7);
+});
+
 test('only your own bookings can be opened', () => {
   page();
   expect(within(day('Mon 28 Dec')).queryByRole('button', { name: /18:00–22:00/ })).not.toBeInTheDocument();
