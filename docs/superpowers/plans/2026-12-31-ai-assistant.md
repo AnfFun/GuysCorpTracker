@@ -49,6 +49,7 @@
 | `src/assistant/transport.ts` | talking to `/api/assistant` |
 | `src/assistant/loop.ts` | the tool loop |
 | `src/assistant/store.ts`, `src/assistant/images.ts` | IndexedDB; shrinking pictures |
+| `src/assistant/voice.ts` | Ukrainian speech to text, by the browser |
 | `src/assistant/useAssistant.ts` | state of the chat |
 | `src/assistant/Assistant.tsx`, `Chat.tsx`, `CardView.tsx`, `src/styles/assistant.css` | circle, window, card |
 | `src/assistant/trial/` | the run against the real model |
@@ -360,7 +361,7 @@ test('a picture the browser cannot open says so', …); // createImageBitmap rej
 ### Task 6: The circle and the chat
 
 **Files:**
-- Create: `src/assistant/useAssistant.ts`, `Assistant.tsx`, `Chat.tsx`, `CardView.tsx`, `Assistant.test.tsx`, `src/styles/assistant.css`, `public/assistant.webp`
+- Create: `src/assistant/useAssistant.ts`, `voice.ts`, `voice.test.ts`, `Assistant.tsx`, `Chat.tsx`, `CardView.tsx`, `Assistant.test.tsx`, `src/styles/assistant.css`, `public/assistant.webp`
 - Modify: `src/shell/Shell.tsx` (`<Assistant />` after `<nav className="bbar">`), `src/shell/Shell.test.tsx` (mock it), `src/main.tsx` (css), `src/styles/app.css` (`main` bottom padding), `src/ui/Icon.tsx` (`send`, `clip`, `stop`)
 
 **Interfaces — Consumes:** everything above. **Produces:** `export function Assistant(): JSX.Element | null`.
@@ -370,6 +371,7 @@ test('a picture the browser cannot open says so', …); // createImageBitmap rej
 - Window: `role="dialog"`, name `Assistant`, not modal, 380px × `min(620px, 100dvh - 120px)`, above the circle, z-index 46 (the toast is 50). Up to 640px: the whole screen. Focus goes to the field on opening and back to the circle on closing.
 - `useAssistant` calls `reload()` before the first tool of each message and gives the tools what it returned; on `null` they get the data on the page with `stale: true`. It keeps at most one request at a time.
 - Pictures: paste, drop on the window, or the clip button (`accept="image/png,image/jpeg,image/webp,image/gif"`), up to 4 a message; a fifth gives `Up to 4 pictures in one message.` Each shows as a thumbnail with a button to take it off before sending.
+- Voice (added by Max on 31.12.2026): a mic button beside the clip, `Speak Ukrainian`, pressed while it listens (`Stop listening`). `voice.ts`: `canListen(): boolean` and `listen({ onText, onEnd }): { stop(): void }` over `SpeechRecognition ?? webkitSpeechRecognition`, `lang: 'uk-UA'`, `interimResults: true`, `continuous: false` (Chrome on Android repeats words otherwise). The words go after what is typed, live, and are never sent by themselves. `onEnd(problem?)`: `not-allowed` and `service-not-allowed` → `The microphone is blocked. Allow it for this site in the browser.`; `no-speech` → `Didn't hear anything.`; `network` → `Voice input needs the internet.`; `audio-capture` → `No microphone found.`; `aborted` → nothing; anything else → `Voice input didn't work. Type instead.` Sending, closing the chat or New chat stops it.
 - `Chat` is loaded with `React.lazy`, so the SDK stays out of the main bundle. The circle is absent when `probe()` gives `null`.
 - Copy: `Assistant`, `New chat`, `Ask or paste a screenshot`, `Send`, `Stop`, `Attach a picture`, `Try again`. Examples in an empty chat: `Add a deal: EU-PVE-Alliance, Eldorado, 300 g, €33`, `Book the computer tomorrow evening for 3 hours`, `How much is my share now?`; pressing one fills the field.
 - While working: `Reading deals…`, `Reading expenses…`, `Reading payouts…`, `Looking at the schedule…`, `Looking for free time…`, `Reading the balance…`, otherwise `Thinking…`.
@@ -388,6 +390,12 @@ test('Stop keeps what was written and frees the field', …);
 test('answers come from data loaded after the question was asked', …);  // reload resolves to a new deal → the tool sees it
 test('when the reload fails the assistant is told the data may be old', …);
 test('a fifth picture is refused with a sentence', …);
+// voice.test.ts, with a fake SpeechRecognition
+test('it listens in Ukrainian and gives the words as they come', …);
+test('each way it can fail has its sentence, and stopping it is not a failure', …);
+// Assistant.test.tsx
+test('dictated words go after the typed ones and wait to be sent', …);
+test('without speech recognition there is no mic button', …);
 test('the answer is text, never markup', …);                    // '<img src=x onerror=…>' appears as written
 test('Enter sends, Shift+Enter does not; with a coarse pointer Enter makes a new line', …);
 // App.test.tsx, with the data layer mocked
@@ -405,7 +413,7 @@ test('the chat stays open from one page to another', …);
 
 **Files:** Create `src/assistant/trial/cases.ts`, `src/assistant/trial/stage1.trial.ts`, `vitest.trial.config.ts`, script `test:trial`; modify `README.md`, `PRODUCT.md`, `DESIGN.md`.
 
-- [ ] **Step 1:** `cases.ts`: 20 phrases from `.superpowers/assistant-trial/run.mjs` (t01–t17, t22–t24) as `{ id; who; say: string[]; want: (cards: Card[], text: string) => string | null }`, and the drawn and real screenshots. The trial runs `converse` with the real `runTool` on fixed data and calls Claude through `@anthropic-ai/sdk` with the Worker's `MODEL`, `SYSTEM` and `TOOLS`; six at a time, so it takes about a minute. It prints per case: right or wrong, what was wrong, the reply, seconds, dollars; and in the end the totals.
+- [ ] **Step 1:** `cases.ts`: 20 phrases from `.superpowers/assistant-trial/run.mjs` (t01–t17, t22–t24), two of them as dictated (`триста золота на ельдораді пве прийшло тридцять три євро`, `забронюй комп на завтра з дев'ятої вечора на три години`), as `{ id; who; say: string[]; want: (cards: Card[], text: string) => string | null }`, and the drawn and real screenshots. The trial runs `converse` with the real `runTool` on fixed data and calls Claude through `@anthropic-ai/sdk` with the Worker's `MODEL`, `SYSTEM` and `TOOLS`; six at a time, so it takes about a minute. It prints per case: right or wrong, what was wrong, the reply, seconds, dollars; and in the end the totals.
 - [ ] **Step 2:** `npm run test:trial`. **Pass:** at least 18 of 20 phrases right the first time, and not one card with a silently wrong amount, gold, bot or platform, screenshots included. Below that: fix `SYSTEM`, repeat; still below: the same run on `claude-opus-5-6`, and Max chooses. Average above $0.08: try effort `low`, then ask Max.
 - [ ] **Step 3:** If the real screenshots show an order number: say so to Max, with the proposal to keep it in `deals.g2g_order_no` for the duplicate check. Don't build it unasked.
 - [ ] **Step 4:** Send Max the replies to judge the tone.
