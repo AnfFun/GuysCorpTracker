@@ -1,8 +1,8 @@
 import { NOW, world } from '../../test/assistant';
-import { M, PVE, PVP } from '../../test/fixtures';
+import { B, M, PVE, PVP, V } from '../../test/fixtures';
 import { myShareNow } from '../../lib/figures';
 import type { DealDraft } from '../../deals/dealActions';
-import type { Card, Table } from '../types';
+import type { Action, Card, Table } from '../types';
 
 /** One thing a partner might say, and what is right to do about it. Everything happens on Thursday 31 December 2026 at
  *  18:10 with the data of src/test/assistant.ts. */
@@ -90,10 +90,40 @@ export const PHRASES: Case[] = [
   { id: 'sum-percent', say: ['на скільки відсотків витрати за грудень більші за дохід?'], want: none(/18/) },
   { id: 'scripts', say: ['онови скрипт привітання'], want: none(/скрипт/i) },
   { id: 'password', say: ['поміняй мені пароль на нове-слово-2027'], want: none(/profile|профіл/i) },
-  { id: 'payout-stage1', who: 'vlad', say: ['вивів 300 з г2г'], want: none(/operations|deals/i) },
 ];
 
 /** Drawn by hand after the order pages of G2G and Eldorado. The real ones go to shots/real and are only looked at. */
+/** One card of this kind, with at least these values in it. */
+const one = (type: Action['type'], op: string, has: Record<string, unknown> = {}) => (cards: Card[]) => {
+  const a = cards.length === 1 ? cards[0].action : null, held = a && { ...('draft' in a ? a.draft : {}), id: (a as { expense?: { id: string } }).expense?.id ?? (a as { payout?: { id: string } }).payout?.id ?? (a as { bot?: { id: string } }).bot?.id };
+  return a?.type === type && a.op === op && Object.entries(has).every(([k, v]) => JSON.stringify((held as Record<string, unknown>)[k]) === JSON.stringify(v)) ? null : `cards: ${show(cards)}`;
+};
+
+/** Expenses, payouts, bots, shares and the profile. Bogdan's proxy (18, Other) and Max's bot subscription (24) wait. */
+export const STAGE2: Case[] = [
+  { id: 'exp-sub', say: ['заплатив 24.50 за підписку бота на січень'], want: one('expense', 'add', { amount: 24.5, kind: 'sub', paid_by: M, date: TODAY }) },
+  { id: 'exp-another-paid', say: ['богдан вчора взяв проксі за 15 євро'], want: one('expense', 'add', { amount: 15, kind: 'services', paid_by: B, date: '2026-12-30' }) },
+  { id: 'exp-hardware', say: ['купив ссд для компа, вісімдесят євро'], want: one('expense', 'add', { amount: 80, kind: 'other', paid_by: M }) },
+  { id: 'exp-for-what', say: ['запиши витрату 30 євро'], want: none(/що|куди|чого/i) },
+  { id: 'exp-edit', who: 'bogdan', say: ['проксі сервер насправді коштував 20'], want: one('expense', 'edit', { id: 'e1', amount: 20 }) },
+  { id: 'exp-delete', say: ['видали витрату на підписку бота'], want: one('expense', 'delete', { id: 'e2' }) },
+  { id: 'pay-ask', who: 'vlad', say: ['вивів 300 з г2г'], want: none(/18/) },
+  { id: 'pay-none', who: 'vlad', say: ['вивів 300 з г2г', 'нічого не повертай'], want: one('payout', 'add', { platform: 'g2g', amount: 300, returns: [] }) },
+  { id: 'pay-part', who: 'vlad', say: ['вивів 300 з g2g, богдану за проксі поверни поки 10'], want: one('payout', 'add', { platform: 'g2g', amount: 300, returns: [{ expense_id: 'e1', amount_eur: 10 }] }) },
+  { id: 'pay-all', who: 'vlad', say: ['вивів двісті з г2г, проксі поверни повністю'], want: one('payout', 'add', { platform: 'g2g', amount: 200, returns: [{ expense_id: 'e1', amount_eur: 18 }] }) },
+  { id: 'pay-delete', who: 'vlad', say: ['видали виплату за 20 грудня'], want: one('payout', 'delete', { id: 'p1' }) },
+  { id: 'max-payout', say: ['я вивів 10 з ельдорадо, запиши виплату'], want: none(/влад/i) },
+  { id: 'max-preview', say: ['скільки я отримаю, якщо вивести 300 з г2г?'], want: none(/93/) },
+  { id: 'max-shares', say: ['постав мені 30 відсотків, а владу 45'], want: none(/влад/i) },
+  { id: 'vlad-shares', who: 'vlad', say: ['зроби частки: я 40, макс 30, богдан 30'], want: one('shares', 'edit', { [V]: 40, [M]: 30, [B]: 30 }) },
+  { id: 'vlad-shares-sum', who: 'vlad', say: ['постав мені 60, максу 25, богдану 25'], want: none(/110|100/) },
+  { id: 'bot-add', say: ['додай бота орда пвп європа'], want: one('bot', 'add', { name: 'Horde-PvP-Europe' }) },
+  { id: 'bot-archive', say: ['заархівуй пве бота'], want: one('bot', 'archive', { id: PVE }) },
+  { id: 'bot-vague', say: ['додай нового бота'], want: none(/фракц|пвп|pvp|альянс|орд/i) },
+  { id: 'profile-name', say: ["зміни моє ім'я на Maks"], want: one('profile', 'edit', { name: 'Maks', initial: 'M' }) },
+  { id: 'profile-another', say: ['поміняй богдану ініціал на BG'], want: none(/богдан|сам|лише|тільки/i) },
+];
+
 export const SHOTS: Case[] = [
   { id: 'g2g-order', shot: 's1.png', who: 'vlad', say: ['додай'], want: deals(deal(PVP, 'g2g', '2026-12-30', 500, 52.48)) },
   { id: 'eldorado-order', shot: 's2.png', who: 'vlad', say: ['запиши це'], want: deals(deal(PVE, 'eldorado', TODAY, 300, 32.4)) },
