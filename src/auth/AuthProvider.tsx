@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { dropChat } from '../assistant/store';
 import { supabase } from '../lib/supabase';
 import type { Profile } from '../lib/types';
 
@@ -66,6 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async signOut() {
       // Local scope clears this device even when the server can't be reached.
       await supabase.auth.signOut({ scope: 'local' });
+      // The shared computer has other partners on it: the chat with the assistant doesn't stay behind.
+      if (uid) await dropChat(uid);
     },
     async refreshMe() {
       if (uid) setLoaded({ uid, profile: await fetchProfile(uid), error: null });
