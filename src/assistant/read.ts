@@ -1,0 +1,146 @@
+import { addDays, kyivAt, kyivDateOf, kyivTimeOf, weekStart } from '../lib/dates';
+import { dealTotals, expenseTotal, myShareNow } from '../lib/figures';
+import { eur, whereN } from '../lib/format';
+import { gaps, minutes, soon } from '../lib/free';
+import { currentPeriod, dealShare, isShared, leftEur, onPlatforms, payoutBreakdown, sumEur, waitingShared } from '../lib/money';
+import { nameOf, ordered } from '../lib/people';
+import { inRange, type Range } from '../lib/period';
+import { PLATFORMS, platformName } from '../lib/platforms';
+import { DAY, during, type Times } from '../lib/schedule';
+import type { Expense, ExpenseKind, Platform, Slug } from '../lib/types';
+import { Bad, answering, botBy, day, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
+import type { Tool, ToolAnswer, ToolEnv } from './types';
+
+const LONGEST = 50;
+const PLATFORM_IDS = PLATFORMS.map((p) => p.id);
+
+const answer = (o: object, env: ToolEnv): ToolAnswer => ({ content: JSON.stringify(env.stale ? { ...o, stale: true } : o) });
+const range = (o: Input): Range => {
+  const r = { from: day(o, 'from') ?? null, to: day(o, 'to') ?? null };
+  if (r.from && r.to && r.from > r.to) throw new Bad('from is after to.');
+  return r;
+};
+/** The first rows of a long list, and how many are left out. */
+const cut = <T>(name: string, rows: T[]) => ({ [name]: rows.slice(0, LONGEST), ...(rows.length > LONGEST && { more: rows.length - LONGEST }) });
+const what = (x: Expense) => x.note || x.kind;
+
+const overview: Tool = (_input, env) => {
+  const { data, me } = env, today = todayOf(env), people = ordered(data.profiles);
+  const t = onPlatforms(data.deals, data.payouts), cur = currentPeriod(data.periods, today);
+  const inProgress = data.deals.filter((d) => d.status === 'in_progress');
+  return answer({
+    asking: { name: me.display_name, owner: me.is_owner },
+    today,
+    bots: data.bots.filter((b) => !b.archived_at).map((b) => whereN(b.name)),
+    shares_pct: Object.fromEntries(people.map((p) => [p.display_name, cur?.parts[p.id] ?? 0])),
+    on_platforms_eur: { ...Object.fromEntries(PLATFORMS.map((p) => [p.name, t.by[p.id]])), total: t.balance },
+    ...(inProgress.length && { in_progress_not_counted_eur: sumEur(inProgress, (d) => d.amount_eur) }),
+    share_now_eur: Object.fromEntries(people.map((p) => [p.display_name, myShareNow(data, p.id, today)])),
+    returned_by_the_next_payout: waitingShared(data.expenses, today).map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), amount_eur: x.amount_eur })),
+    other_spending_to_return: data.expenses.filter((x) => !isShared(x.kind) && leftEur(x) > 0)
+      .map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), left_eur: leftEur(x) })),
+  }, env);
+};
+
+const deals: Tool = (input, env) => {
+  const o = fields(input), { data, me } = env, r = range(o);
+  const platform = oneOf<Platform>(o, 'platform', PLATFORM_IDS), name = text(o, 'bot'), bot = name && botBy(name, data.bots);
+  if (name && !bot) throw new Bad(`There is no bot "${name}". Bots: ${data.bots.map((b) => whereN(b.name)).join(', ')}.`);
+  const list = data.deals
+    .filter((d) => (!bot || d.bot_id === bot.id) && (!platform || d.platform === platform) && inRange(kyivDateOf(d.occurred_at), r))
+    .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
+  const t = dealTotals(list, data.periods, me.id);
+  return answer({
+    totals: { deals: t.count, gold: t.gold, amount_eur: t.amount, your_share_eur: t.mine, average_eur_per_gram: t.perGram === null ? null : Number(t.perGram.toFixed(4)) },
+    ...cut('deals', list.map((d) => ({
+      id: d.id, date: kyivDateOf(d.occurred_at), bot: whereN(data.bots.find((b) => b.id === d.bot_id)?.name ?? ''), platform: platformName(d.platform),
+      gold: d.gold_qty, amount_eur: d.amount_eur, your_share_eur: dealShare(d, data.periods, me.id), ...(d.status === 'in_progress' && { status: 'in progress' }),
+    }))),
+  }, env);
+};
+
+const status = (x: Expense): string => {
+  if (isShared(x.kind)) return x.payout_id ? 'returned' : 'waiting';
+  const left = leftEur(x);
+  return left <= 0 ? 'returned' : left < x.amount_eur ? `partly returned, ${eur(left)} left` : 'waiting';
+};
+
+const expenses: Tool = (input, env) => {
+  const o = fields(input), { data } = env, r = range(o);
+  const kind = oneOf<ExpenseKind>(o, 'kind', ['sub', 'services', 'other']), who = oneOf<Slug>(o, 'paid_by', ['vlad', 'max', 'bogdan']);
+  const payer = who && data.profiles.find((p) => p.slug === who)?.id;
+  const list = data.expenses.filter((x) => (!kind || x.kind === kind) && (!who || x.paid_by === payer) && inRange(x.date, r)).sort((a, b) => b.date.localeCompare(a.date));
+  return answer({
+    total_eur: expenseTotal(list),
+    ...cut('expenses', list.map((x) => ({ id: x.id, date: x.date, what: what(x), kind: x.kind, amount_eur: x.amount_eur, paid_by: nameOf(data.profiles, x.paid_by), status: status(x) }))),
+  }, env);
+};
+
+const payouts: Tool = (input, env) => {
+  const o = fields(input), { data } = env, r = range(o), platform = oneOf<Platform>(o, 'platform', PLATFORM_IDS);
+  const list = data.payouts.filter((p) => (!platform || p.platform === platform) && inRange(p.date, r)).sort((a, b) => b.date.localeCompare(a.date));
+  return answer({
+    total_eur: sumEur(list, (p) => p.amount_eur),
+    ...cut('payouts', list.map((p) => {
+      const s = payoutBreakdown(p, data.expenses, data.periods);
+      return {
+        id: p.id, date: p.date, platform: platformName(p.platform), amount_eur: p.amount_eur, ...(p.note && { note: p.note }),
+        returned: s.returned.map((x) => `${nameOf(data.profiles, x.paid_by)}: ${what(x)} ${eur(x.amount_eur)}`),
+        got_eur: Object.fromEntries(ordered(data.profiles).map((q) => [q.display_name, s.total[q.id] ?? 0])),
+      };
+    })),
+  }, env);
+};
+
+const hours = (t: Times) => ({ date: kyivDateOf(t.starts_at), from: kyivTimeOf(t.starts_at), to: kyivTimeOf(t.ends_at) });
+/** The bookings and cuts known here begin with this week's Monday and end with next week's Sunday. */
+const within = (o: Input, env: ToolEnv): { from: string; to: string } => {
+  const r = range(o), today = todayOf(env), last = lastBookable(env);
+  if (r.from && r.from > last) throw new Bad(`The computer is booked only until ${last}, the end of next week.`);
+  if (r.to && r.to < weekStart(today)) throw new Bad(`Bookings are known from ${weekStart(today)} on.`);
+  const from = r.from ?? today;
+  return { from: from < weekStart(today) ? weekStart(today) : from, to: r.to && r.to < last ? r.to : last };
+};
+const daysOf = ({ from, to }: { from: string; to: string }): string[] => {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+};
+
+const bookings: Tool = (input, env) => {
+  const { data, me, power } = env, r = within(fields(input), env), span = { starts_at: kyivAt(r.from, 0), ends_at: kyivAt(r.to, DAY) };
+  return answer({
+    bookings: during(data.bookings, span).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+      .map((b) => ({ id: b.id, who: nameOf(data.profiles, b.profile_id), yours: b.profile_id === me.id, ...hours(b) })),
+    power_cuts: during(power?.cuts ?? [], span).map(hours),
+    power_known_for: power?.days ?? [],
+    ...(power && { power_schedule_updated: `${kyivDateOf(power.updatedAt)} ${kyivTimeOf(power.updatedAt)}`, ...(power.stale && { power_schedule_may_be_old: true }) }),
+  }, env);
+};
+
+const freeTime: Tool = (input, env) => {
+  const o = fields(input), no = missing(o, ['from', 'to', 'minutes']);
+  if (no.length) throw new Bad(`Missing: ${no.join(', ')}.`);
+  if (typeof o.minutes !== 'number' || o.minutes < 30 || o.minutes > DAY) throw new Bad('minutes has to be from 30 to 1440.');
+  const r = within(o, env), days = daysOf(r), after = time(o, 'after'), before = time(o, 'before');
+  const start = soon(env.now), taken: Times[] = [...env.data.bookings, ...(env.power?.cuts ?? [])];
+  // Without hours, one stretch from the first day to the last; with them, the same hours of each day.
+  const spans: Times[] = after === undefined && before === undefined
+    ? [{ starts_at: kyivAt(r.from, 0), ends_at: kyivAt(r.to, DAY) }]
+    : days.map((d) => ({ starts_at: kyivAt(d, after ?? 0), ends_at: kyivAt(d, before === undefined ? DAY : before <= (after ?? 0) ? before + DAY : before) }));
+  const free = spans.flatMap((s) => (s.ends_at <= start ? [] : gaps({ starts_at: s.starts_at > start ? s.starts_at : start, ends_at: s.ends_at }, taken, o.minutes as number)));
+  const unknown = powerUnknown(days, env);
+  return answer({
+    ...cut('free', free.map((t) => {
+      const ends = kyivDateOf(new Date(Date.parse(t.ends_at) - 1).toISOString());
+      return { ...hours(t), minutes: minutes(t), ...(ends !== kyivDateOf(t.starts_at) && { ends }) };
+    })),
+    ...(unknown.length && { power_unknown_for: unknown }),
+  }, env);
+};
+
+/** The tools that only look. Figures come from the same functions the pages use. */
+export const READ: Record<string, Tool> = {
+  get_overview: answering(overview), list_deals: answering(deals), list_expenses: answering(expenses),
+  list_payouts: answering(payouts), list_bookings: answering(bookings), find_free_time: answering(freeTime),
+};

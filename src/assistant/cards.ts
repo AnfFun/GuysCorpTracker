@@ -1,0 +1,106 @@
+import { clock, removeBooking, storeBooking } from '../computer/bookingActions';
+import type { ActionCtx } from '../data/actions';
+import type { AllData } from '../data/api';
+import { removeDeal, storeDeal } from '../deals/dealActions';
+import { kyivDateOf } from '../lib/dates';
+import { dm, dmy, eur, whereN } from '../lib/format';
+import { platformName } from '../lib/platforms';
+import { hm, span, weekday } from '../lib/schedule';
+import type { Booking, Deal } from '../lib/types';
+import type { Card } from './types';
+
+const goldFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 4 });
+/** "1 380.5 g". */
+export const gram = (x: number): string => `${goldFmt.format(x).replace(/,/g, ' ')} g`;
+
+export interface CardLine {
+  label: string;
+  /** What it is now, when the card changes it. */
+  was?: string;
+  now: string;
+}
+export interface CardText {
+  title: string;
+  lines: CardLine[];
+  button: string;
+}
+
+type Shown = [label: string, value: string][];
+const plain = (rows: Shown): CardLine[] => rows.map(([label, now]) => ({ label, now }));
+/** Only the lines that differ. */
+const changed = (was: Shown, now: Shown): CardLine[] =>
+  now.flatMap(([label, value], i) => (was[i][1] === value ? [] : [{ label, was: was[i][1], now: value }]));
+
+const dealRows = (d: { bot_id: string; platform: Deal['platform']; date: string; gold: number; amount: number }, data: AllData): Shown => [
+  ['Bot', whereN(data.bots.find((b) => b.id === d.bot_id)?.name ?? 'Unknown')], ['Platform', platformName(d.platform)],
+  ['Date', dmy(d.date)], ['Gold', gram(d.gold)], ['Final amount', eur(d.amount)],
+];
+const ofDeal = (d: Deal) => ({ bot_id: d.bot_id, platform: d.platform, date: kyivDateOf(d.occurred_at), gold: d.gold_qty, amount: d.amount_eur });
+const dayName = (d: string) => `${weekday(d)} ${dm(d)}`;
+const bookingRows = (b: Booking): Shown => [['Day', dayName(kyivDateOf(b.starts_at))], ['Time', span(b)]];
+
+/** What a card says: every field of something new or deleted, and of a change only what changes. */
+export const cardText = ({ action: a }: Card, data: AllData): CardText => {
+  if (a.type === 'deal') {
+    if (a.op === 'add') return { title: 'New deal', button: 'Add deal', lines: plain(dealRows(a.draft, data)) };
+    const was = dealRows(ofDeal(a.deal), data);
+    if (a.op === 'edit') return { title: 'Edit deal', button: 'Save deal', lines: changed(was, dealRows(a.draft, data)) };
+    return { title: 'Delete deal', button: 'Delete', lines: plain(was) };
+  }
+  if (a.op === 'delete') return { title: 'Delete the booking', button: 'Delete', lines: plain(bookingRows(a.booking)) };
+  const { dates, from, len } = a.draft, hours = `${clock(from)}–${clock(from + len)}`;
+  if (a.op === 'edit') return { title: 'Move the booking', button: 'Save', lines: changed(bookingRows(a.booking), [['Day', dayName(dates[0])], ['Time', hours]]) };
+  return {
+    title: 'Book the computer', button: dates.length > 1 ? `Book ${dates.length} days` : 'Book',
+    lines: plain([[dates.length > 1 ? 'Days' : 'Day', dates.map(dayName).join(', ')], ['Time', `${hours}, ${hm(len)}`]]),
+  };
+};
+
+const sameTime = (a: string, b: string) => Date.parse(a) === Date.parse(b);
+
+/** Why a card must not be saved any more: the row it changes is no longer what it was when the card was made. */
+export const staleReason = ({ action: a }: Card, data: AllData): string | null => {
+  if (a.op === 'add') return null;
+  if (a.type === 'deal') {
+    const d = data.deals.find((x) => x.id === a.deal.id), o = a.deal;
+    if (!d) return 'This deal was deleted in the meantime.';
+    const same = d.bot_id === o.bot_id && d.platform === o.platform && sameTime(d.occurred_at, o.occurred_at) && d.gold_qty === o.gold_qty && d.amount_eur === o.amount_eur;
+    return same ? null : 'This deal was changed in the meantime.';
+  }
+  const b = data.bookings.find((x) => x.id === a.booking.id);
+  if (!b) return 'This booking was deleted in the meantime.';
+  return sameTime(b.starts_at, a.booking.starts_at) && sameTime(b.ends_at, a.booking.ends_at) ? null : 'This booking was changed in the meantime.';
+};
+
+const perform = async ({ action: a }: Card, ctx: ActionCtx): Promise<void> => {
+  if (a.type === 'deal') await (a.op === 'delete' ? removeDeal(a.deal, ctx) : storeDeal(a.draft, a.deal, ctx));
+  else await (a.op === 'delete' ? removeBooking(a.booking, ctx) : storeBooking(a.draft, a.booking, ctx));
+};
+
+/** Cards being saved right now. The card's own state comes back a render later, too late for the second of two quick taps. */
+const saving = new Set<string>();
+
+/** What the card's button does: saves through the same functions as the forms. `set` changes the card where it is kept. */
+export async function saveCard(card: Card, ctx: ActionCtx & { data: AllData }, set: (patch: Partial<Card>) => void): Promise<void> {
+  if (card.state !== 'open' || saving.has(card.id)) return;
+  saving.add(card.id);
+  set({ state: 'saving', error: undefined });
+  try {
+    // A change or a deletion looks first at what the others did since.
+    const why = card.action.op === 'add' ? null : staleReason(card, (await ctx.reload()) ?? ctx.data);
+    if (why) return set({ state: 'open', error: why });
+    await perform(card, {
+      reload: ctx.reload,
+      show: (msg, undo) => ctx.show(msg, undo && (async () => {
+        await undo();
+        set({ state: 'undone' });
+      })),
+    });
+    set({ state: 'saved' });
+  } catch (e) {
+    set({ state: 'open', error: e instanceof Error ? e.message : String(e) });
+  } finally {
+    saving.delete(card.id);
+  }
+}
+

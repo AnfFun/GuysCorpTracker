@@ -1,0 +1,49 @@
+import type { BookingDraft } from '../computer/bookingActions';
+import type { AllData } from '../data/api';
+import type { Power } from '../data/power';
+import type { DealDraft } from '../deals/dealActions';
+import type { Booking, Deal, Profile } from '../lib/types';
+
+/** What pressing a card's button does. An edit and a deletion keep the row as it was when the card was made. */
+export type Action =
+  | { type: 'deal'; op: 'add'; deal: null; draft: DealDraft }
+  | { type: 'deal'; op: 'edit'; deal: Deal; draft: DealDraft }
+  | { type: 'deal'; op: 'delete'; deal: Deal }
+  | { type: 'booking'; op: 'add'; booking: null; draft: BookingDraft }
+  | { type: 'booking'; op: 'edit'; booking: Booking; draft: BookingDraft }
+  | { type: 'booking'; op: 'delete'; booking: Booking };
+
+/** open: waits for a press. changed: saved through the form, maybe with other values. replaced: corrected in words. */
+export type CardState = 'open' | 'saving' | 'saved' | 'changed' | 'undone' | 'replaced';
+
+export interface Card {
+  /** c1, c2… within one chat. */
+  id: string;
+  action: Action;
+  state: CardState;
+  /** Something to look at before saving; it doesn't stop it. */
+  warning?: string;
+  error?: string;
+}
+
+/** What the tools see. */
+export interface ToolEnv {
+  data: AllData;
+  /** The data could not be loaded anew for this message. */
+  stale: boolean;
+  me: Profile;
+  power: Power | null;
+  now: number;
+  cards: Card[];
+  nextId: () => string;
+}
+
+export interface ToolAnswer {
+  content: string;
+  isError?: boolean;
+  card?: Card;
+  /** The id of the open card this one takes the place of. */
+  replaces?: string;
+}
+
+export type Tool = (input: unknown, env: ToolEnv) => ToolAnswer;
