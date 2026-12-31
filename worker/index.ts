@@ -92,10 +92,10 @@ export async function handle(req: Request, env: Env, deps: { fetch?: typeof fetc
 
   try {
     const client = deps.client ?? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-    const stream = client.beta.messages.stream(requestOf(body.messages));
-    // Waits for Claude to accept the request, so that a refusal is still a status and not a broken stream.
-    await stream.withResponse();
-    return new Response(stream.toReadableStream(), { headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' } });
+    // Waits for Claude to accept the request, so that a refusal is still a status and not a broken stream. What comes then
+    // goes on as it is: a request has 10 ms of the processor on the free plan, and reading the answer took most of them.
+    const answer = await client.beta.messages.create({ ...requestOf(body.messages), stream: true }).asResponse();
+    return new Response(answer.body, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } });
   } catch (e) {
     return whyNot(e);
   }

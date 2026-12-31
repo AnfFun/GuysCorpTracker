@@ -17,7 +17,7 @@ const events = [
   { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 2 } },
   { type: 'message_stop' },
 ];
-const streamed = (list = events) => new Response(list.map((e) => JSON.stringify(e)).join('\n') + '\n');
+const streamed = (list: { type: string }[] = events) => new Response(list.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
 const go = (o: Partial<Parameters<typeof send>[2]> = {}) => send('v1', [{ role: 'user', content: 'hi' }], { onText: () => {}, signal: new AbortController().signal, ...o });
 
 beforeEach(() => {
@@ -79,6 +79,11 @@ test('no connection, and one lost in the middle of an answer', async () => {
   await expect(go()).rejects.toBeInstanceOf(AssistantError);
 });
 
+test('an error Claude reports in the middle of an answer is a failure, not half an answer', async () => {
+  fetcher.mockResolvedValueOnce(streamed([...events.slice(0, 3), { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } } as never]));
+  await expect(go()).rejects.toMatchObject({ kind: 'failed' });
+});
+
 test('Stop is told apart from a failure', async () => {
   const c = new AbortController();
   fetcher.mockImplementation((_u, { signal }: RequestInit) => new Promise((_ok, no) => signal!.addEventListener('abort', () => no(new DOMException('stopped', 'AbortError')))));
@@ -90,7 +95,7 @@ test('Stop is told apart from a failure', async () => {
 
 test('Stop in the middle of an answer ends it', async () => {
   const c = new AbortController();
-  const half = events.slice(0, 3).map((e) => JSON.stringify(e)).join('\n') + '\n';
+  const half = await streamed(events.slice(0, 3)).text();
   fetcher.mockResolvedValue(new Response(new ReadableStream({ start: (s) => s.enqueue(new TextEncoder().encode(half)) })));
   const p = go({ signal: c.signal, onText: () => c.abort() });
   await expect(p).rejects.toMatchObject({ name: 'AbortError' });

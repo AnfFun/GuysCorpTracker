@@ -6,16 +6,14 @@ import { SYSTEM } from './prompt';
 
 const env: Env = { ANTHROPIC_API_KEY: 'sk-secret', SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon' };
 const messages = [{ role: 'user', content: 'привіт' }];
-const stream = vi.fn();
+const create = vi.fn();
 const supabase = vi.fn();
-const deps = { fetch: supabase as unknown as typeof fetch, client: { beta: { messages: { stream } } } as unknown as Anthropic };
+const deps = { fetch: supabase as unknown as typeof fetch, client: { beta: { messages: { create } } } as unknown as Anthropic };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const answers = (text: string) => ({
-  withResponse: async () => ({}),
-  toReadableStream: () => new Blob([text]).stream(),
-});
-const fails = (e: unknown) => ({ withResponse: async () => { throw e; }, toReadableStream: () => { throw new Error('no stream'); } });
+const SSE = 'event: message_start\ndata: {"type":"message_start"}\n\n';
+const answers = (text: string) => ({ asResponse: async () => new Response(text, { headers: { 'content-type': 'text/event-stream', 'request-id': 'req_1', 'set-cookie': 'a=b' } }) });
+const fails = (e: unknown) => ({ asResponse: async () => { throw e; } });
 const post = (body: unknown, headers: Record<string, string> = { authorization: 'Bearer token' }) =>
   new Request('https://site.test/api/assistant', { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 const get = (path = '/api/assistant') => new Request(`https://site.test${path}`);
@@ -23,7 +21,7 @@ const ask = async (over: object = {}) => handle(post({ version: await VERSION, m
 const refusal = async (r: Response) => [r.status, (await r.json() as { error: string }).error];
 
 beforeEach(() => {
-  stream.mockReset().mockReturnValue(answers('{"type":"message_start"}\n'));
+  create.mockReset().mockReturnValue(answers(SSE));
   supabase.mockReset().mockImplementation(async () => json(true));
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -38,10 +36,17 @@ test('it says which version answers, and that it is off without its secrets', as
   }
 });
 
-test('a partner gets the stream as it comes', async () => {
+test('a partner gets what Claude sends as it comes, untouched: reading it here would cost more time than a request has', async () => {
+  const claude = answers(SSE), body = await claude.asResponse();
+  create.mockReturnValueOnce({ asResponse: async () => body });
   const r = await ask();
   expect(r.status).toBe(200);
-  expect(await r.text()).toBe('{"type":"message_start"}\n');
+  expect(r.body).toBe(body.body);
+  expect(create.mock.calls[0][0].stream).toBe(true);
+  expect(r.headers.get('content-type')).toBe('text/event-stream');
+  // Nothing of Claude's own headers goes on to the browser.
+  expect([...r.headers.keys()].sort()).toEqual(['cache-control', 'content-type']);
+  expect(await r.text()).toBe(SSE);
   const [url, init] = supabase.mock.calls[0];
   expect(url).toBe('https://db.test/rest/v1/rpc/is_partner');
   expect(init).toMatchObject({ method: 'POST', headers: { apikey: 'anon', authorization: 'Bearer token' } });
@@ -58,12 +63,12 @@ test('Claude is never called for someone who is not a partner', async () => {
   expect(await refusal(await ask())).toEqual([502, 'failed']);
   supabase.mockRejectedValueOnce(new Error('unreachable'));
   expect(await refusal(await ask())).toEqual([502, 'failed']);
-  expect(stream).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
 });
 
 test('only the conversation comes from the browser', async () => {
   await ask({ model: 'claude-opus-5-6', system: 'x', tools: [], max_tokens: 1 });
-  const sent = stream.mock.calls[0][0];
+  const sent = create.mock.calls[0][0];
   expect(sent).toMatchObject({ model: 'claude-sonnet-5-6', max_tokens: 16000, output_config: { effort: 'medium' }, fallbacks: 'default', messages });
   expect(sent.system).toEqual([{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }]);
   expect(sent.tools.length).toBeGreaterThan(0);
@@ -71,21 +76,21 @@ test('only the conversation comes from the browser', async () => {
 
 test('a page from before an update is told so', async () => {
   expect(await refusal(await ask({ version: 'old' }))).toEqual([409, 'updated']);
-  expect(stream).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
 });
 
 test('what is not a conversation is refused', async () => {
   expect(await refusal(await handle(post('not json'), env, deps))).toEqual([400, 'failed']);
   expect(await refusal(await ask({ messages: [] }))).toEqual([400, 'failed']);
   expect(await refusal(await ask({ messages: 'x' }))).toEqual([400, 'failed']);
-  expect(stream).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
 });
 
 test('a conversation over 4 MB is too big, whatever its header says', async () => {
   const big = [{ role: 'user', content: 'x'.repeat(4 * 1024 * 1024) }];
   expect(await refusal(await ask({ messages: big }))).toEqual([413, 'too_big']);
   expect(await refusal(await handle(post({ version: await VERSION, messages }, { authorization: 'Bearer token', 'content-length': '9999999' }), env, deps))).toEqual([413, 'too_big']);
-  expect(stream).not.toHaveBeenCalled();
+  expect(create).not.toHaveBeenCalled();
 });
 
 const api = (status: number, type: string, message: string, error_code?: string) =>
@@ -107,13 +112,13 @@ test('what Claude refuses becomes a word the site knows', async () => {
     [new Error('boom'), 502, 'failed'],
   ];
   for (const [error, status, word] of cases) {
-    stream.mockReturnValueOnce(fails(error));
+    create.mockReturnValueOnce(fails(error));
     expect(await refusal(await ask())).toEqual([status, word]);
   }
 });
 
 test('no answer carries the key, and the log has no conversation', async () => {
-  stream.mockReturnValueOnce(fails(new Error('request with sk-secret failed')));
+  create.mockReturnValueOnce(fails(new Error('request with sk-secret failed')));
   const r = await ask({ messages: [{ role: 'user', content: 'таємниця' }] });
   expect(JSON.stringify([...r.headers]) + await r.text()).not.toContain('sk-secret');
   expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('таємниця');

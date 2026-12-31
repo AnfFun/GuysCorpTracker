@@ -1,5 +1,6 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import { BetaMessageStream } from '@anthropic-ai/sdk/lib/BetaMessageStream';
+import { Stream } from '@anthropic-ai/sdk/streaming';
 import { supabase } from '../lib/supabase';
 
 type Message = Anthropic.Beta.BetaMessage;
@@ -44,7 +45,8 @@ export async function send(version: string, messages: Param[], { onText, signal 
     const word = r.status === 403 ? 'signin' : ((await r.json().catch(() => ({}))) as { error?: string }).error;
     throw new AssistantError(KINDS.find((k) => k === word) ?? 'failed');
   }
-  const stream = BetaMessageStream.fromReadableStream(r.body);
+  // The Worker passes on what Claude sends as it is; it is read here.
+  const stream = BetaMessageStream.fromReadableStream(Stream.fromSSEResponse(r, new AbortController()).toReadableStream());
   stream.on('text', onText);
   // Stop doesn't wait for the stream: a read that is under way may never end.
   let stop = () => {};
