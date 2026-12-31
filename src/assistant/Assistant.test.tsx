@@ -1,0 +1,358 @@
+import 'fake-indexeddb/auto';
+import type Anthropic from '@anthropic-ai/sdk';
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { AllData } from '../data/api';
+import { ToastProvider } from '../shell/Toast';
+import { NOW, deal, world } from '../test/assistant';
+import { M, PVE, max } from '../test/fixtures';
+import { Assistant } from './Assistant';
+import { dropChat } from './store';
+import { AssistantError } from './transport';
+
+type Param = Anthropic.Beta.BetaMessageParam;
+type Opts = { onText: (t: string) => void; signal: AbortSignal };
+const { api, probe, send, readPicture } = vi.hoisted(() => ({
+  api: { saveDeal: vi.fn(), deleteRow: vi.fn(), restoreRow: vi.fn(), saveBooking: vi.fn(), addBookings: vi.fn(), deleteBookings: vi.fn() },
+  probe: vi.fn(), send: vi.fn(), readPicture: vi.fn(),
+}));
+vi.mock('../data/api', () => api);
+vi.mock('./probe', () => ({ probe }));
+vi.mock('./transport', async (real) => ({ ...(await real<typeof import('./transport')>()), send }));
+vi.mock('./images', () => ({ readPicture }));
+vi.mock('../lib/supabase', () => ({ supabase: {} }));
+let data: AllData;
+const reload = vi.fn();
+vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload }) }));
+vi.mock('../data/PowerProvider', () => ({ usePower: () => ({ power: null, failed: false }) }));
+vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me: max }) }));
+
+/** What Claude answers, one step after another. */
+let script: ((m: Param[], o: Opts) => Promise<object> | object)[];
+const says = (text: string) => (_m: Param[], { onText }: Opts) => { onText(text); return { stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: { input_tokens: 10, output_tokens: 5 } }; };
+let n = 0;
+const calls = (name: string, input: object) => () => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: `t${++n}`, name, input }], usage: { input_tokens: 10, output_tokens: 5 } });
+const NEW = { op: 'add', bot: 'EU-PVE-Alliance', platform: 'eldorado', gold: 300, amount_eur: 33 };
+
+beforeEach(async () => {
+  vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+  await dropChat(M);
+  data = world();
+  script = [];
+  for (const f of [...Object.values(api), probe, send, readPicture, reload]) f.mockReset();
+  probe.mockResolvedValue('v1');
+  reload.mockImplementation(async () => data);
+  api.saveDeal.mockResolvedValue({ ...deal({ id: 'new' }), bot_id: PVE, platform: 'eldorado', occurred_at: new Date(NOW).toISOString(), gold_qty: 300, amount_eur: 33 });
+  send.mockImplementation(async (_v: string, m: Param[], o: Opts) => { const step = script.shift(); if (!step) throw new Error('no script'); return step(structuredClone(m), o); });
+  readPicture.mockImplementation(async (f: File) => ({ block: { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: f.name } }, thumb: `data:image/jpeg;base64,${f.name}` }));
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+  window.matchMedia = ((q: string) => ({ matches: false, media: q })) as never;
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+const page = () => render(<MemoryRouter initialEntries={['/deals']}><ToastProvider><Assistant /></ToastProvider></MemoryRouter>);
+const open = async () => {
+  const r = page();
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistant' }));
+  await screen.findByRole('dialog', { name: 'Assistant' });
+  return r;
+};
+const field = () => screen.getByRole('textbox', { name: 'Message' });
+const say = async (text: string) => { await userEvent.type(field(), text); await userEvent.keyboard('{Enter}'); };
+const log = () => within(screen.getByRole('log'));
+const lastText = () => { const m = send.mock.calls.at(-1)![1] as Param[]; const u = m.filter((x) => x.role === 'user' && Array.isArray(x.content) && x.content.some((b) => b.type === 'text')).at(-1)!; return (u.content as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text).join('\n'); };
+
+test('no circle without the assistant behind it', async () => {
+  probe.mockResolvedValue(null);
+  page();
+  await act(async () => {});
+  expect(screen.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument();
+});
+
+test('the circle opens the chat on its field, and closing goes back to the circle', async () => {
+  await open();
+  expect(field()).toHaveFocus();
+  const circle = screen.getByRole('button', { name: 'Assistant' });
+  expect(circle).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog', { name: 'Assistant' })).not.toBeInTheDocument();
+  expect(circle).toHaveFocus();
+});
+
+test('an example fills the field and waits', async () => {
+  await open();
+  await userEvent.click(screen.getByRole('button', { name: 'How much is my share now?' }));
+  expect(field()).toHaveValue('How much is my share now?');
+  expect(send).not.toHaveBeenCalled();
+});
+
+test('a phrase becomes a card, and Add deal saves it', async () => {
+  script = [calls('propose_deal', NEW), says('Тридцять три євро. Ех.')];
+  await open();
+  await say('продали 300 золота на ельдорадо пве, 33 євро');
+  const card = await screen.findByRole('article', { name: 'New deal' });
+  expect(card).toHaveTextContent('€33.00');
+  expect(await log().findByText('Тридцять три євро. Ех.')).toBeInTheDocument();
+  expect(api.saveDeal).not.toHaveBeenCalled();
+  await userEvent.click(within(card).getByRole('button', { name: 'Add deal' }));
+  expect(await within(card).findByText('Saved')).toBeInTheDocument();
+  expect(api.saveDeal).toHaveBeenCalledTimes(1);
+  expect(within(card).queryByRole('button')).not.toBeInTheDocument();
+  expect(screen.getByText('Deal of €33.00 added')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(await within(card).findByText('Undone')).toBeInTheDocument();
+});
+
+test('a correction leaves one card with buttons', async () => {
+  script = [calls('propose_deal', NEW), says('Ось.'), calls('propose_deal', { ...NEW, gold: 350, replaces: 'c1' }), says('Виправив.')];
+  await open();
+  await say('угода');
+  await log().findByText('Ось.');
+  await say('ні, 350');
+  await log().findByText('Виправив.');
+  const [old, now] = screen.getAllByRole('article', { name: 'New deal' });
+  expect(old).toHaveTextContent('Replaced');
+  expect(within(old).queryByRole('button')).not.toBeInTheDocument();
+  expect(now).toHaveTextContent('350 g');
+  expect(within(now).getByRole('button', { name: 'Add deal' })).toBeInTheDocument();
+});
+
+test('Edit opens the form filled in; saving there closes the card, and Claude hears what was saved', async () => {
+  script = [calls('propose_deal', NEW), says('Ось.'), says('Бачу.')];
+  await open();
+  await say('угода');
+  const card = await screen.findByRole('article', { name: 'New deal' });
+  await log().findByText('Ось.');
+  await userEvent.click(within(card).getByRole('button', { name: 'Edit' }));
+  const gold = screen.getByLabelText('Gold in the deal, g');
+  expect(gold).toHaveValue('300');
+  await userEvent.clear(gold);
+  await userEvent.type(gold, '350');
+  api.saveDeal.mockResolvedValue({ ...deal({ id: 'new' }), bot_id: PVE, platform: 'eldorado', occurred_at: new Date(NOW).toISOString(), gold_qty: 350, amount_eur: 33 });
+  await userEvent.click(within(gold.closest('form')!).getByRole('button', { name: 'Add deal' }));
+  expect(await within(card).findByText('Saved')).toBeInTheDocument();
+  expect(card).toHaveTextContent('350 g');
+  await say('записав?');
+  await log().findByText('Бачу.');
+  expect(lastText()).toContain('Cards: c1 saved through the form: Bot EU-PVE-Alliance, Platform Eldorado, Date 31 Dec 2026, Gold 350 g, Final amount €33.00');
+});
+
+test('what was pressed, or not, reaches the next message once', async () => {
+  script = [calls('propose_deal', NEW), says('Ось.'), says('Далі.'), says('Ще.')];
+  await open();
+  await say('угода');
+  await log().findByText('Ось.');
+  expect(lastText()).toContain('Writing: Max, not the owner\nPage: /deals');
+  expect(lastText()).not.toContain('Cards:');
+  await say('привіт');
+  await log().findByText('Далі.');
+  expect(lastText()).toContain('Cards: c1 not pressed');
+  await userEvent.click(screen.getByRole('button', { name: 'Add deal' }));
+  await screen.findByText('Saved');
+  await say('а тепер');
+  await log().findByText('Ще.');
+  expect(lastText()).toContain('Cards: c1 saved');
+});
+
+test('answers come from data loaded after the question was asked', async () => {
+  const later = { ...world(), deals: [deal({ id: 'fresh', amount_eur: 77 })] };
+  reload.mockResolvedValue(later);
+  script = [calls('list_deals', {}), calls('list_deals', {}), says('Ок.')];
+  await open();
+  await say('скільки?');
+  await log().findByText('Ок.');
+  const results = JSON.stringify(send.mock.calls.at(-1)![1]);
+  expect(results).toContain('fresh');
+  expect(results).not.toContain('stale');
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test('when the data cannot be loaded anew, Claude is told it may be old', async () => {
+  reload.mockResolvedValue(null);
+  script = [calls('list_deals', {}), says('Ок.')];
+  await open();
+  await say('скільки?');
+  await log().findByText('Ок.');
+  expect(JSON.stringify(send.mock.calls.at(-1)![1])).toContain('\\"stale\\":true');
+});
+
+test('Stop keeps what was written and frees the field', async () => {
+  script = [(_m, { onText, signal }) => new Promise((_ok, no) => { onText('Рахую ваші'); signal.addEventListener('abort', () => no(new DOMException('Stopped', 'AbortError'))); }), says('Знову.')];
+  await open();
+  await say('скільки?');
+  await log().findByText('Рахую ваші');
+  await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  expect(log().getByText('Рахую ваші')).toBeInTheDocument();
+  expect(screen.queryByText("The assistant didn't answer.")).not.toBeInTheDocument();
+  await say('ще раз');
+  expect(await log().findByText('Знову.')).toBeInTheDocument();
+});
+
+test('a failure says what happened, and Try again asks the same thing', async () => {
+  script = [() => { throw new AssistantError('offline'); }, says('Тепер так.')];
+  await open();
+  await say('скільки?');
+  expect(await screen.findByText("The assistant didn't answer.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await log().findByText('Тепер так.')).toBeInTheDocument();
+  expect(send.mock.calls[1][1]).toEqual(send.mock.calls[0][1]);
+  expect(log().getAllByText('скільки?')).toHaveLength(1);
+  expect(screen.queryByText("The assistant didn't answer.")).not.toBeInTheDocument();
+});
+
+test('each reason has its sentence, and a way on where there is one', async () => {
+  await open();
+  for (const [kind, sentence, way] of [
+    ['busy', 'Busy, try again in a minute.', 'Try again'], ['credits', 'The assistant is out of credits. It will be back when the monthly credits renew.', null],
+    ['signin', 'Your session has ended. Sign in again.', null], ['updated', 'The site was updated. Reload the page.', 'Reload'], ['too_big', 'This chat is too long. Start a new one.', null],
+  ] as const) {
+    script = [() => { throw new AssistantError(kind); }];
+    await say('?');
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    for (const b of ['Try again', 'Reload']) expect([kind, b, !!screen.queryByRole('button', { name: b })]).toEqual([kind, b, b === way]);
+  }
+  script = [() => ({ stop_reason: 'refusal', content: [], usage: { input_tokens: 1, output_tokens: 1 } })];
+  await say('?');
+  expect(await screen.findByText("I can't help with that.")).toBeInTheDocument();
+});
+
+test('the answer is text, never markup', async () => {
+  script = [says('<img src=x onerror=alert(1)>')];
+  const { container } = await open();
+  await say('?');
+  expect(await log().findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
+  expect(container.querySelector('.alog img')).toBeNull();
+});
+
+test('Enter sends, Shift+Enter does not; on a phone Enter makes a new line', async () => {
+  await open();
+  await userEvent.type(field(), 'раз{Shift>}{Enter}{/Shift}два');
+  expect(field()).toHaveValue('раз\nдва');
+  expect(send).not.toHaveBeenCalled();
+  window.matchMedia = ((q: string) => ({ matches: q === '(pointer: coarse)', media: q })) as never;
+  await userEvent.type(field(), '{Enter}три');
+  expect(field()).toHaveValue('раз\nдва\nтри');
+  expect(send).not.toHaveBeenCalled();
+  script = [says('Ок.')];
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(await log().findByText('Ок.')).toBeInTheDocument();
+  expect(field()).toHaveValue('');
+});
+
+test('nothing is sent when there is nothing to send', async () => {
+  await open();
+  await userEvent.keyboard('{Enter}');
+  await userEvent.type(field(), '   {Enter}');
+  expect(send).not.toHaveBeenCalled();
+});
+
+const shot = (name: string) => new File(['x'], name, { type: 'image/png' });
+const paste = (files: File[]) => { const e = createEvent.paste(field(), { clipboardData: { files, getData: () => '' } }); fireEvent(field(), e); return e; };
+
+test('a pasted screenshot is sent with the words, and stays out of the page under the chat', async () => {
+  const under = vi.fn();
+  document.addEventListener('paste', under);
+  script = [says('Бачу.')];
+  await open();
+  paste([shot('a.png')]);
+  expect(await screen.findByRole('button', { name: 'Take off picture 1' })).toBeInTheDocument();
+  expect(under).not.toHaveBeenCalled();
+  document.removeEventListener('paste', under);
+  await say('додай');
+  await log().findByText('Бачу.');
+  const content = (send.mock.calls[0][1] as Param[])[0].content as { type: string }[];
+  expect(content.map((b) => b.type)).toEqual(['text', 'image', 'text']);
+  expect(screen.queryByRole('button', { name: 'Take off picture 1' })).not.toBeInTheDocument();
+  expect(log().getByRole('img', { name: 'Picture 1' })).toBeInTheDocument();
+});
+
+test('a picture alone is enough to send', async () => {
+  script = [says('Бачу.')];
+  await open();
+  paste([shot('a.png')]);
+  await screen.findByRole('button', { name: 'Take off picture 1' });
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(await log().findByText('Бачу.')).toBeInTheDocument();
+});
+
+test('a fifth picture is refused with a sentence, and so is one that cannot be read', async () => {
+  await open();
+  paste(['1', '2', '3', '4', '5'].map((x) => shot(`${x}.png`)));
+  expect(await screen.findByText('Up to 4 pictures in one message.')).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /^Take off picture/ })).toHaveLength(4);
+  await userEvent.click(screen.getByRole('button', { name: 'Take off picture 4' }));
+  readPicture.mockRejectedValue(new Error("Couldn't read that picture. Try a PNG or JPEG."));
+  paste([shot('bad.heic')]);
+  expect(await screen.findByText("Couldn't read that picture. Try a PNG or JPEG.")).toBeInTheDocument();
+});
+
+test('dictated words go after the typed ones and wait to be sent', async () => {
+  let mic!: { onresult: (e: object) => void; onend: () => void };
+  vi.stubGlobal('webkitSpeechRecognition', class { constructor() { mic = this as never; } start() {} stop() { mic.onend(); } });
+  await open();
+  await userEvent.type(field(), 'додай');
+  await userEvent.click(screen.getByRole('button', { name: 'Speak Ukrainian' }));
+  expect(screen.getByRole('button', { name: 'Stop listening' })).toHaveAttribute('aria-pressed', 'true');
+  act(() => mic.onresult({ results: [[{ transcript: 'триста' }]] }));
+  act(() => mic.onresult({ results: [[{ transcript: 'триста золота' }]] }));
+  expect(field()).toHaveValue('додай триста золота');
+  act(() => mic.onend());
+  expect(screen.getByRole('button', { name: 'Speak Ukrainian' })).toBeInTheDocument();
+  expect(send).not.toHaveBeenCalled();
+});
+
+test('sending while it listens stops it, and words that come late do not land in the empty field', async () => {
+  let mic!: { onresult: (e: object) => void; onend: () => void };
+  const stop = vi.fn();
+  vi.stubGlobal('webkitSpeechRecognition', class { constructor() { mic = this as never; } start() {} stop() { stop(); } });
+  script = [says('Ок.')];
+  await open();
+  await userEvent.click(screen.getByRole('button', { name: 'Speak Ukrainian' }));
+  act(() => mic.onresult({ results: [[{ transcript: 'привіт' }]] }));
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+  expect(stop).toHaveBeenCalled();
+  act(() => { mic.onresult({ results: [[{ transcript: 'привіт усім' }]] }); mic.onend(); });
+  await log().findByText('Ок.');
+  expect(field()).toHaveValue('');
+});
+
+test('without speech recognition there is no mic button', async () => {
+  await open();
+  expect(screen.queryByRole('button', { name: 'Speak Ukrainian' })).not.toBeInTheDocument();
+});
+
+test('the chat is there after the page is loaded again, and New chat empties it', async () => {
+  script = [calls('propose_deal', NEW), says('Ось.')];
+  const first = await open();
+  await say('угода');
+  await log().findByText('Ось.');
+  first.unmount();
+  await open();
+  expect(await log().findByText('Ось.')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Add deal' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'New chat' }));
+  expect(log().queryByText('Ось.')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'How much is my share now?' })).toBeInTheDocument();
+});
+
+test('closing the window does not stop the answer', async () => {
+  let finish!: () => void;
+  script = [(_m, o) => new Promise((ok) => { finish = () => ok(says('Готово.')(_m, o)); })];
+  await open();
+  await say('?');
+  await waitFor(() => expect(finish).toBeDefined());
+  await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await act(async () => finish());
+  await userEvent.click(screen.getByRole('button', { name: 'Assistant' }));
+  expect(log().getByText('Готово.')).toBeInTheDocument();
+});
+
+test('a long chat suggests a new one', async () => {
+  script = [() => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Ок.' }], usage: { input_tokens: 100_001, output_tokens: 5 } })];
+  await open();
+  await say('?');
+  expect(await screen.findByText('This chat is getting long. A new one is faster and cheaper.')).toBeInTheDocument();
+});

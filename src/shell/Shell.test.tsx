@@ -7,6 +7,7 @@ import { Shell } from './Shell';
 
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me: baseData().profiles[0], signOut: vi.fn() }) }));
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data: baseData(), error: null, reload: vi.fn() }) }));
+vi.mock('../assistant/Assistant', () => ({ Assistant: () => null }));
 vi.mock('../settings/SettingsDialog', () => ({ SettingsDialog: () => null }));
 
 beforeEach(() => localStorage.clear());

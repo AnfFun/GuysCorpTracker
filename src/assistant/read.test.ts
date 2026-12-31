@@ -31,6 +31,10 @@ test('the overview has the balances and shares the pages show', () => {
   expect(read('get_overview', {}, { stale: true }).stale).toBe(true);
 });
 
+test('the overview says how a share is made up, so nobody is told it is a plain percentage of the total', () => {
+  expect(read('get_overview').share_now_is).toMatch(/after the shared costs.*plus the shared costs/);
+});
+
 test('deals of a period come newest first with the totals of the page', () => {
   const l = read('list_deals', { from: '2026-12-01', to: '2026-12-31' });
   const t = dealTotals(world().deals.slice(0, 2), world().periods, M);

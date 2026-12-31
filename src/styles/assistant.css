@@ -1,0 +1,60 @@
+/* The assistant: a pulsing circle in the corner of every page, and the chat over it. Bone, not scarlet: scarlet is only
+   for your own route. The toast (z-index 50) stays above both. */
+.acircle{position:fixed;right:24px;bottom:24px;z-index:45;width:60px;height:60px;padding:0;border:2px solid var(--bone);border-radius:50%;background:var(--bg);cursor:pointer;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.acircle img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.acircle::before{content:'';position:absolute;inset:-2px;border:2px solid var(--bone);border-radius:50%;pointer-events:none;animation:apulse 2.4s ease-out infinite}
+.acircle:hover{border-color:var(--ink)}
+.acircle.open::before{animation:none;opacity:0}
+@keyframes apulse{0%{transform:scale(1);opacity:.75}70%,100%{transform:scale(1.55);opacity:0}}
+
+.achat{position:fixed;right:24px;bottom:100px;z-index:46;width:380px;height:min(620px,calc(100dvh - 120px));display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:18px;box-shadow:0 14px 34px rgba(0,0,0,.5);overflow:hidden}
+.achat header{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 20px;border-bottom:1px solid var(--line)}
+.achat header h2{flex:1}
+.achat header .ib{border-color:transparent}
+.alog{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+.alog>*{flex:none}
+.alog p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.alog .you{align-self:flex-end;max-width:88%;background:var(--panel2);border-radius:14px;padding:10px 14px;display:grid;gap:8px}
+.asays{max-width:100%}
+.adoing{color:var(--mut);animation:ablink 1.6s ease-in-out infinite}
+@keyframes ablink{50%{opacity:.55}}
+.aproblem{color:var(--redt);display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}
+.aempty{display:grid;gap:10px;color:var(--ink2);margin:auto 0}
+.aempty p{margin-bottom:6px}
+.aempty .btn{justify-content:flex-start;text-align:left;white-space:normal;border-color:var(--line2);padding-block:10px;line-height:1.3;text-transform:none;letter-spacing:.02em;font-size:15px}
+
+.acard{border:1px solid var(--line2);border-radius:14px;background:var(--bg);padding:14px 16px;display:grid;gap:10px}
+.acard h3{margin:0;font:600 13px/1.2 var(--cond);text-transform:uppercase;letter-spacing:.09em;color:var(--mut)}
+.acard dl{margin:0;display:grid;gap:4px}
+.acard dl div{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.acard dt{color:var(--mut);font-size:14px;flex:none}
+.acard dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.acard dd b{font-weight:500}
+.acard dd s{color:var(--mut)}
+.acard .err:empty{display:none}
+.acard .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+.acard .astate{font:600 13px/1.2 var(--cond);text-transform:uppercase;letter-spacing:.09em;color:var(--ink2)}
+.acard.replaced,.acard.undone{background:none;border-style:dashed}
+.acard.replaced dl,.acard.undone dl{opacity:.6}
+
+.asay{border-top:1px solid var(--line);padding:12px;display:grid;gap:8px}
+.asay .err:empty{display:none}
+.asay textarea{width:100%;min-height:48px;max-height:140px;field-sizing:content;resize:none}
+.abtns{display:flex;gap:8px}
+.abtns .go{margin-left:auto;background:var(--red);border-color:var(--red);color:#fff6f4}
+.abtns .on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.athumbs{display:flex;flex-wrap:wrap;gap:8px}
+.athumbs img{display:block;width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line2)}
+.athumbs button{position:relative;padding:0;border:0;background:none;cursor:pointer;border-radius:10px}
+.athumbs button .ic{position:absolute;top:4px;right:4px;padding:2px;width:22px;height:22px;border-radius:50%;background:var(--bg);color:var(--ink)}
+
+@media(max-width:1023px){
+ .acircle{right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+ .achat{right:16px;bottom:calc(160px + env(safe-area-inset-bottom,0px));height:min(620px,calc(100dvh - 180px))}
+}
+/* A phone: the whole screen, as much of it as the keyboard leaves (--vh and --vt come from Chat.tsx). */
+@media(max-width:640px){
+ .achat{inset:var(--vt,0) 0 auto;width:auto;height:var(--vh,100dvh);border:0;border-radius:0}
+ .asay{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+}
+@media(prefers-reduced-motion:reduce){.acircle::before{animation:none;opacity:0}.adoing{animation:none}}

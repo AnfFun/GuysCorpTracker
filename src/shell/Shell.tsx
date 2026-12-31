@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
+import { Assistant } from '../assistant/Assistant';
 import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { plural } from '../lib/format';
@@ -155,6 +156,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </button>
       </nav>
 
+      <Assistant />
       <SettingsDialog open={cfg} onClose={() => setCfg(false)} />
     </div>
   );

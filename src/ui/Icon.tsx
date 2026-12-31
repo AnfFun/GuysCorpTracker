@@ -16,6 +16,10 @@ const P: Record<string, string> = {
   pc: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M12 16.5v3.5M8 20h8"/>',
   bolt: '<path d="M13 3 5 13.5h6L10 21l9-11h-6.5z"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  send: '<path d="M12 19V6M6 11.5 12 5.5l6 6"/>',
+  clip: '<path d="M19 11.5l-7.2 7.2a4.4 4.4 0 0 1-6.2-6.2l7.6-7.6a2.9 2.9 0 0 1 4.1 4.1l-7.5 7.5a1.4 1.4 0 0 1-2-2l6.7-6.7"/>',
+  mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
   archive: '<path d="M4 7h16v3H4zM6 10v9h12v-9M10 14h4"/>',
 };
 

@@ -1,0 +1,190 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
+import { useAuth } from '../auth/AuthProvider';
+import { useData } from '../data/DataProvider';
+import { usePower } from '../data/PowerProvider';
+import type { AllData } from '../data/api';
+import { useToast } from '../shell/Toast';
+import { cardText, saveCard } from './cards';
+import type { Picture } from './images';
+import { contextLine, converse } from './loop';
+import { runTool } from './run';
+import { dropChat, loadChat, saveChat, type Chat, type Item } from './store';
+import { AssistantError, send, type Failure } from './transport';
+import type { Action, Card } from './types';
+
+/** Why the last answer isn't there, and what can be done about it. */
+export interface Problem {
+  text: string;
+  way?: 'retry' | 'reload';
+}
+
+const NO_ANSWER: Problem = { text: "The assistant didn't answer.", way: 'retry' };
+const WHY: Record<Failure, Problem> = {
+  offline: NO_ANSWER, failed: NO_ANSWER, off: NO_ANSWER,
+  busy: { text: 'Busy, try again in a minute.', way: 'retry' },
+  credits: { text: 'The assistant is out of credits. It will be back when the monthly credits renew.' },
+  signin: { text: 'Your session has ended. Sign in again.' },
+  updated: { text: 'The site was updated. Reload the page.', way: 'reload' },
+  too_big: { text: 'This chat is too long. Start a new one.' },
+};
+const DOING: Record<string, string> = {
+  get_overview: 'Reading the balance…', list_deals: 'Reading deals…', list_expenses: 'Reading expenses…', list_payouts: 'Reading payouts…',
+  list_bookings: 'Looking at the schedule…', find_free_time: 'Looking for free time…',
+};
+const THINKING = 'Thinking…';
+const LONG = 100_000;
+
+/** What happened to a card since Claude last heard of it. */
+const eventOf = (card: Card, data: AllData): string | null => {
+  switch (card.state) {
+    case 'saved': return `${card.id} saved`;
+    case 'changed': return `${card.id} saved through the form: ${cardText(card, data).lines.map((l) => `${l.label} ${l.was ? `${l.was} → ` : ''}${l.now}`).join(', ')}`;
+    case 'undone': return `${card.id} saved, then undone`;
+    case 'open': return card.error ? `${card.id} could not be saved: ${card.error}` : `${card.id} not pressed`;
+    default: return null;
+  }
+};
+
+/** One partner's chat with the assistant: what it shows, and what can be done in it. */
+export function useAssistant(version: string) {
+  const { me } = useAuth();
+  const { data, reload } = useData();
+  const { power } = usePower();
+  const toast = useToast();
+  const { pathname } = useLocation();
+  const uid = me!.id;
+
+  // The answer comes in pieces over a while; what it works with has to be the latest, not what it was at the start.
+  const world = useRef({ data, power, me: me!, reload, page: pathname });
+  world.current = { data, power, me: me!, reload, page: pathname };
+
+  const blank = (): Chat => ({ version, savedAt: Date.now(), messages: [], items: [], tokens: 0 });
+  const chat = useRef<Chat>(undefined as never);
+  chat.current ??= blank();
+  const [, redraw] = useState(0);
+  const [live, setLive] = useState('');
+  const [doing, setDoing] = useState('');
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const request = useRef<AbortController | null>(null);
+
+  const change = (patch: Partial<Chat>) => {
+    chat.current = { ...chat.current, ...patch, savedAt: Date.now() };
+    redraw((n) => n + 1);
+    void saveChat(uid, chat.current);
+  };
+  const add = (item: Item) => change({ items: [...chat.current.items, item] });
+  const patchCard = (id: string, patch: Partial<Card>) =>
+    change({ items: chat.current.items.map((i) => (i.kind === 'card' && i.card.id === id ? { ...i, card: { ...i.card, ...patch } } : i)) });
+  const cards = () => chat.current.items.flatMap((i) => (i.kind === 'card' ? [i.card] : []));
+
+  useEffect(() => {
+    let on = true;
+    void loadChat(uid, version, Date.now()).then((old) => {
+      if (!on || !old || chat.current.items.length) return;
+      chat.current = old;
+      redraw((n) => n + 1);
+    });
+    return () => { on = false; request.current?.abort(); };
+  }, [uid, version]);
+
+  /** Asks Claude to go on from where the conversation stands. */
+  async function ask() {
+    const ctl = new AbortController();
+    // After Stop or New chat, what still comes belongs to nobody.
+    const gone = () => ctl.signal.aborted;
+    request.current = ctl;
+    setProblem(null);
+    setDoing(THINKING);
+    let said = '';
+    const keep = () => {
+      if (said.trim()) add({ kind: 'assistant', text: said.trim() });
+      said = '';
+      setLive('');
+    };
+    // The data is loaded anew once for each question, when Claude first looks at it.
+    let looked: Promise<AllData | null> | undefined;
+    try {
+      const { stop, tokens } = await converse(chat.current.messages, {
+        send: (messages) => {
+          setDoing(THINKING);
+          return send(version, messages, { signal: ctl.signal, onText: (piece) => { if (!gone()) { said += piece; setLive(said); } } });
+        },
+        run: async (name, input) => {
+          const fresh = await (looked ??= world.current.reload());
+          if (gone()) throw new DOMException('Stopped', 'AbortError');
+          const w = world.current;
+          const answer = runTool(name, input, { data: fresh ?? w.data, stale: !fresh, me: w.me, power: w.power, now: Date.now(), cards: cards(), nextId: () => `c${cards().length + 1}` });
+          if (answer.replaces) patchCard(answer.replaces, { state: 'replaced', error: undefined });
+          if (answer.card) add({ kind: 'card', card: answer.card });
+          return answer;
+        },
+        onMessages: (messages) => { if (!gone()) change({ messages }); },
+        onTool: (name) => { keep(); setDoing(DOING[name] ?? THINKING); },
+      });
+      if (stop === 'refused') said = '';
+      keep();
+      change({ tokens });
+      if (stop === 'refused') setProblem({ text: "I can't help with that." });
+      else if (stop !== 'done') setProblem({ text: 'The answer was cut off.', way: 'retry' });
+    } catch (e) {
+      if (request.current === ctl) keep();
+      if (!gone()) {
+        if (!(e instanceof AssistantError)) console.error('assistant:', e);
+        setProblem(e instanceof AssistantError ? WHY[e.kind] : NO_ANSWER);
+      }
+    } finally {
+      if (request.current === ctl) {
+        request.current = null;
+        setDoing('');
+        setLive('');
+      }
+    }
+  }
+
+  function say(text: string, pictures: Picture[]) {
+    if (request.current || (!text.trim() && !pictures.length)) return;
+    const w = world.current;
+    const events = chat.current.items.flatMap((i) => (i.kind === 'card' && i.told !== i.card.state ? eventOf(i.card, w.data) ?? [] : []));
+    const items = chat.current.items.map((i) => (i.kind === 'card' ? { ...i, told: i.card.state } : i));
+    change({
+      items: [...items, { kind: 'user', text: text.trim(), thumbs: pictures.map((p) => p.thumb) }],
+      messages: [...chat.current.messages, {
+        role: 'user',
+        content: [
+          { type: 'text', text: contextLine({ now: Date.now(), me: w.me, page: w.page, events }) },
+          ...pictures.map((p) => p.block),
+          ...(text.trim() ? [{ type: 'text' as const, text: text.trim() }] : []),
+        ],
+      }],
+    });
+    void ask();
+  }
+
+  function fresh() {
+    request.current?.abort();
+    request.current = null;
+    chat.current = blank();
+    redraw((n) => n + 1);
+    setLive('');
+    setDoing('');
+    setProblem(null);
+    void dropChat(uid);
+  }
+
+  return {
+    items: chat.current.items, live, doing, problem, busy: !!doing, long: chat.current.tokens > LONG,
+    say, fresh,
+    retry: () => { if (!request.current) void ask(); },
+    stop: () => request.current?.abort(),
+    press: (card: Card) => {
+      const of = chat.current.items;
+      // A press, or its Undo, that ends after New chat must not touch a card of the new one.
+      const same = () => chat.current.items.some((i) => i.kind === 'card' && i.card.id === card.id && of.some((x) => x.kind === 'card' && x.card.action === i.card.action));
+      return saveCard(card, { data: world.current.data, reload: world.current.reload, show: toast.show }, (patch) => { if (same()) patchCard(card.id, patch); });
+    },
+    /** A card saved through the form, with whatever was changed there. */
+    formSaved: (card: Card, action: Action) => patchCard(card.id, { state: 'changed', action, error: undefined, warning: undefined }),
+    refuse: (card: Card, error: string) => patchCard(card.id, { error }),
+  };
+}

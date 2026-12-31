@@ -1,0 +1,206 @@
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
+import { BookingDialog, type Draft } from '../computer/BookingDialog';
+import { useData } from '../data/DataProvider';
+import { DealDialog } from '../deals/DealDialog';
+import { kyivDateOf, kyivMinutes } from '../lib/dates';
+import { minutes } from '../lib/free';
+import { pastedFiles } from '../transfer/clipboard';
+import { Icon } from '../ui/Icon';
+import { CardView } from './CardView';
+import { staleReason } from './cards';
+import { readPicture, type Picture } from './images';
+import type { Card } from './types';
+import { useAssistant } from './useAssistant';
+import { canListen, listen } from './voice';
+
+const EXAMPLES = ['Add a deal: EU-PVE-Alliance, Eldorado, 300 g, €33', 'Book the computer tomorrow evening for 3 hours', 'How much is my share now?'];
+const MOST = 4;
+
+/** The form a card's Edit opens, filled in with what the card holds. A deletion has nothing to edit. */
+const bookingDraft = (card: Card): Draft | null => {
+  const a = card.action;
+  if (a.type !== 'booking' || a.op === 'delete') return null;
+  return a.op === 'edit' ? { booking: a.booking, to: a.draft } : { date: a.draft.dates[0], dates: a.draft.dates, from: a.draft.from, len: a.draft.len };
+};
+
+export function Chat({ version, open, onClose }: { version: string; open: boolean; onClose: () => void }) {
+  const a = useAssistant(version);
+  const { data } = useData();
+  const [text, setText] = useState('');
+  const [pictures, setPictures] = useState<Picture[]>([]);
+  const [note, setNote] = useState('');
+  const [mic, setMic] = useState<{ stop: () => void } | null>(null);
+  const [editing, setEditing] = useState<Card | null>(null);
+  const root = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null);
+  const hearing = useRef<object | null>(null);
+
+  const hush = () => {
+    hearing.current = null;
+    setMic(null);
+    mic?.stop();
+  };
+  useEffect(() => {
+    if (open) field.current?.focus();
+    else if (mic) hush();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  useEffect(() => () => mic?.stop(), [mic]);
+  // New words and cards stay in view.
+  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [a.items.length, a.live, a.problem, pictures.length, open]);
+  // A phone's keyboard covers the bottom of a full-screen window: the window takes what is left above it.
+  useEffect(() => {
+    const v = window.visualViewport, el = root.current;
+    if (!open || !v || !el) return;
+    const fit = () => { el.style.setProperty('--vh', `${v.height}px`); el.style.setProperty('--vt', `${v.offsetTop}px`); };
+    fit();
+    v.addEventListener('resize', fit);
+    v.addEventListener('scroll', fit);
+    return () => { v.removeEventListener('resize', fit); v.removeEventListener('scroll', fit); };
+  }, [open]);
+
+  async function take(files: File[]) {
+    setNote('');
+    const room = MOST - pictures.length;
+    if (files.length > room) setNote('Up to 4 pictures in one message.');
+    for (const f of files.slice(0, room)) {
+      try {
+        const p = await readPicture(f);
+        setPictures((old) => (old.length < MOST ? [...old, p] : old));
+      } catch (e) {
+        setNote(e instanceof Error ? e.message : String(e));
+      }
+    }
+  }
+
+  function speak() {
+    if (mic) return hush();
+    const mine = {}, before = text.trim();
+    hearing.current = mine;
+    setNote('');
+    // Words that come after the message was sent belong to nothing.
+    const heard = listen({
+      onText: (t) => { if (hearing.current === mine) setText([before, t.trim()].filter(Boolean).join(' ')); },
+      onEnd: (problem) => {
+        if (hearing.current !== mine) return;
+        hearing.current = null;
+        setMic(null);
+        if (problem) setNote(problem);
+        field.current?.focus();
+      },
+    });
+    if (hearing.current === mine) setMic(heard);
+  }
+
+  function submit() {
+    if (a.busy || (!text.trim() && !pictures.length)) return;
+    hush();
+    a.say(text, pictures);
+    setText('');
+    setPictures([]);
+    setNote('');
+  }
+
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') onClose();
+    // On a phone there is no Shift+Enter, so Enter makes the new line and the button sends.
+    if (e.key === 'Enter' && e.target === field.current && !e.shiftKey && !e.nativeEvent.isComposing && !window.matchMedia('(pointer: coarse)').matches) {
+      e.preventDefault();
+      submit();
+    }
+  };
+  const onPaste = (e: ClipboardEvent) => {
+    // File transfer and the batch helper take whatever is pasted anywhere on their pages: not what is pasted here.
+    e.stopPropagation();
+    const files = pastedFiles(e.clipboardData).filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
+    e.preventDefault();
+    void take(files);
+  };
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    void take([...e.dataTransfer.files]);
+  };
+
+  const edit = (card: Card) => {
+    const why = staleReason(card, data);
+    if (why) a.refuse(card, why);
+    else setEditing(card);
+  };
+  const act = editing?.action;
+  const empty = !a.items.length && !a.busy;
+
+  return (
+    <>
+      <div className="achat" id="assistant" ref={root} role="dialog" aria-label="Assistant" hidden={!open} onKeyDown={onKey} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
+        <header>
+          <h2>Assistant</h2>
+          {!empty && <button className="lnk" type="button" onClick={() => { hush(); a.fresh(); setNote(''); field.current?.focus(); }}>New chat</button>}
+          <button className="ib" type="button" aria-label="Close" onClick={onClose}><Icon name="del" size={20} /></button>
+        </header>
+        <div className="alog" ref={log} role="log" aria-label="Conversation">
+          {empty && (
+            <div className="aempty">
+              <p>Ask about deals, balances and the computer, or say what to add. Nothing is saved until you press the button on a card.</p>
+              {EXAMPLES.map((x) => <button key={x} className="btn sm" type="button" onClick={() => { setText(x); field.current?.focus(); }}>{x}</button>)}
+            </div>
+          )}
+          {a.items.map((i, n) => {
+            if (i.kind === 'card') return <CardView key={n} card={i.card} onPress={() => void a.press(i.card)} onEdit={i.card.action.op === 'delete' ? undefined : () => edit(i.card)} />;
+            if (i.kind === 'assistant') return <p key={n} className="asays">{i.text}</p>;
+            return (
+              <div key={n} className="you">
+                {i.thumbs.length > 0 && <div className="athumbs">{i.thumbs.map((src, k) => <img key={k} src={src} alt={`Picture ${k + 1}`} />)}</div>}
+                {i.text && <p>{i.text}</p>}
+              </div>
+            );
+          })}
+          {a.live && <p className="asays">{a.live}</p>}
+          {a.busy && !a.live && <p className="adoing">{a.doing}</p>}
+          {a.problem && (
+            <p className="aproblem">
+              {a.problem.text}
+              {a.problem.way === 'retry' && <button className="lnk" type="button" onClick={a.retry}>Try again</button>}
+              {a.problem.way === 'reload' && <button className="lnk" type="button" onClick={() => location.reload()}>Reload</button>}
+            </p>
+          )}
+          {a.long && !a.busy && <p className="hint">This chat is getting long. A new one is faster and cheaper.</p>}
+        </div>
+        <div className="asay">
+          {pictures.length > 0 && (
+            <div className="athumbs">
+              {pictures.map((p, k) => (
+                <button key={k} type="button" aria-label={`Take off picture ${k + 1}`} title="Take off" onClick={() => setPictures(pictures.filter((x) => x !== p))}><img src={p.thumb} alt="" /><Icon name="del" size={16} /></button>
+              ))}
+            </div>
+          )}
+          <p className="err" role="alert">{note}</p>
+          <textarea ref={field} aria-label="Message" rows={1} placeholder="Ask or paste a screenshot" value={text} onChange={(e) => { if (mic) hush(); setText(e.target.value); }} />
+          <div className="abtns">
+            <button className="ib" type="button" aria-label="Attach a picture" title="Attach a picture" onClick={() => file.current?.click()}><Icon name="clip" size={20} /></button>
+            <input ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => { void take([...(e.target.files ?? [])]); e.target.value = ''; }} />
+            {canListen() && (
+              <button className={mic ? 'ib on' : 'ib'} type="button" aria-label={mic ? 'Stop listening' : 'Speak Ukrainian'} title={mic ? 'Stop listening' : 'Speak Ukrainian'} aria-pressed={!!mic} onClick={speak}><Icon name="mic" size={20} /></button>
+            )}
+            {a.busy
+              ? <button className="ib go" type="button" aria-label="Stop" title="Stop" onClick={a.stop}><Icon name="stop" size={20} /></button>
+              : <button className="ib go" type="button" aria-label="Send" title="Send" onClick={submit}><Icon name="send" size={20} /></button>}
+          </div>
+        </div>
+      </div>
+      {/* The forms stand outside the window: what is pressed or pasted in them is not the chat's. */}
+      {editing && act?.type === 'deal' && act.op !== 'delete' && (
+        <DealDialog
+          open deal={act.deal} draft={act.draft} onClose={() => setEditing(null)}
+          onSaved={(d) => a.formSaved(editing, { ...act, draft: { bot_id: d.bot_id, platform: d.platform, date: kyivDateOf(d.occurred_at), gold: d.gold_qty, amount: d.amount_eur } })}
+        />
+      )}
+      {editing && act?.type === 'booking' && act.op !== 'delete' && (
+        <BookingDialog
+          draft={bookingDraft(editing)} onClose={() => setEditing(null)}
+          onSaved={(b) => a.formSaved(editing, { ...act, draft: { dates: b.map((x) => kyivDateOf(x.starts_at)).sort(), from: kyivMinutes(b[0].starts_at), len: minutes(b[0]) } })}
+        />
+      )}
+    </>
+  );
+}

@@ -36,6 +36,7 @@ const overview: Tool = (_input, env) => {
     on_platforms_eur: { ...Object.fromEntries(PLATFORMS.map((p) => [p.name, t.by[p.id]])), total: t.balance },
     ...(inProgress.length && { in_progress_not_counted_eur: sumEur(inProgress, (d) => d.amount_eur) }),
     share_now_eur: Object.fromEntries(people.map((p) => [p.display_name, myShareNow(data, p.id, today)])),
+    share_now_is: 'the percentage of the total after the shared costs waiting to be returned are taken off, plus the shared costs this partner paid. Not a plain percentage of the total.',
     returned_by_the_next_payout: waitingShared(data.expenses, today).map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), amount_eur: x.amount_eur })),
     other_spending_to_return: data.expenses.filter((x) => !isShared(x.kind) && leftEur(x) > 0)
       .map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), left_eur: leftEur(x) })),

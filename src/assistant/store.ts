@@ -1,11 +1,12 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import type { Card } from './types';
+import type { Card, CardState } from './types';
 
 /** What the chat shows, in order. */
 export type Item =
   | { kind: 'user'; text: string; thumbs: string[] }
   | { kind: 'assistant'; text: string }
-  | { kind: 'card'; card: Card };
+  /** told: the state Claude last heard of. */
+  | { kind: 'card'; card: Card; told?: CardState };
 
 export interface Chat {
   /** The assistant it began with: another model, prompt or tools can't go on with it. */
