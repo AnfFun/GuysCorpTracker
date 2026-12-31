@@ -51,6 +51,20 @@ async function stranger(token: string, env: Env, get: typeof fetch): Promise<Res
   }
 }
 
+/** What Claude is asked, the same for everyone but for the conversation. The trial (src/assistant/trial) asks the same. */
+export const requestOf = (messages: Anthropic.Beta.BetaMessageParam[]): Parameters<Anthropic['beta']['messages']['stream']>[0] => ({
+  model: MODEL,
+  max_tokens: 16000,
+  output_config: { effort: 'medium' },
+  system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+  tools: TOOLS,
+  cache_control: { type: 'ephemeral' },
+  // A false alarm of the safety filter is answered by another model instead of stopping the chat.
+  betas: ['server-side-fallback-2026-07-01'],
+  fallbacks: 'default',
+  messages,
+});
+
 export async function handle(req: Request, env: Env, deps: { fetch?: typeof fetch; client?: Anthropic } = {}): Promise<Response> {
   if (new URL(req.url).pathname !== '/api/assistant') return new Response('Not found', { status: 404 });
   if (req.method !== 'GET' && req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, POST' } });
@@ -77,18 +91,7 @@ export async function handle(req: Request, env: Env, deps: { fetch?: typeof fetc
 
   try {
     const client = deps.client ?? new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-    const stream = client.beta.messages.stream({
-      model: MODEL,
-      max_tokens: 16000,
-      output_config: { effort: 'medium' },
-      system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-      tools: TOOLS,
-      cache_control: { type: 'ephemeral' },
-      // A false alarm of the safety filter is answered by another model instead of stopping the chat.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      messages: body.messages,
-    });
+    const stream = client.beta.messages.stream(requestOf(body.messages));
     // Waits for Claude to accept the request, so that a refusal is still a status and not a broken stream.
     await stream.withResponse();
     return new Response(stream.toReadableStream(), { headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store' } });

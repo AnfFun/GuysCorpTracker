@@ -31,6 +31,8 @@ A private ledger for exactly this operation: gold in WoW units (g/s/c) on one si
 - Each partner can set his own tax %; empty or 0 means no tax. The site shows what he keeps after tax (Влад, 15.12.2026).
 - Payouts (Влад, 15.12.2026): Влад withdraws from each platform in batches and forwards each partner his part; partners do not request withdrawals (crypto or method-specific requests would cost extra G2G fees and slow processing). Влад records a payout batch: what each partner received, what he kept, and the G2G payout fee, which is booked as a shared cost. Balances drop by the amounts paid. Notifications stay on the site only.
 
+- Assistant (Макс, 31.12.2026): a pulsing circle with a pirate on every page opens a chat, by text, screenshot or Ukrainian voice. It answers questions about the site's data and prepares deals and computer bookings as cards; nothing is saved until a partner presses the button on a card. Expenses, payouts, bots, shares and the profile follow later. It has no access to Automatisation or passwords. Its character is a passive-aggressive pirate capitalist, only in the words of the chat: cards, buttons and errors stay plain. It runs on Макс's monthly Claude API credits.
+
 ## Capabilities and Constraints
 
 - Current stage: a clickable front-end prototype with test data, no backend, no persistence; a single self-contained HTML page published as a claude.ai artifact.
@@ -54,5 +56,5 @@ A private ledger for exactly this operation: gold in WoW units (g/s/c) on one si
 
 1. Your own money first: balance and what you can withdraw are never more than a glance away.
 2. Show the arithmetic: every euro figure can be traced back through fees and shares.
-3. Same tool for all three: no hidden admin paths in the prototype.
+3. Same tool for all three: no hidden admin paths in the prototype. The assistant can do only what the person asking could do on the page.
 4. Gold speaks WoW: amounts read as g/s/c, not as decimals.

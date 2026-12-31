@@ -145,7 +145,7 @@ test('what was pressed, or not, reaches the next message once', async () => {
   await open();
   await say('угода');
   await log().findByText('Ось.');
-  expect(lastText()).toContain('Writing: Max, not the owner\nPage: /deals');
+  expect(lastText()).toContain('Writing: Max, not the owner\nPage: /deals\nActive bots: EU-PVP-Alliance, EU-PVE-Alliance');
   expect(lastText()).not.toContain('Cards:');
   await say('привіт');
   await log().findByText('Далі.');

@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { usePower } from '../data/PowerProvider';
 import type { AllData } from '../data/api';
+import { whereN } from '../lib/format';
 import { useToast } from '../shell/Toast';
 import { cardText, saveCard } from './cards';
 import type { Picture } from './images';
@@ -152,7 +153,7 @@ export function useAssistant(version: string) {
       messages: [...chat.current.messages, {
         role: 'user',
         content: [
-          { type: 'text', text: contextLine({ now: Date.now(), me: w.me, page: w.page, events }) },
+          { type: 'text', text: contextLine({ now: Date.now(), me: w.me, page: w.page, bots: w.data.bots.filter((b) => !b.archived_at).map((b) => whereN(b.name)), events }) },
           ...pictures.map((p) => p.block),
           ...(text.trim() ? [{ type: 'text' as const, text: text.trim() }] : []),
         ],

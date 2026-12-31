@@ -2,7 +2,7 @@
 
 Приватний сайт для трьох партнерів: дві лінії, WoWForever (Dashboard, Deals і Computer, графік спільного компа) і Automatisation (AH batch helper, Scripts, File transfer), та особистий профіль. Wallet буде наступним етапом.
 
-- Фронтенд: статичний SPA на Vite, React і TypeScript. На хостингу немає серверного коду.
+- Фронтенд: статичний SPA на Vite, React і TypeScript. Єдиний серверний код це `worker/`, для асистента.
 - Бекенд: Supabase (Postgres, Auth, Row Level Security).
 - Дизайн: `DESIGN.md`, прототип для порівняння лежить у `prototype/index.html`.
 - Специфікація: `docs/superpowers/specs/2026-12-16-wowforever-farm-site-design.md`.
@@ -48,6 +48,29 @@
 - Таблиця `pc_bookings`: один рядок це одна бронь. Накладки забороняє сама база, кожен змінює лише свої. Таблицю створює міграція `20261228182157_pc_bookings.sql`. Застосуй її до того, як викладати сайт.
 - Відключення світла беруться з двох відкритих джерел, які читають графік Волиньобленерго (`src/data/power.ts`), кожні 5 хвилин. Черга записана там само в `QUEUE`: перевіряй її щороку після 1 жовтня. Адресу компа в код не пиши, репозиторій публічний.
 - Боти, за якими записують угоди, додаються й архівуються в Settings.
+
+## Асистент
+
+Коло справа знизу на кожній сторінці (`src/assistant`, `worker`). Відповідає на питання про угоди, витрати, виплати, баланс і графік компа та готує картки угод і броней. Записує дію лише людина, кнопкою на картці. Скрипти, батчі, файли й паролі йому недоступні.
+
+- Приймає текст, скріншоти (вставити, перетягнути, вибрати) і голос українською. Голос розпізнає сам браузер; у Firefox на Android кнопки мікрофона немає.
+- `worker/index.ts` перевіряє, що пише партнер, додає ключ API і передає відповідь Claude (Sonnet 5.6). Інструменти виконує браузер, з правами того, хто увійшов.
+- Інструкція й характер: `worker/prompt.ts`. Перелік інструментів: `worker/tools.ts`, їхній код: `src/assistant/read.ts` і `propose.ts`. Зміна будь-якого з них починає в усіх новий чат.
+- Числа рахує код сайту (`src/lib/figures.ts`, `money.ts`), модель їх лише переказує.
+- Розмова лежить у браузері (IndexedDB), зникає після New chat, виходу або 12 годин тиші.
+- Без секретів на Worker або на хостингу без Worker (Vercel) кола просто немає.
+
+Локально: скопіюй `.dev.vars.example` у `.dev.vars`, встав ключ і дані локального Supabase, один раз збери сайт (`npm run build`) і запусти поряд із `npm run dev`:
+
+```bash
+npm run dev:api
+```
+
+Прогін на справжній моделі, близько 30 запитів, витрачає кредити API. Відповіді записує в `.superpowers/assistant-trial/last-run.md`, скріншоти бере з `.superpowers/assistant-trial/shots` (у гіт вони не потрапляють):
+
+```bash
+npm run test:trial
+```
 
 ## Запуск локально
 
@@ -125,6 +148,8 @@ npm run build
 - Build command: `npm run build`. Deploy command: `npx wrangler deploy`.
 - Змінні збірки `VITE_SUPABASE_URL` і `VITE_SUPABASE_ANON_KEY` задані в Worker → Settings → Build → Variables.
 - `wrangler.jsonc` віддає теку `dist` і на будь-який шлях (наприклад, `/deals`) повертає `index.html`, тож прямі посилання працюють.
+
+Асистенту потрібні ще три секрети самого Worker (Settings → Variables and Secrets, тип Secret): `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`. Останні два ті самі, що й змінні збірки. Ключ створюється в Claude Console, у workspace з місячним лімітом. Доки секретів немає, асистента на сайті не видно.
 
 Для Vercel є `vercel.json`: Build command `npm run build`, Output directory `dist`, ті самі дві змінні.
 

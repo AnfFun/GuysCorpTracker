@@ -79,13 +79,13 @@ test('the history that was given is not changed', async () => {
 });
 
 test('each message says when it was written, by whom, from where, and what happened to the cards', () => {
-  expect(contextLine({ now: NOW, me: max, page: '/deals', events: ['c1 saved', 'c2 not pressed'] }))
-    .toBe('<context>\nNow: Thursday 2026-12-31 18:10, Kyiv\nWriting: Max, not the owner\nPage: /deals\nCards: c1 saved; c2 not pressed\n</context>');
-  expect(contextLine({ now: NOW, me: vlad, page: '/computer', events: [] })).toBe('<context>\nNow: Thursday 2026-12-31 18:10, Kyiv\nWriting: Vlad, the owner\nPage: /computer\n</context>');
+  expect(contextLine({ now: NOW, me: max, page: '/deals', bots: ['EU-PVP-Alliance', 'EU-PVE-Alliance'], events: ['c1 saved', 'c2 not pressed'] }))
+    .toBe('<context>\nNow: Thursday 2026-12-31 18:10, Kyiv\nWriting: Max, not the owner\nPage: /deals\nActive bots: EU-PVP-Alliance, EU-PVE-Alliance\nCards: c1 saved; c2 not pressed\n</context>');
+  expect(contextLine({ now: NOW, me: vlad, page: '/computer', bots: [], events: [] })).toBe('<context>\nNow: Thursday 2026-12-31 18:10, Kyiv\nWriting: Vlad, the owner\nPage: /computer\nActive bots: none\n</context>');
 });
 
 test('the date is of the moment of writing, also in a chat left open past midnight', () => {
-  const at = (iso: string) => contextLine({ now: Date.parse(iso), me: max, page: '/', events: [] });
+  const at = (iso: string) => contextLine({ now: Date.parse(iso), me: max, page: '/', bots: [], events: [] });
   expect(at('2026-12-31T21:59:00Z')).toContain('Thursday 2026-12-31 23:59');
   expect(at('2026-12-31T22:01:00Z')).toContain('Friday 2027-01-01 00:01');
 });

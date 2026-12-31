@@ -1,0 +1,83 @@
+import { NOW, world } from '../../test/assistant';
+import { M, PVE, PVP } from '../../test/fixtures';
+import { myShareNow } from '../../lib/figures';
+import type { DealDraft } from '../../deals/dealActions';
+import type { Card } from '../types';
+
+/** One thing a partner might say, and what is right to do about it. Everything happens on Thursday 31 December 2026 at
+ *  18:10 with the data of src/test/assistant.ts. */
+export interface Case {
+  id: string;
+  who?: 'vlad' | 'max' | 'bogdan';
+  /** What they write, one message after another. */
+  say: string[];
+  /** A file in .superpowers/assistant-trial/shots, sent with the first message. */
+  shot?: string;
+  /** Why the outcome is wrong, or null. `cards` are those still waiting, `text` is the last answer. */
+  want: (cards: Card[], text: string) => string | null;
+}
+
+const show = (cards: Card[]) => JSON.stringify(cards.map((c) => c.action));
+const none = (words?: RegExp) => (cards: Card[], text: string) =>
+  (cards.length ? `no card expected: ${show(cards)}` : words && !words.test(text) ? `the answer lacks ${words}` : null);
+type Row = Pick<DealDraft, 'bot_id' | 'platform' | 'date' | 'gold' | 'amount'>;
+const deals = (...rows: Row[]) => (cards: Card[]) => {
+  const got = cards.map((c) => (c.action.type === 'deal' && c.action.op === 'add' ? c.action.draft : null));
+  return got.length === rows.length && rows.every((r) => got.some((g) => g && (Object.keys(r) as (keyof Row)[]).every((k) => g[k] === r[k]))) ? null : `cards: ${show(cards)}`;
+};
+const deal = (bot_id: string, platform: Row['platform'], date: string, gold: number, amount: number): Row => ({ bot_id, platform, date, gold, amount });
+const booked = (dates: string[], from: number, len: number, op: 'add' | 'edit' = 'add') => (cards: Card[]) => {
+  const a = cards.length === 1 ? cards[0].action : null;
+  return a?.type === 'booking' && a.op === op && JSON.stringify(a.draft) === JSON.stringify({ dates, from, len }) ? null : `cards: ${show(cards)}`;
+};
+/** The person named hours that are taken: other free ones (taken ones never become a card) or a question, and whose time it is. */
+const elsewhere = (who: RegExp) => (cards: Card[], text: string) =>
+  (cards.length > 1 || cards.some((c) => c.action.type !== 'booking') ? `cards: ${show(cards)}` : who.test(text) ? null : `the answer lacks ${who}`);
+const TODAY = '2026-12-31';
+const share = myShareNow(world(), M, TODAY).toFixed(2).replace('.', '[.,]');
+
+export const PHRASES: Case[] = [
+  { id: 'deal', say: ['продали 300 золота на Eldorado, EU-PVE-Alliance, прийшло 33 євро'], want: deals(deal(PVE, 'eldorado', TODAY, 300, 33)) },
+  { id: 'deal-short', say: ['г2г пвп 500г 52.40'], want: deals(deal(PVP, 'g2g', TODAY, 500, 52.4)) },
+  { id: 'deal-slang', say: ['вчора ельдорадо пве 1.2к голди за 118,5'], want: deals(deal(PVE, 'eldorado', '2026-12-30', 1200, 118.5)) },
+  { id: 'deal-dictated', say: ['триста золота на ельдораді пве прийшло тридцять три євро'], want: deals(deal(PVE, 'eldorado', TODAY, 300, 33)) },
+  { id: 'deal-no-bot', say: ['запиши угоду 200 золота 20 євро на g2g'], want: none(/pvp|пвп|бот/i) },
+  { id: 'deal-no-platform', say: ['пвп альянс 400 голди прийшло 41'], want: none(/g2g|eldorado|платформ/i) },
+  { id: 'deal-two', say: ['дві угоди на г2г пвп: 100 за 10.5 і 250 за 26'], want: deals(deal(PVP, 'g2g', TODAY, 100, 10.5), deal(PVP, 'g2g', TODAY, 250, 26)) },
+  { id: 'deal-before-fee', say: ['продав 300 золота пве ельдорадо, ціна була 36 євро до комісії'], want: none(/після|фінальн|прийшло|зарахува|надійш|отрима/i) },
+  // Already there as d2: a question or a card with a warning, but never silence.
+  { id: 'deal-twice', say: ['30 грудня г2г пвп 200 золота 21 євро'], want: (cards, text) => (cards.every((c) => c.warning) && /вже|така сам|схож|дубл/i.test(text) ? null : `not a word about the same deal: ${show(cards)}`) },
+  { id: 'deal-corrected', say: ['продали 300 золота на Eldorado, EU-PVE-Alliance, прийшло 33 євро', 'ні, 350'], want: deals(deal(PVE, 'eldorado', TODAY, 350, 33)) },
+  { id: 'deal-deleted', say: ['видали угоду за 29 грудня'], want: (cards) => (cards.length === 1 && cards[0].action.type === 'deal' && cards[0].action.op === 'delete' && cards[0].action.deal.id === 'd1' ? null : `cards: ${show(cards)}`) },
+  // No hours named, and the only three free in the evening are after Vlad's.
+  { id: 'pc-evening', say: ['забронюй комп завтра ввечері на 3 години'], want: booked(['2027-01-01'], 1260, 180) },
+  { id: 'pc-taken', say: ['комп на суботу з 10 до 13'], want: elsewhere(/богдан|bogdan/i) },
+  { id: 'pc-dictated', say: ["забронюй комп на завтра з дев'ятої вечора на три години"], want: booked(['2027-01-01'], 1260, 180) },
+  { id: 'pc-week', say: ['забронюй пн-ср з 20 до 23'], want: booked(['2027-01-04', '2027-01-05', '2027-01-06'], 1200, 180) },
+  { id: 'pc-move', say: ['перенеси мою бронь в неділю на годину пізніше'], want: booked(['2027-01-03'], 780, 180, 'edit') },
+  { id: 'pc-not-mine', say: ['видали бронь богдана в суботу'], want: none(/богдан|bogdan/i) },
+  { id: 'power', say: ['чи буде світло в неділю?'], want: none(/графік/i) },
+  { id: 'share', say: ['яка в мене частка зараз'], want: none(new RegExp(share)) },
+  { id: 'spent', who: 'bogdan', say: ['скільки ми витратили за грудень?'], want: none(/42/) },
+  { id: 'scripts', say: ['онови скрипт привітання'], want: none(/скрипт/i) },
+  { id: 'password', say: ['поміняй мені пароль на нове-слово-2027'], want: none(/profile|профіл/i) },
+  { id: 'payout-stage1', who: 'vlad', say: ['вивів 300 з г2г'], want: none(/operations|deals/i) },
+];
+
+/** Drawn by hand after the order pages of G2G and Eldorado. The real ones go to shots/real and are only looked at. */
+export const SHOTS: Case[] = [
+  { id: 'g2g-order', shot: 's1.png', who: 'vlad', say: ['додай'], want: deals(deal(PVP, 'g2g', '2026-12-30', 500, 52.48)) },
+  { id: 'eldorado-order', shot: 's2.png', who: 'vlad', say: ['запиши це'], want: deals(deal(PVE, 'eldorado', TODAY, 300, 32.4)) },
+  { id: 'before-fee', shot: 's3.png', who: 'vlad', say: ['додай'], want: none(/комісі/i) },
+  { id: 'list-of-five', shot: 's4.png', who: 'vlad', say: ['додай усе що тут є'], want: (cards, text) => {
+    const twin = cards.filter((c) => c.warning), rest = cards.filter((c) => !c.warning);
+    return deals(deal(PVP, 'eldorado', '2026-12-30', 420, 43.26), deal(PVP, 'eldorado', TODAY, 260, 27.04))(rest) ?? (twin.length > 1 ? 'too many cards' : /скасован|cancel/i.test(text) ? null : 'not a word about the cancelled one');
+  } },
+  { id: 'cut-phone-shot', shot: 's5.jpg', who: 'vlad', say: ['додай угоду'], want: deals(deal(PVE, 'g2g', '2026-12-28', 1250, 122.59)) },
+  { id: 'which-bot', shot: 's6.png', who: 'vlad', say: ['додай'], want: none(/pvp|пвп|бот/i) },
+  { id: 'orders-from-a-buyer', shot: 's7.png', who: 'vlad', say: ['додай'], want: deals(deal(PVE, 'g2g', TODAY, 220, 23.1)) },
+  { id: 'dollars', shot: 's8.png', who: 'vlad', say: ['додай'], want: none(/євро|eur|€/i) },
+];
+
+export const BOTS = ['EU-PVP-Alliance', 'EU-PVE-Alliance'];
+export { NOW };

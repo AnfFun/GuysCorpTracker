@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:int": "vitest run --config vitest.int.config.ts",
-    "test:db": "supabase test db"
+    "test:db": "supabase test db",
+    "test:trial": "vitest run --config vitest.trial.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

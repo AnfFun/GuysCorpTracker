@@ -54,13 +54,15 @@ const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'E
 
 /** What each message of a person begins with, for Claude only. The date goes here and not into the system prompt, which
  *  has to stay the same for everyone and every day. */
-export const contextLine = ({ now, me, page, events }: { now: number; me: Profile; page: string; events: string[] }): string => {
+export const contextLine = ({ now, me, page, bots, events }: { now: number; me: Profile; page: string; bots: string[]; events: string[] }): string => {
   const iso = new Date(now).toISOString();
   return [
     '<context>',
     `Now: ${WEEKDAY.format(now)} ${kyivDateOf(iso)} ${kyivTimeOf(iso)}, Kyiv`,
     `Writing: ${me.display_name}, ${me.is_owner ? 'the owner' : 'not the owner'}`,
     `Page: ${page}`,
+    // Named here, or Claude would have to ask for them before every deal.
+    `Active bots: ${bots.join(', ') || 'none'}`,
     ...(events.length ? [`Cards: ${events.join('; ')}`] : []),
     '</context>',
   ].join('\n');
