@@ -88,7 +88,7 @@ export function NetDiagram({ pulse }: { pulse: number }) {
           const x = Math.round((i + 0.5) * colB), v = Math.max(yb, ym - Math.abs(x - xg));
           return (
             <g key={b.id}>
-              <path className="bl" stroke={b.color} d={`M${x} ${yb}V${v}L${xg} ${ym}V${yg}`} />
+              <path className="bl" pathLength={1} stroke={b.color} d={`M${x} ${yb}V${v}L${xg} ${ym}V${yg}`} />
               <circle className="bdot" cx={x} cy={yb} r="7" fill="var(--ink)" stroke="var(--bg)" strokeWidth="3" />
               {/* Name and amount above the dot, so the line running down from it crosses no text. */}
               <text className="nm" x={x} y={yb - 34} textAnchor="middle">{shortN(b.name).split(' ').pop()}</text>
@@ -101,7 +101,7 @@ export function NetDiagram({ pulse }: { pulse: number }) {
           const d = dx ? `M${xg} ${yg}V${yd}L${x} ${yd + run}L${x} ${yp}` : `M${xg} ${yg}L${x} ${yp}`;
           return (
             <g key={p.id} className={'tg' + (q.on ? ' hot' : '')} data-p={p.id} tabIndex={0} role="button" aria-label={q.label} {...hoverable(p.id)}>
-              <path className={'br' + (q.own ? ' own' : '') + (q.on ? ' hot' : '')} d={d} />
+              <path pathLength={1} className={'br' + (q.own ? ' own' : '') + (q.on ? ' hot' : '')} d={d} />
               <circle className="tdot" cx={x} cy={yp} {...dot(q.own)} />
               <text className="nm" x={x} y={yp + 30} textAnchor="middle">{p.display_name}<tspan className="mt" dx="5">{q.pct}%</tspan></text>
               <text className="am" x={x} y={yp + 49} textAnchor="middle">{eur(q.amt)}</text>
@@ -131,20 +131,20 @@ export function NetDiagram({ pulse }: { pulse: number }) {
           const y = Math.round(yc + (i - (bots.length - 1) / 2) * gB), dy = Math.abs(y - yc);
           return (
             <g key={b.id}>
-              <path className="bl" stroke={b.color} d={`M${xb + 8} ${y}H${xm - dy}L${xm} ${yc}`} />
+              <path className="bl" pathLength={1} stroke={b.color} d={`M${xb + 8} ${y}H${xm - dy}L${xm} ${yc}`} />
               <circle className="bdot" cx={xb + 8} cy={y} r="7" fill="var(--ink)" stroke="var(--bg)" strokeWidth="3" />
               <text className="nm" x={xb} y={y - 16}>{shortN(b.name)}</text>
               <text className="mt" x={xb} y={y + 26}>{eur(botSum(b.id))} received</text>
             </g>
           );
         })}
-        <path className="bl" stroke="var(--redl)" d={`M${xm} ${yc}H${xg}`} />
+        <path className="bl" pathLength={1} stroke="var(--redl)" d={`M${xm} ${yc}H${xg}`} />
         {people.map((p, j) => {
           const y = Math.round(yc + (j - 1) * gT), dy = Math.abs(y - yc), x1 = xg + 28, run = Math.min(dy, xt - x1 - 12), q = partner(p);
           const d = dy ? `M${xg} ${yc}H${x1}L${x1 + run} ${y}H${xt}` : `M${xg} ${yc}H${xt}`;
           return (
             <g key={p.id} className={'tg' + (q.on ? ' hot' : '')} data-p={p.id} tabIndex={0} role="button" aria-label={q.label} {...hoverable(p.id)}>
-              <path className={'br' + (q.own ? ' own' : '') + (q.on ? ' hot' : '')} d={d} />
+              <path pathLength={1} className={'br' + (q.own ? ' own' : '') + (q.on ? ' hot' : '')} d={d} />
               <circle className="tdot" cx={xt} cy={y} {...dot(q.own)} />
               <text className="nm" x={xt + 18} y={y - 3}>{p.display_name}<tspan className="mt" dx="6">{q.pct}%</tspan></text>
               <text className="am" x={xt + 18} y={y + 16}>{eur(q.amt)}</text>

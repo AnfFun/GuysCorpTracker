@@ -8,6 +8,7 @@ import type { AllData } from '../data/api';
 import { ToastProvider } from '../shell/Toast';
 import { NOW, deal, world } from '../test/assistant';
 import { M, PVE, max } from '../test/fixtures';
+import { moving } from '../test/motion';
 import { Assistant } from './Assistant';
 import { dropChat } from './store';
 import { AssistantError } from './transport';
@@ -567,4 +568,65 @@ test('a row that is no record leads nowhere', async () => {
   await open();
   await say('баланс?');
   expect(within(await region('Balance')).queryByRole('link')).not.toBeInTheDocument();
+});
+
+test('the circle rocks while an answer is on its way', async () => {
+  let done!: (m: object) => void;
+  script = [() => new Promise<object>((r) => { done = r; })];
+  await open();
+  const circle = screen.getByRole('button', { name: 'Assistant' });
+  expect(circle).not.toHaveClass('thinking');
+  await say('привіт');
+  await waitFor(() => expect(circle).toHaveClass('thinking'));
+  await act(async () => done({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Йо-хо.' }], usage: { input_tokens: 1, output_tokens: 1 } }));
+  expect(circle).not.toHaveClass('thinking');
+});
+
+test('words appear one by one while they come, and the text stays the same text', async () => {
+  moving();
+  let go!: () => void;
+  const text = 'Дві угоди.\n\nНегусто, капітане.';
+  script = [(_m: Param[], { onText }: Opts) => new Promise<object>((r) => {
+    onText('Дві уго'); onText('ди.\n\nНегусто, капітане.');
+    go = () => r({ stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 } });
+  })];
+  await open();
+  await say('скільки?');
+  const live = await waitFor(() => { const p = document.querySelector('.asays')!; expect(p.textContent).toBe(text); return p; });
+  expect([...live.querySelectorAll('span')].map((w) => w.textContent)).toEqual(['Дві', 'угоди.', 'Негусто,', 'капітане.']);
+  const word = live.querySelector('span');
+  await act(async () => go());
+  // The whole answer is here, but its last words are still coming: the same words, not new ones.
+  expect(document.querySelectorAll('.asays')).toHaveLength(1);
+  expect(document.querySelector('.asays span')).toBe(word);
+  // Said, it is plain text, or it would be said again each time the chat is opened.
+  await waitFor(() => expect(document.querySelector('.asays')!.innerHTML).toBe(text));
+  expect(document.querySelector('.asays')).toBe(live);
+});
+
+test('an old answer is not said again', async () => {
+  moving();
+  script = [says('Дві угоди.')];
+  const { unmount } = await open();
+  await say('скільки?');
+  await waitFor(() => expect(document.querySelector('.asays')?.innerHTML).toBe('Дві угоди.'));
+  unmount();
+  await open();
+  await waitFor(() => expect(document.querySelector('.asays')).toBeInTheDocument());
+  expect(document.querySelector('.asays span')).toBeNull();
+});
+
+test('a card saved just now draws its tick; one that was saved before does not', async () => {
+  const animate = moving();
+  script = [calls('propose_deal', NEW), says('Ось.')];
+  const { unmount } = await open();
+  await say('додай');
+  const ticks = () => animate.mock.contexts.filter((el) => (el as unknown as Element).matches('.astate path')).length;
+  await userEvent.click(within(await screen.findByRole('article', { name: 'New deal' })).getByRole('button', { name: 'Add deal' }));
+  await screen.findByText('Saved');
+  expect(ticks()).toBe(1);
+  unmount();
+  await open();
+  await screen.findByText('Saved');
+  expect(ticks()).toBe(1);
 });

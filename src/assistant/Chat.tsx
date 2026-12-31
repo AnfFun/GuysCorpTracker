@@ -6,8 +6,10 @@ import { kyivDateOf, kyivMinutes } from '../lib/dates';
 import { minutes } from '../lib/free';
 import { pastedFiles } from '../transfer/clipboard';
 import { Icon } from '../ui/Icon';
+import { calm, rise, riseEach, send } from '../ui/motion';
 import { CardView } from './CardView';
 import { TableDialog, TableView } from './TableView';
+import { Words } from './Words';
 import { staleReason } from './cards';
 import { readPicture, type Picture } from './images';
 import type { Card, Table } from './types';
@@ -25,7 +27,7 @@ const bookingDraft = (card: Card): Draft | null => {
 };
 
 /** `onLeave` closes it because a page is to be looked at: the cursor goes there and not back to the circle. */
-export function Chat({ version, open, onClose, onLeave }: { version: string; open: boolean; onClose: () => void; onLeave: () => void }) {
+export function Chat({ version, open, onClose, onLeave, onBusy }: { version: string; open: boolean; onClose: () => void; onLeave: () => void; onBusy: (busy: boolean) => void }) {
   const a = useAssistant(version);
   const { data } = useData();
   const [text, setText] = useState('');
@@ -51,8 +53,16 @@ export function Chat({ version, open, onClose, onLeave }: { version: string; ope
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   useEffect(() => () => mic?.stop(), [mic]);
-  // New words and cards stay in view.
-  useEffect(() => { if (log.current) log.current.scrollTop = log.current.scrollHeight; }, [a.items.length, a.live, a.problem, pictures.length, open]);
+  useEffect(() => onBusy(a.busy), [a.busy, onBusy]);
+  // New words and cards stay in view: the log glides to them, but opens at its end.
+  const was = useRef(false);
+  useEffect(() => {
+    const el = log.current, glide = was.current && open && !calm();
+    was.current = open;
+    if (!el) return;
+    if (glide && el.scrollTo) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    else el.scrollTop = el.scrollHeight;
+  }, [a.items.length, a.live, a.problem, pictures.length, open]);
   // A phone's keyboard covers the bottom of a full-screen window: the window takes what is left above it.
   useEffect(() => {
     const v = window.visualViewport, el = root.current;
@@ -149,26 +159,26 @@ export function Chat({ version, open, onClose, onLeave }: { version: string; ope
         </header>
         <div className="alog" ref={log} role="log" aria-label="Conversation">
           {empty && (
-            <div className="aempty">
+            <div className="aempty" ref={riseEach}>
               <p>Ask about deals, balances and the computer, or say what to add. Nothing is saved until you press the button on a card.</p>
               {EXAMPLES.map((x) => <button key={x} className="btn sm" type="button" onClick={() => { setText(x); field.current?.focus(); }}>{x}</button>)}
             </div>
           )}
-          {a.items.map((i, n) => {
+          {/* What is being said stands where it will stay, so that it goes on as the same paragraph. */}
+          {[...a.items, ...(a.live.trim() ? [{ kind: 'live' as const, text: a.live.trimStart() }] : [])].map((i, n) => {
             if (i.kind === 'card') return <CardView key={n} card={i.card} onPress={() => void a.press(i.card)} onEdit={i.card.action.op === 'delete' ? undefined : () => edit(i.card)} />;
             if (i.kind === 'table') return <TableView key={n} table={i.table} onOpen={() => setLooking(i.table)} onGo={onLeave} />;
-            if (i.kind === 'assistant') return <p key={n} className="asays">{i.text}</p>;
+            if (i.kind === 'assistant' || i.kind === 'live') return <p key={n} className="asays"><Words text={i.text} live={i.kind === 'live'} /></p>;
             return (
-              <div key={n} className="you">
+              <div key={n} className="you" ref={send}>
                 {i.thumbs.length > 0 && <div className="athumbs">{i.thumbs.map((src, k) => <img key={k} src={src} alt={`Picture ${k + 1}`} />)}</div>}
                 {i.text && <p>{i.text}</p>}
               </div>
             );
           })}
-          {a.live && <p className="asays">{a.live}</p>}
-          {a.busy && !a.live && <p className="adoing">{a.doing}</p>}
+          {a.busy && !a.live && <p className="adoing" key={a.doing}>{a.doing}</p>}
           {a.problem && (
-            <p className="aproblem">
+            <p className="aproblem" ref={rise}>
               {a.problem.text}
               {a.problem.way === 'retry' && <button className="lnk" type="button" onClick={a.retry}>Try again</button>}
               {a.problem.way === 'reload' && <button className="lnk" type="button" onClick={() => location.reload()}>Reload</button>}
@@ -180,7 +190,7 @@ export function Chat({ version, open, onClose, onLeave }: { version: string; ope
           {pictures.length > 0 && (
             <div className="athumbs">
               {pictures.map((p, k) => (
-                <button key={k} type="button" aria-label={`Take off picture ${k + 1}`} title="Take off" onClick={() => setPictures(pictures.filter((x) => x !== p))}><img src={p.thumb} alt="" /><Icon name="del" size={16} /></button>
+                <button key={k} ref={rise} type="button" aria-label={`Take off picture ${k + 1}`} title="Take off" onClick={() => setPictures(pictures.filter((x) => x !== p))}><img src={p.thumb} alt="" /><Icon name="del" size={16} /></button>
               ))}
             </div>
           )}
@@ -194,8 +204,8 @@ export function Chat({ version, open, onClose, onLeave }: { version: string; ope
               <button className={mic ? 'ib on' : 'ib'} type="button" aria-label={mic ? 'Stop listening' : 'Speak Ukrainian'} title={mic ? 'Stop listening' : 'Speak Ukrainian'} aria-pressed={!!mic} onClick={speak}><Icon name="mic" size={20} /></button>
             )}
             {a.busy
-              ? <button className="ib go" type="button" aria-label="Stop" title="Stop" onClick={a.stop}><Icon name="stop" size={20} /></button>
-              : <button className="ib go" type="button" aria-label="Send" title="Send" onClick={submit}><Icon name="send" size={20} /></button>}
+              ? <button className="ib go" type="button" aria-label="Stop" title="Stop" onClick={a.stop}><Icon key="stop" name="stop" size={20} /></button>
+              : <button className="ib go" type="button" aria-label="Send" title="Send" onClick={submit}><Icon key="send" name="send" size={20} /></button>}
           </div>
         </div>
       </div>

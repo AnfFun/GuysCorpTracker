@@ -2,6 +2,7 @@ import { useId, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Dialog } from '../shell/Dialog';
 import { Icon } from '../ui/Icon';
+import { riseRows } from '../ui/motion';
 import type { Part, Table } from './types';
 
 /** How many rows the chat shows; the rest is behind the eye. */
@@ -46,7 +47,7 @@ const Figures = ({ table }: { table: Table }) => (table.figures.length > 0 ? (
 export function TableView({ table, onOpen, onGo }: { table: Table; onOpen: () => void; onGo: () => void }) {
   const title = useId(), [first] = table.parts;
   return (
-    <section className="atab" aria-labelledby={title}>
+    <section className="atab" aria-labelledby={title} ref={riseRows}>
       <header>
         <div><h3 id={title}>{table.title}</h3>{table.about && <p>{table.about}</p>}</div>
         <button className="ib" type="button" aria-label={`Look at it in full: ${table.title}`} title="Look at it in full" onClick={onOpen}><Icon name="eye" size={20} /></button>

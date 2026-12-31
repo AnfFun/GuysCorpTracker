@@ -285,6 +285,15 @@ The Каса and Угоди views draw the money's route as SVG: bot stations on
 ### Assistant
 A 60px circle in the bottom right corner of every page, above the phone's bar: a round picture in a 2px Bone Line ring, with a second ring that grows to 1.55 and fades over 2.4s. Bone, not scarlet: the assistant is nobody's route. The ring is still while the chat is open and with reduced motion. The chat is a 380px Panel Enamel window with the dialog radius over the circle, and the whole screen up to 640px; the toast stays above both. A card in it is an Enamel Black block with a 14px radius: a small muted caps title, label and value rows, one primary and one outline button. A saved card loses its buttons and says so; a replaced or undone one turns to a dashed frame and fades. A table in it is the same block: the title and what was looked for, an outlined eye button in the corner, figures in the condensed face, and the first five rows in three or four columns. The eye opens an 820px dialog with every row and column and the total. A row that is a record leads to it on the Deals page, with the dotted underline of other row links; the row it led to lights up in Strong Frame Line for a moment and keeps a Raised Panel ground.
 
+### Motion
+The site moves as a metro does (Макс, 31.12.2026: more modern, with transitions everywhere). All of it is in `src/styles/motion.css` and `src/ui/motion.ts`.
+- **What travels goes along a line.** The ring of the open station slides along the rail to the next one (460ms), the red mark along the phone's bar. A page comes from the side it lies on: up or down with the rail, left or right with the bar (360ms, 18px).
+- **Routes are drawn the way the money goes:** bots to total to partners on Deals, top to your share on the dashboard. This is the page's one authored moment.
+- **Arriving slows down, leaving is quicker.** `--out` is `cubic-bezier(.16,1,.3,1)`; dialogs and the chat take about 320ms to come and 160ms to go. Nothing bounces.
+- **Numbers roll only when they change** (600ms), never on arrival, and end on the exact figure.
+- **The assistant:** the window grows out of the circle, words come into focus, a small train runs between two stations while it thinks and the pirate rocks, a saved card draws its tick.
+- **Less motion:** `--move` is 0 and nothing travels, rolls or loops; things still fade.
+
 ### Route Strip and Station Line
 The fee arithmetic (sale, G2G fee, team, your share) is a vertical scarlet line with station dots, interchange rings for the transfer points and a scarlet dot on your row. Farm totals per bot sit on a horizontal scarlet line that turns vertical under 760px. Station cards show bags, auction and pending as a short line in the bot's ink.
 

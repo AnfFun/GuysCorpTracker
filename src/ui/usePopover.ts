@@ -23,6 +23,8 @@ export function usePopover<B extends HTMLElement = HTMLButtonElement>() {
     const top = below + h > window.innerHeight - EDGE && above >= EDGE ? above : below;
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
+    // It unrolls from the button: down from above it, or up.
+    el.style.setProperty('--from', top === above ? '1' : '-1');
   }, []);
 
   useLayoutEffect(() => {

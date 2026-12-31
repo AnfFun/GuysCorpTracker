@@ -8,11 +8,15 @@ import { PLATFORMS } from '../lib/platforms';
 import { SettingsDialog } from '../settings/SettingsDialog';
 import { Brand } from '../ui/Brand';
 import { Icon } from '../ui/Icon';
+import { useTravel } from '../ui/motion';
 
 const clockFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Kyiv' });
 
 /** The second line: tools that don't belong to one farm. It lives here, not in the `lines` table, whose lines hold bots. */
 const TOOLS = { name: 'Automatisation', ink: '#6f93a6', paths: ['/ah-batch', '/scripts', '/transfer'] };
+
+/** The pages in the order they stand on their lines. */
+const ORDER = ['/dashboard', '/deals', '/computer', ...TOOLS.paths, '/profile'];
 
 const RAIL = 'rail';
 /** Whether this browser keeps the rail folded into a strip of icons, so the page gets its width. */
@@ -47,6 +51,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const [scrolled, setScrolled] = useState(false);
   const who = useRef<HTMLDivElement>(null);
   const tools = TOOLS.paths.includes(loc.pathname);
+  // Which way this page lies from the last one: it comes from that side. The first one comes from nowhere.
+  const [trip, setTrip] = useState({ to: loc.pathname, way: 0 });
+  if (trip.to !== loc.pathname) setTrip({ to: loc.pathname, way: ORDER.indexOf(loc.pathname) < ORDER.indexOf(trip.to) ? -1 : 1 });
+  const rail = useRef<HTMLElement>(null), bar = useRef<HTMLElement>(null), line = tools ? TOOLS.name : '';
+  useTravel(rail, loc.pathname, line, '::before');
+  useTravel(bar, loc.pathname, line, '::after');
   const activeBots = data.bots.filter((b) => !b.archived_at).length;
 
   useEffect(() => setMenu(false), [loc.pathname]);
@@ -71,7 +81,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className={mini ? 'app mini' : 'app'}>
-      <aside className="rail" id="rail" aria-label="Network">
+      <aside className="rail" id="rail" aria-label="Network" ref={rail}>
         <Link className="brand" to="/dashboard" title={mini ? 'Dashboard' : undefined}><Brand /></Link>
         <div className="rs">
           <h2>Lines</h2>
@@ -110,7 +120,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main>
+      <main style={{ '--way': trip.way } as CSSProperties}>
         <header className={'top' + (scrolled ? ' scrolled' : '')}>
           <button className="ib fold" type="button" aria-label="Side panel" title={mini ? 'Unfold the side panel' : 'Fold the side panel'} aria-expanded={!mini} aria-controls="rail" onClick={toggleRail}>
             <Icon name="rail" size={22} />
@@ -134,7 +144,7 @@ export function Shell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <nav className="bbar" aria-label="Sections">
+      <nav className="bbar" aria-label="Sections" ref={bar}>
         {/* The bar has no room for both lines: it shows the stations of one and a way to the other. */}
         {tools ? (
           <>

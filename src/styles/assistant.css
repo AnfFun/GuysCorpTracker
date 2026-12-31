@@ -16,7 +16,7 @@
 .alog p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .alog .you{align-self:flex-end;max-width:88%;background:var(--panel2);border-radius:14px;padding:10px 14px;display:grid;gap:8px}
 .asays{max-width:100%}
-.adoing{color:var(--mut);animation:ablink 1.6s ease-in-out infinite}
+.adoing{color:var(--mut)}
 @keyframes ablink{50%{opacity:.55}}
 .aproblem{color:var(--redt);display:flex;flex-wrap:wrap;align-items:center;gap:0 14px}
 .aempty{display:grid;gap:10px;color:var(--ink2);margin:auto 0}
@@ -33,7 +33,7 @@
 .acard dd s{color:var(--mut)}
 .acard .err:empty{display:none}
 .acard .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
-.acard .astate{font:600 13px/1.2 var(--cond);text-transform:uppercase;letter-spacing:.09em;color:var(--ink2)}
+.acard .astate{display:flex;align-items:center;gap:6px;font:600 13px/1.2 var(--cond);text-transform:uppercase;letter-spacing:.09em;color:var(--ink2)}
 .acard.replaced,.acard.undone{background:none;border-style:dashed}
 .acard.replaced dl,.acard.undone dl{opacity:.6}
 
@@ -92,4 +92,4 @@ dialog:has(.atfull){width:min(820px,calc(100% - 32px))}
  .atfull dl{gap:10px 22px}
  .atfull dd{font-size:21px}
 }
-@media(prefers-reduced-motion:reduce){.acircle::before{animation:none;opacity:0}.adoing,.amic.on::before{animation:none}}
+@media(prefers-reduced-motion:reduce){.acircle::before{animation:none;opacity:0}.amic.on::before{animation:none}}

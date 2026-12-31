@@ -8,7 +8,7 @@ import { probe } from './probe';
 const Chat = lazy(() => import('./Chat').then((m) => ({ default: m.Chat }), () => ({ default: NoChat })));
 
 /** In the chat's place when it can't be loaded, so that the page under it stays. */
-function NoChat({ open, onClose }: { version: string; open: boolean; onClose: () => void; onLeave: () => void }) {
+function NoChat({ open, onClose }: { version: string; open: boolean; onClose: () => void; onLeave: () => void; onBusy: (busy: boolean) => void }) {
   return (
     <div className="achat" id="assistant" role="dialog" aria-label="Assistant" hidden={!open}>
       <header><h2>Assistant</h2><button className="ib" type="button" aria-label="Close" onClick={onClose}><Icon name="del" size={20} /></button></header>
@@ -24,6 +24,8 @@ export function Assistant() {
   const [open, setOpen] = useState(false);
   /** Once opened the chat stays, only hidden, so an answer on its way still comes. */
   const [used, setUsed] = useState(false);
+  /** An answer is on its way: the pirate rocks. */
+  const [busy, setBusy] = useState(false);
   const circle = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -40,12 +42,12 @@ export function Assistant() {
   return (
     <>
       <button
-        className={open ? 'acircle open' : 'acircle'} ref={circle} type="button" aria-label="Assistant" aria-expanded={open} aria-controls="assistant"
+        className={['acircle', open && 'open', busy && 'thinking'].filter(Boolean).join(' ')} ref={circle} type="button" aria-label="Assistant" aria-expanded={open} aria-controls="assistant"
         onClick={() => { if (open) close(); else { setUsed(true); setOpen(true); } }}
       >
         <img src="/assistant.webp" alt="" width={60} height={60} />
       </button>
-      {used && <Suspense fallback={null}><Chat key={me.id} version={version} open={open} onClose={close} onLeave={() => setOpen(false)} /></Suspense>}
+      {used && <Suspense fallback={null}><Chat key={me.id} version={version} open={open} onClose={close} onLeave={() => setOpen(false)} onBusy={setBusy} /></Suspense>}
     </>
   );
 }

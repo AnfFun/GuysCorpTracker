@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../ui/Icon';
+import { LEAVE, calm } from '../ui/motion';
 
 interface Props {
   open: boolean;
@@ -11,11 +12,22 @@ interface Props {
   children: ReactNode;
 }
 
-/** The native <dialog>, opened as a modal while `open` is true. Esc and the backdrop close it, unless `onlyX`. */
+/** The native <dialog>, opened as a modal while `open` is true. Esc and the backdrop close it, unless `onlyX`. Closed, it
+ *  fades with what it showed last. */
 export function Dialog({ open, onClose, onlyX = false, labelledBy, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   /** The press began on the backdrop. Selecting text and letting go outside also ends in a click there. */
   const pressed = useRef(false);
+  /** What it shows, and still shows while it fades: by then its owner may have cleared what it was about. */
+  const [state, setState] = useState<{ open: boolean; kept: ReactNode }>({ open, kept: null });
+  const shown = useRef<ReactNode>(null);
+  if (state.open !== open) setState({ open, kept: open || calm() ? null : shown.current });
+  useEffect(() => { if (open) shown.current = children; });
+  useEffect(() => {
+    if (!state.kept) return;
+    const t = setTimeout(() => setState((s) => ({ ...s, kept: null })), LEAVE);
+    return () => clearTimeout(t);
+  }, [state.kept]);
 
   useEffect(() => {
     const d = ref.current;
@@ -42,7 +54,7 @@ export function Dialog({ open, onClose, onlyX = false, labelledBy, children }: P
       onClick={(e) => { if (!onlyX && pressed.current && e.target === ref.current) onClose(); }}
     >
       {open && onlyX && <button className="dlgx" type="button" aria-label="Close" onClick={onClose}><Icon name="del" size={20} /></button>}
-      {open && children}
+      {open ? children : state.kept}
     </dialog>
   );
 }

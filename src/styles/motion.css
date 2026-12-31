@@ -1,0 +1,101 @@
+/* How things move. The site is a metro: what travels goes along a line, what arrives slows down, and leaving is quicker
+   than coming. --move is 0 for those who asked for less motion: things still fade, but nothing travels or loops. */
+:root{--out:cubic-bezier(.16,1,.3,1);--leave:.16s;--move:1}
+@media(prefers-reduced-motion:reduce){:root{--move:0}}
+@keyframes appear{from{opacity:0}}
+
+/* A page comes from the side it lies on: along the rail, up or down; along the phone's bar, left or right. */
+main{--way:0;--x:0;--y:1}
+main>section{animation:page .36s var(--out)}
+@keyframes page{from{opacity:0;transform:translate(calc(var(--way)*var(--x)*14px*var(--move)),calc(var(--way)*var(--y)*18px*var(--move)))}}
+@media(max-width:1023px){main{--x:1;--y:0}}
+
+/* The ring of the open station travels (useTravel in motion.ts); the station left behind shrinks to a dot. */
+.stns a::before{transition:left .3s var(--out),width .3s var(--out),height .3s var(--out),margin .3s var(--out)}
+.stns a[aria-current=page]{z-index:1}
+.stns a[aria-current=page]::before{transition:none}
+.bbar .ic{transition:transform .3s var(--out)}
+.bbar [aria-current=page] .ic{transform:translateY(calc(-2px*var(--move)))}
+
+/* Routes are drawn the way the money goes: from the bots to the total, from the total to the partners. */
+@media(prefers-reduced-motion:no-preference){
+ .net .bl,.net .br{animation:draw .6s var(--out) backwards}
+ .net .br{animation-duration:.8s;animation-delay:.28s}
+ .net .hub{animation:station .4s var(--out) .2s backwards;transform-box:fill-box;transform-origin:center}
+ .net .tdot{animation:station .4s var(--out) .62s backwards;transform-box:fill-box;transform-origin:center}
+ .mine .route::before{animation:down .7s var(--out) backwards;transform-origin:top}
+ .mine .route li{animation:appear .3s ease-out backwards}
+ .mine .route li:nth-child(2){animation-delay:.07s}
+ .mine .route li:nth-child(3){animation-delay:.14s}
+ .mine .route li:nth-child(4){animation-delay:.21s}
+ .mine .route li:nth-child(n+5){animation-delay:.28s}
+}
+@keyframes draw{from{stroke-dasharray:1 1;stroke-dashoffset:1}to{stroke-dasharray:1 1;stroke-dashoffset:0}}
+@keyframes station{from{opacity:0;transform:scale(.3)}}
+@keyframes down{from{transform:scaleY(0)}}
+
+/* Rows that a filter, "Show more" or new data brings. */
+main tbody tr,.tfile{animation:appear .28s ease-out}
+.pctrack i:not(.carried),.pctrack s{animation:appear .28s ease-out}
+main td,.menu a,.menu button,.ddp [role=option],.days button,.months button{transition:background-color .14s,color .14s}
+
+/* Dialogs rise over the darkened page and sink back; what they showed stays while they do (Dialog.tsx). */
+dialog{opacity:0;transform:translateY(calc(10px*var(--move)));transition:opacity var(--leave) ease-in,transform var(--leave) ease-in,overlay var(--leave) allow-discrete,display var(--leave) allow-discrete}
+dialog:not([open]){pointer-events:none}
+dialog[open]{opacity:1;transform:none;transition-duration:.32s;transition-timing-function:var(--out)}
+dialog::backdrop{opacity:0;transition:opacity var(--leave) ease-in,overlay var(--leave) allow-discrete,display var(--leave) allow-discrete}
+dialog[open]::backdrop{opacity:1;transition-duration:.32s;transition-timing-function:ease-out}
+@starting-style{
+ dialog[open]{opacity:0;transform:translateY(calc(22px*var(--move))) scale(calc(1 - .03*var(--move)))}
+ dialog[open]::backdrop{opacity:0}
+}
+
+/* Lists and menus unroll from their button. */
+.ddp{--from:-1;animation:unroll .18s var(--out)}
+.menu{--from:-1;animation:unroll .2s var(--out)}
+@keyframes unroll{from{opacity:0;transform:translateY(calc(var(--from)*8px*var(--move)))}}
+
+/* The toast comes up from the edge; its place in the middle is a transform too. */
+.toast{animation:toast .36s var(--out);transition:opacity var(--leave) ease-in,transform var(--leave) ease-in}
+.toast.leaving{opacity:0;transform:translate(-50%,calc(12px*var(--move)));pointer-events:none}
+@keyframes toast{from{opacity:0;transform:translate(-50%,calc(24px*var(--move)))}}
+
+/* Controls answer at once: colour eases, a press goes down by a pixel, as with the buttons. */
+.ib,.me,.ln,.stns a,.chips button,.ddb,input,select,textarea,.lnk,.rowlink{transition:color .16s,background-color .16s,border-color .16s,box-shadow .16s,transform .12s}
+.ib:active,.me:active,.chips button:active,.ddb:active{transform:translateY(calc(1px*var(--move)))}
+
+/* The assistant. The window grows out of the circle and goes back into it; on a phone it comes up from the bottom. */
+.achat{transform-origin:calc(100% - 30px) calc(100% + 46px);transition:opacity .3s var(--out),transform .34s var(--out),display .34s allow-discrete}
+.achat[hidden]{opacity:0;transform:scale(calc(1 - .3*var(--move)));pointer-events:none;transition:opacity var(--leave) ease-in,transform var(--leave) ease-in,display var(--leave) allow-discrete}
+@starting-style{.achat{opacity:0;transform:scale(calc(1 - .3*var(--move)))}}
+@media(max-width:640px){
+ .achat{transform-origin:50% 100%}
+ .achat[hidden]{transform:translateY(calc(40px*var(--move)))}
+ @starting-style{.achat{transform:translateY(calc(56px*var(--move)))}}
+}
+.acircle{animation:boarding .5s var(--out);transition:border-color .16s,transform .2s var(--out)}
+.acircle img{transition:transform .3s var(--out)}
+.acircle:hover img{transform:scale(calc(1 + .08*var(--move))) rotate(calc(-7deg*var(--move)))}
+.acircle:active{transform:scale(calc(1 - .07*var(--move)))}
+@keyframes boarding{from{opacity:0;transform:translateY(calc(18px*var(--move))) scale(calc(1 - .4*var(--move)))}}
+/* Words come into focus as they are said. */
+.asays span{animation:say .42s ease-out backwards}
+@keyframes say{from{opacity:0;filter:blur(calc(5px*var(--move)))}}
+.acard,.acard dl{transition:opacity .3s,background-color .3s,border-color .3s}
+.abtns .go .ic{animation:press .26s var(--out)}
+@keyframes press{from{opacity:0;transform:translateY(calc(8px*var(--move)))}}
+.atab .ib:hover .ic{transform:scale(calc(1 + .14*var(--move)))}
+.atab .ib .ic{transition:transform .2s var(--out)}
+/* While it thinks, a train runs between two stations, and the pirate rocks as on a ship. */
+.adoing{position:relative;padding-left:62px}
+.adoing::before,.adoing::after{content:'';position:absolute;top:50%}
+.adoing::before{left:0;width:48px;height:9px;margin-top:-4.5px;background:radial-gradient(circle at 4.5px 50%,var(--bone) 3.9px,transparent 4.5px),radial-gradient(circle at calc(100% - 4.5px) 50%,var(--bone) 3.9px,transparent 4.5px),linear-gradient(var(--dim),var(--dim)) center/calc(100% - 9px) 3px no-repeat}
+.adoing::after{left:4px;width:14px;height:7px;margin-top:-3.5px;border-radius:4px;background:var(--ink);box-shadow:0 0 0 2px var(--panel);transform:translateX(13px)}
+@media(prefers-reduced-motion:no-preference){
+ .adoing::after{animation:train 1.1s cubic-bezier(.65,0,.35,1) infinite alternate}
+ .acircle.thinking img{animation:rock 1.9s ease-in-out infinite}
+ .abtns .on{animation:listen 1.5s ease-out infinite}
+}
+@keyframes train{from{transform:translateX(0)}to{transform:translateX(26px)}}
+@keyframes rock{0%,100%{transform:rotate(-8deg) translateY(1px)}50%{transform:rotate(8deg) translateY(-1px)}}
+@keyframes listen{from{box-shadow:0 0 0 0 rgba(207,199,189,.55)}to{box-shadow:0 0 0 12px rgba(207,199,189,0)}}

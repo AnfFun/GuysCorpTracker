@@ -13,13 +13,14 @@ import { nameOf } from '../lib/people';
 import { platformName } from '../lib/platforms';
 import type { Payout } from '../lib/types';
 import { Icon } from '../ui/Icon';
+import { useRoll } from '../ui/motion';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 const LATEST = 5;
 
 /** A big euro amount with the currency sign and the cents set smaller. */
 function Money({ value }: { value: number }) {
-  const parts = eurParts(value);
+  const parts = eurParts(useRoll(value));
   const cur = parts.filter((p) => p.type === 'currency').map((p) => p.value).join('');
   const dec = parts.filter((p) => p.type === 'decimal' || p.type === 'fraction').map((p) => p.value).join('');
   const main = parts.filter((p) => !['currency', 'decimal', 'fraction', 'literal'].includes(p.type)).map((p) => p.value).join('');
