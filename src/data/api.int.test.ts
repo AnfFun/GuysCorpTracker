@@ -31,20 +31,20 @@ test('deleting a bot that has records explains to archive it instead', async () 
   // A bot of the test's own: if the database ever stopped refusing, a real one would be gone.
   const bot = await addBot({ line_id: (await loadAll()).lines[0].id, name: 'Test bot', vm: null, color: '#cfc7bd' });
   botIds.push(bot.id);
-  const deal = await saveDeal({ bot_id: bot.id, occurred_at: '2026-12-02T10:00:00Z', gold_qty: 1, amount_eur: 1 });
+  const deal = await saveDeal({ bot_id: bot.id, occurred_at: '2026-12-02T10:00:00Z', gold_qty: 1, amount_eur: 1, platform: 'g2g' });
   dealIds.push(deal.id);
   await expect(deleteBot(bot.id)).rejects.toThrow('This bot has entries or deals. Archive it instead.');
   expect((await loadAll()).bots.some((b) => b.id === bot.id)).toBe(true);
 });
 
 test('a deleted deal comes back with the same id after undo', async () => {
-  const d = await saveDeal({ bot_id: PVP, occurred_at: '2026-12-02T10:00:00Z', gold_qty: 100, amount_eur: 11 });
+  const d = await saveDeal({ bot_id: PVP, occurred_at: '2026-12-02T10:00:00Z', gold_qty: 100, amount_eur: 11, platform: 'eldorado' });
   dealIds.push(d.id);
   const gone = await deleteRow('deals', d.id);
   expect((await loadAll()).deals.some((x) => x.id === d.id)).toBe(false);
   await restoreRow('deals', gone);
   const back = (await loadAll()).deals.find((x) => x.id === d.id);
-  expect(back).toMatchObject({ gold_qty: 100, amount_eur: 11, status: 'done', source: 'manual' });
+  expect(back).toMatchObject({ gold_qty: 100, amount_eur: 11, status: 'done', source: 'manual', platform: 'eldorado' });
 });
 
 test('loadAll returns numbers and share periods with their parts', async () => {
@@ -57,21 +57,21 @@ test('loadAll returns numbers and share periods with their parts', async () => {
 test('a payout returns part of an Other expense, and undo after delete brings that part back', async () => {
   const x = await saveExpense({ date: '2026-12-03', amount_eur: 10, kind: 'other', note: 'int-payout', paid_by: VLAD });
   expenseIds.push(x.id);
-  const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', returns: [{ expense_id: x.id, amount_eur: 4 }] });
+  const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', platform: 'eldorado', returns: [{ expense_id: x.id, amount_eur: 4 }] });
   payoutIds.push(id);
   let all = await loadAll();
-  expect(all.payouts.find((p) => p.id === id)).toMatchObject({ id, amount_eur: 50, date: '2026-12-04' });
+  expect(all.payouts.find((p) => p.id === id)).toMatchObject({ id, amount_eur: 50, date: '2026-12-04', platform: 'eldorado' });
   expect(all.expenses.find((e) => e.id === x.id)?.returns).toEqual([{ payout_id: id, amount_eur: 4 }]);
 
   const gone = await deletePayout(id);
-  expect(gone).toMatchObject({ id, amount_eur: 50, date: '2026-12-04', note: '', returns: [{ expense_id: x.id, amount_eur: 4 }] });
+  expect(gone).toMatchObject({ id, amount_eur: 50, date: '2026-12-04', note: '', platform: 'eldorado', returns: [{ expense_id: x.id, amount_eur: 4 }] });
   all = await loadAll();
   expect(all.payouts.some((p) => p.id === id)).toBe(false);
   expect(all.expenses.find((e) => e.id === x.id)?.returns).toEqual([]);
 
   await savePayout(gone);
   all = await loadAll();
-  expect(all.payouts.find((p) => p.id === id)).toMatchObject({ id, amount_eur: 50 });
+  expect(all.payouts.find((p) => p.id === id)).toMatchObject({ id, amount_eur: 50, platform: 'eldorado' });
   expect(all.expenses.find((e) => e.id === x.id)?.returns).toEqual([{ payout_id: id, amount_eur: 4 }]);
 });
 
@@ -87,7 +87,7 @@ test('a deleted expense comes back after undo', async () => {
 test('a payout returns waiting subscriptions by itself, and undo after delete re-links them', async () => {
   const x = await saveExpense({ date: '2026-12-03', amount_eur: 5, kind: 'sub', note: 'int-payout', paid_by: VLAD });
   expenseIds.push(x.id);
-  const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', returns: [] });
+  const id = await savePayout({ date: '2026-12-04', amount_eur: 50, note: '', platform: 'g2g', returns: [] });
   payoutIds.push(id);
   expect((await loadAll()).expenses.find((e) => e.id === x.id)?.payout_id).toBe(id);
 

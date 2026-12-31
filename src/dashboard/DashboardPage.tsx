@@ -7,9 +7,10 @@ import { KIND } from '../deals/ExpenseDialog';
 import { PayoutDetails } from '../deals/PayoutDetails';
 import { kyivDateOf, kyivToday } from '../lib/dates';
 import { dm, eur, eurParts, int, shortN } from '../lib/format';
-import { currentPeriod, doneDeals, g2g, g2gShares, g2gSplit, invested, isShared, leftEur, payoutBreakdown, periodAt, sharesOf, toCents } from '../lib/money';
+import { balanceShares, balanceSplit, currentPeriod, dealShare, doneDeals, invested, isShared, leftEur, onPlatforms, payoutBreakdown, toCents } from '../lib/money';
 import { nameOf } from '../lib/people';
-import type { Deal, Payout } from '../lib/types';
+import { platformName } from '../lib/platforms';
+import type { Payout } from '../lib/types';
 import { Icon } from '../ui/Icon';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
@@ -24,15 +25,15 @@ function Money({ value }: { value: number }) {
   return <><span className="cur">{cur}</span>{main}<span className="dec">{dec}</span></>;
 }
 
-/** How your share adds up, one station a step: what G2G holds, less the subscriptions and services to return, your
+/** How your share adds up, one station a step: what the platforms hold, less the subscriptions and services to return, your
  *  percentage of the rest, and what you paid for those yourself, back. The red dot is where your money ends up. */
 function ShareRoute({ balance, rest, pct, part, back, total }: { balance: number; rest: number; pct: string; part: number; back: number; total: number }) {
   const shared = (toCents(balance) - toCents(rest)) / 100;
-  if (balance < 0) return <p className="hint">{`Payouts add up to ${eur(-balance)} more than the income on G2G.`}</p>;
-  if (rest < 0) return <p className="hint">{`G2G holds ${eur(balance)}, less than the ${eur(shared)} of subscriptions and services to return first.`}</p>;
+  if (balance < 0) return <p className="hint">{`Payouts add up to ${eur(-balance)} more than the income.`}</p>;
+  if (rest < 0) return <p className="hint">{`The platforms hold ${eur(balance)}, less than the ${eur(shared)} of subscriptions and services to return first.`}</p>;
   return (
     <ol className="route" aria-label="How your share adds up">
-      <li className="x"><span>On G2G now</span><b>{eur(balance)}</b></li>
+      <li className="x"><span>On platforms now</span><b>{eur(balance)}</b></li>
       {shared > 0 && <li><span>Subscriptions and services</span><b>{`−${eur(shared)}`}</b></li>}
       <li className={back > 0 ? undefined : 'you'}><span>{`Your ${pct}%${shared > 0 ? ` of ${eur(rest)}` : ''}`}</span><b>{eur(part)}</b></li>
       {back > 0 && <li><span>Paid by you, comes back</span><b>{eur(back, true)}</b></li>}
@@ -41,7 +42,7 @@ function ShareRoute({ balance, rest, pct, part, back, total }: { balance: number
   );
 }
 
-/** The summary page: your share of the money on G2G now, the latest payouts and deals, and what needs attention. */
+/** The summary page: your share of the money on the platforms now, the latest payouts and deals, and what needs attention. */
 export function DashboardPage() {
   const { data } = useData();
   const { me } = useAuth();
@@ -49,15 +50,12 @@ export function DashboardPage() {
   const today = kyivToday();
   const by = (id: string | null) => nameOf(data.profiles, id);
 
-  const t = g2g(data.deals, data.payouts);
-  // Your share of a deal: its amount split by the shares in force on the deal's Kyiv day.
-  // Split with the same exact split as everything else, so the three partners' shares add up to the deal to the cent.
-  const mine = (d: Deal) => (me && data.periods.length ? sharesOf(d.amount_eur, periodAt(data.periods, kyivDateOf(d.occurred_at)))[me.id] ?? 0 : 0);
+  const t = onPlatforms(data.deals, data.payouts);
   const cur = currentPeriod(data.periods, today);
   const myPct = me ? cur?.parts[me.id] ?? 0 : 0;
-  // Subscriptions and services waiting already count; below zero (less on G2G than they add up to) shows as 0.
-  const myShare = me ? Math.max(0, g2gShares(t.balance, data.expenses, cur)[me.id] ?? 0) : 0;
-  const split = g2gSplit(t.balance, data.expenses, cur);
+  // Subscriptions and services waiting already count; below zero (less on the platforms than they add up to) shows as 0.
+  const myShare = me ? Math.max(0, balanceShares(t.balance, data.expenses, cur)[me.id] ?? 0) : 0;
+  const split = balanceSplit(t.balance, data.expenses, cur);
   const pending = invested(data.expenses);
   const myInvested = me ? pending[me.id] ?? 0 : 0;
 
@@ -74,7 +72,7 @@ export function DashboardPage() {
       <div className="hero">
         <div className="mine">
           <h1>Dashboard</h1>
-          <p className="wl">Your share on G2G now</p>
+          <p className="wl">Your share now</p>
           <div className="bal" data-testid="my-share" aria-live="polite"><Money value={myShare} /></div>
           {me && <ShareRoute balance={t.balance} rest={split.rest} pct={pctFmt.format(myPct)} part={split.parts[me.id] ?? 0} back={split.back[me.id] ?? 0} total={myShare} />}
           {myInvested > 0 && (
@@ -95,7 +93,7 @@ export function DashboardPage() {
                   <li key={d.id}>
                     <span className="sd" style={{ background: bot?.color }} />
                     <span className="t">{dm(kyivDateOf(d.occurred_at))} · {bot ? shortN(bot.name) : 'Unknown bot'}<small>{d.gold_qty ? `${int(d.gold_qty)}g · ` : ''}entered by {by(d.created_by)}</small></span>
-                    <b><span>{eur(d.amount_eur, true)}</span><small>your share {eur(mine(d))}</small></b>
+                    <b><span>{eur(d.amount_eur, true)}</span><small>your share {eur(dealShare(d, data.periods, me?.id))}</small></b>
                   </li>
                 );
               })}
@@ -117,7 +115,7 @@ export function DashboardPage() {
                     <span className="sd proc" />
                     <span className="t">
                       <button type="button" className="rowlink" onClick={() => setShown(p)}>{dm(p.date)} · {p.note || 'Payout'}</button>
-                      <small>{`${by(p.created_by)} withdrew ${eur(p.amount_eur)}`}</small>
+                      <small>{`${by(p.created_by)} withdrew ${eur(p.amount_eur)} from ${platformName(p.platform)}`}</small>
                       <small>{`you got ${eur(total)} (share of profit ${eur(share)}${back ? ` + investments ${eur(back)}` : ''})`}</small>
                     </span>
                     <b>{eur(total)}<small>to you</small></b>

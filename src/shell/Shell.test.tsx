@@ -24,7 +24,7 @@ const stations = (path: string) => {
 };
 
 test('each line shows its own stations, and the phone bar has a way to the other line', () => {
-  expect(stations('/computer')).toEqual({ line: 'WoWForever', stops: ['Dashboard', 'G2G deals', 'Computer'], bar: ['Dashboard', 'Deals', 'Computer', 'Auto'] });
+  expect(stations('/computer')).toEqual({ line: 'WoWForever', stops: ['Dashboard', 'Deals', 'Computer'], bar: ['Dashboard', 'Deals', 'Computer', 'Auto'] });
   expect(stations('/transfer')).toEqual({ line: 'Automatisation', stops: ['AH batch helper', 'Scripts', 'File transfer'], bar: ['Batches', 'Scripts', 'Files', 'WoW'] });
   expect(stations('/ah-batch').line).toBe('Automatisation');
   expect(stations('/scripts').line).toBe('Automatisation');

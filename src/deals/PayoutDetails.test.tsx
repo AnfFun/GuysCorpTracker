@@ -9,7 +9,7 @@ import { PayoutDetails } from './PayoutDetails';
 let data: AllData = baseData();
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload: vi.fn() }) }));
 
-const po1: Payout = { id: 'po1', date: '2026-12-17', amount_eur: 35.6, note: 'Вивід за грудень', created_by: V };
+const po1: Payout = { id: 'po1', date: '2026-12-17', amount_eur: 35.6, note: 'Вивід за грудень', platform: 'g2g', created_by: V };
 
 beforeEach(() => {
   data = baseData();
@@ -24,7 +24,7 @@ const row = splitRow;
 test('a payout shows what each partner gets: share of profit, who each chipped in to and for what, investments back, and the total', () => {
   render(<PayoutDetails payout={po1} onClose={() => {}} />);
   expect(screen.getByRole('heading', { name: 'Payout · 17 Dec 2026' })).toBeInTheDocument();
-  expect(screen.getByText('€35.60 withdrawn · Вивід за грудень')).toBeInTheDocument();
+  expect(screen.getByText('€35.60 withdrawn from G2G · Вивід за грудень')).toBeInTheDocument();
   expect(row('Vlad')).toEqual(['Vlad 50%', '€14.80', ['Share of profit €17.80', 'Max: Підписка на WOW −€3.00']]);
   expect(row('Max')).toEqual(['Max 25%', '€13.40', ['Share of profit €8.90', 'Max: Підписка на WOW −€1.50', 'Investment back: Підписка на WOW +€6.00']]);
   expect(row('Bogdan')).toEqual(['Bogdan 25%', '€7.40', ['Share of profit €8.90', 'Max: Підписка на WOW −€1.50']]);
@@ -33,13 +33,14 @@ test('a payout shows what each partner gets: share of profit, who each chipped i
 
 test('a payout that returned no investments says so', () => {
   data.expenses = [];
-  render(<PayoutDetails payout={po1} onClose={() => {}} />);
+  render(<PayoutDetails payout={{ ...po1, platform: 'eldorado' }} onClose={() => {}} />);
+  expect(screen.getByText('€35.60 withdrawn from Eldorado · Вивід за грудень')).toBeInTheDocument();
   expect(row('Max')).toEqual(['Max 25%', '€8.90', ['Share of profit €8.90']]);
   expect(screen.getByText('No investments returned.')).toBeInTheDocument();
 });
 
 test('a payout that returns part of an Other expense counts only that part', () => {
-  const po3: Payout = { id: 'po3', date: '2026-12-17', amount_eur: 300, note: '', created_by: V };
+  const po3: Payout = { id: 'po3', date: '2026-12-17', amount_eur: 300, note: '', platform: 'g2g', created_by: V };
   data.payouts = [po3];
   data.expenses = [{ id: 'x3', date: '2026-12-10', amount_eur: 1000, kind: 'other', note: 'Computer', paid_by: V, payout_id: null, returns: [{ payout_id: 'po3', amount_eur: 200 }], created_by: V }];
   render(<PayoutDetails payout={po3} onClose={() => {}} />);

@@ -6,8 +6,8 @@ import { DealsPeriod } from './DealsPeriod';
 
 const data: AllData = baseData();
 data.deals.push(
-  { id: 'a', bot_id: PVP, occurred_at: '2026-12-02T10:00:00Z', gold_qty: 1000, amount_eur: 100, status: 'done', source: 'manual', created_by: V },
-  { id: 'b', bot_id: PVP, occurred_at: '2026-11-10T10:00:00Z', gold_qty: 500, amount_eur: 60, status: 'done', source: 'manual', created_by: V },
+  { id: 'a', bot_id: PVP, occurred_at: '2026-12-02T10:00:00Z', gold_qty: 1000, amount_eur: 100, status: 'done', source: 'manual', platform: 'g2g', created_by: V },
+  { id: 'b', bot_id: PVP, occurred_at: '2026-11-10T10:00:00Z', gold_qty: 500, amount_eur: 60, status: 'done', source: 'manual', platform: 'g2g', created_by: V },
 );
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload: vi.fn() }) }));
 

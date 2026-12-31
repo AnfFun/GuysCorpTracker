@@ -10,7 +10,7 @@ vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me: max }) }));
 
 beforeEach(() => {
   data = baseData();
-  data.deals.push({ id: 'd1', bot_id: PVP, occurred_at: '2026-12-10T10:00:00Z', gold_qty: 1000, amount_eur: 400, status: 'done', source: 'manual', created_by: V });
+  data.deals.push({ id: 'd1', bot_id: PVP, occurred_at: '2026-12-10T10:00:00Z', gold_qty: 1000, amount_eur: 400, status: 'done', source: 'manual', platform: 'g2g', created_by: V });
   data.expenses.push(
     { id: 'x1', date: '2026-12-12', amount_eur: 20, kind: 'sub', note: 'Bot subscription', paid_by: M, payout_id: null, created_by: M },
     { id: 'x2', date: '2026-12-14', amount_eur: 10, kind: 'other', note: 'VPN', paid_by: B, payout_id: null, created_by: B },
@@ -18,18 +18,17 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 800, height: 400, top: 0, left: 0, right: 800, bottom: 400, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
 });
 
-test('the G2G station shows the money on G2G now, and an investment shows as + under its partner', () => {
+test('the Total station shows the money on the platforms now, and an investment shows as + under its partner', () => {
   const { container } = render(<NetDiagram pulse={0} />);
   const texts = [...container.querySelectorAll('text')].map((t) => t.textContent);
   expect(texts).toContain('€400.00');
-  expect(texts).toContain('on G2G now');
   // €400 less the €20 subscription is €380: 190 / 95 / 95, and Max gets his €20 back on his share.
   expect(texts).toEqual(expect.arrayContaining(['€190.00', '€115.00', '€95.00', '+ €10.00 invested']));
   expect(texts).not.toContain('+ €20.00 invested');
   expect(texts.some((t) => t?.includes('expenses'))).toBe(false);
 });
 
-test('with less on G2G than the subscriptions waiting, a partner shows €0.00, not a minus', () => {
+test('with less on the platforms than the subscriptions waiting, a partner shows €0.00, not a minus', () => {
   data.deals = [];
   data.expenses = [{ id: 'x9', date: '2026-12-15', amount_eur: 6, kind: 'sub', note: 'WoW subscription', paid_by: B, payout_id: null, created_by: B }];
   const { container } = render(<NetDiagram pulse={0} />);
@@ -39,9 +38,23 @@ test('with less on G2G than the subscriptions waiting, a partner shows €0.00, 
 });
 
 const phone = () => vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ width: 330, height: 300, top: 0, left: 0, right: 330, bottom: 300, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
+
+test.each([['a wide screen', () => {}], ['a phone', () => phone()]])('on %s the station shows the total and what each platform holds', (_, size) => {
+  size();
+  data.deals.push({ id: 'd2', bot_id: PVP, occurred_at: '2026-12-11T10:00:00Z', gold_qty: 100, amount_eur: 100, status: 'done', source: 'manual', platform: 'eldorado', created_by: V });
+  const { container } = render(<NetDiagram pulse={0} />);
+  const texts = [...container.querySelectorAll('text.hubt')].map((t) => t.textContent);
+  expect(texts).toEqual(['Total', '€500.00', 'G2G €400.00', 'Eldorado €100.00']);
+});
+
+test('a platform with nothing on it still shows, at €0.00', () => {
+  const { container } = render(<NetDiagram pulse={0} />);
+  expect([...container.querySelectorAll('text.hubt')].map((t) => t.textContent)).toEqual(['Total', '€400.00', 'G2G €400.00', 'Eldorado €0.00']);
+});
+
 const cy = (c: Element) => Number(c.getAttribute('cy'));
 
-test('on a phone the split runs top to bottom: bots, then G2G, then the partners', () => {
+test('on a phone the split runs top to bottom: bots, then the total, then the partners', () => {
   phone();
   const { container } = render(<NetDiagram pulse={0} />);
   const bots = [...container.querySelectorAll('circle.bdot')].map(cy);

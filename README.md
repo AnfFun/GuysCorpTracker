@@ -1,11 +1,19 @@
 # WoWForever Farm
 
-Приватний сайт для трьох партнерів: дві лінії, WoWForever (Dashboard, G2G deals і Computer, графік спільного компа) і Automatisation (AH batch helper, Scripts, File transfer), та особистий профіль. Wallet буде наступним етапом.
+Приватний сайт для трьох партнерів: дві лінії, WoWForever (Dashboard, Deals і Computer, графік спільного компа) і Automatisation (AH batch helper, Scripts, File transfer), та особистий профіль. Wallet буде наступним етапом.
 
 - Фронтенд: статичний SPA на Vite, React і TypeScript. На хостингу немає серверного коду.
 - Бекенд: Supabase (Postgres, Auth, Row Level Security).
 - Дизайн: `DESIGN.md`, прототип для порівняння лежить у `prototype/index.html`.
 - Специфікація: `docs/superpowers/specs/2026-12-16-wowforever-farm-site-design.md`.
+
+## Deals
+
+Сторінка `/deals`: угоди, витрати, виплати й те, як ділиться дохід. Золото продають на G2G та Eldorado, обидві платформи в євро.
+
+- Кожна угода й кожна виплата має платформу. Виплата зменшує баланс лише своєї платформи, частки рахуються від загальної суми.
+- Платформи перелічені в `src/lib/platforms.ts`. Щоб додати нову, допиши її там, у тип `Platform` (`src/lib/types.ts`) і в перевірки `platform` таблиць `deals` та `payouts` новою міграцією.
+- Поле створює міграція `20261231152845_deal_platforms.sql`. Застосуй її до того, як викладати сайт.
 
 ## File transfer
 

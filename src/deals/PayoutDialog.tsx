@@ -3,20 +3,24 @@ import { deletePayout, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { dm, eur, parseNum } from '../lib/format';
-import { g2g, isShared, leftEur, periodAt, roundEur, splitOf, toCents, waitingShared } from '../lib/money';
+import { isShared, leftEur, onPlatforms, periodAt, roundEur, splitOf, toCents, waitingShared } from '../lib/money';
 import { nameOf } from '../lib/people';
-import type { Expense, Payout } from '../lib/types';
+import { PLATFORM_OPTIONS, platformName } from '../lib/platforms';
+import type { Expense, Payout, Platform } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
 import { KIND } from './ExpenseDialog';
 import { PayoutSplit } from './PayoutSplit';
 import { DatePicker } from '../ui/DatePicker';
+import { Dropdown } from '../ui/Dropdown';
 
-/** Vlad records money withdrawn from G2G and picks which partners' expenses it returns. G2G's withdrawal fees are not counted. */
+/** Vlad records money withdrawn from one platform and picks which partners' expenses it returns. The platform's
+ *  withdrawal fees are not counted. */
 export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout: Payout | null; onClose: () => void }) {
   const { data, reload } = useData();
   const toast = useToast();
   const today = kyivToday();
+  const [platform, setPlatform] = useState<Platform>('g2g');
   const [amt, setAmt] = useState('');
   const [date, setDate] = useState(today);
   const [note, setNote] = useState('');
@@ -27,6 +31,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
 
   useEffect(() => {
     if (!open) return;
+    setPlatform(payout?.platform ?? 'g2g');
     setAmt(payout ? String(payout.amount_eur) : '');
     setDate(payout?.date ?? today);
     setNote(payout?.note ?? '');
@@ -54,8 +59,9 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
   const cents = toCents;
   const n = parseNum(amt);
   const split = n > 0 ? splitOf(n, [...auto, ...chosen], periodAt(data.periods, date)) : null;
-  // What Vlad can take out: the G2G balance, plus this payout's own amount when he is editing it.
-  const onG2G = (toCents(g2g(data.deals, data.payouts).balance) + toCents(payout?.amount_eur ?? 0)) / 100;
+  // What Vlad can take out: what the picked platform holds. A payout being edited is taken out of the sum,
+  // so its own amount counts as still being on the platform it is from.
+  const there = onPlatforms(data.deals, data.payouts.filter((p) => p.id !== payout?.id)).by[platform];
   // What the payout gives back, in cents: when it is more than the amount, the split would go below zero.
   const backC = [...auto, ...chosen].reduce((s, x) => s + cents(x.amount_eur), 0);
   const over = n > 0 && backC > cents(n);
@@ -78,7 +84,7 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     setBusy(true);
     setErr('');
     try {
-      const id = await savePayout({ ...(payout ? { id: payout.id } : {}), date, amount_eur: amount, note: note.trim(), returns: chosen.map((x) => ({ expense_id: x.id, amount_eur: x.amount_eur })) });
+      const id = await savePayout({ ...(payout ? { id: payout.id } : {}), date, amount_eur: amount, note: note.trim(), platform, returns: chosen.map((x) => ({ expense_id: x.id, amount_eur: x.amount_eur })) });
       await reload();
       onClose();
       if (payout) toast.show(`Payout ${eur(amount)} updated`);
@@ -97,19 +103,20 @@ export function PayoutDialog({ open, payout, onClose }: { open: boolean; payout:
     <Dialog open={open} onClose={onClose}>
       <form className="dlg" onSubmit={submit} noValidate>
         <h2>{payout ? 'Edit payout' : 'New payout'}</h2>
-        <div className="g2gnow" data-testid="g2g-now">
-          <span>{payout ? 'Available for this payout' : 'On G2G now'}</span>
-          <b>{eur(onG2G)}</b>
-          {onG2G > 0 && (
-            <button type="button" className="lnk" aria-label={`Use all ${eur(onG2G)}`} onClick={() => setAmt(String(onG2G))}>Use all</button>
+        <Dropdown label="Platform" value={platform} options={PLATFORM_OPTIONS} onChange={setPlatform} />
+        <div className="platnow" data-testid="platform-now">
+          <span>{payout ? 'Available for this payout' : `On ${platformName(platform)} now`}</span>
+          <b>{eur(there)}</b>
+          {there > 0 && (
+            <button type="button" className="lnk" aria-label={`Use all ${eur(there)}`} onClick={() => setAmt(String(there))}>Use all</button>
           )}
         </div>
         <div className="g2">
           <label>Amount withdrawn, €<input inputMode="decimal" autoComplete="off" placeholder="300.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
           <DatePicker label="Date" value={date} max={today} clearable={false} onChange={(d) => setDate(d || today)} />
         </div>
-        <p className="hint">What you take out of G2G. Its withdrawal fees are not counted: what reaches each of you is what it is.</p>
-        {cents(n) > cents(onG2G) && <p className="hint warn">That's more than the {eur(onG2G)} on G2G now.</p>}
+        <p className="hint">What you take out of the platform. Its withdrawal fees are not counted: what reaches each of you is what it is.</p>
+        {cents(n) > cents(there) && <p className="hint warn">{`That's more than the ${eur(there)} on ${platformName(platform)} now.`}</p>}
         <fieldset className="picks">
           <legend>Return these expenses</legend>
           {waiting.length ? waiting.map((x) => (

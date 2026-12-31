@@ -5,7 +5,7 @@ import type { AllData } from '../data/api';
 import { kyivToday } from '../lib/dates';
 import type { Expense, Payout } from '../lib/types';
 import { B, M, PVP, V, baseData, vlad } from '../test/fixtures';
-import { splitRow as row } from '../test/ui';
+import { pickOption, splitRow as row } from '../test/ui';
 import { PayoutDialog } from './PayoutDialog';
 
 const savePayout = vi.fn();
@@ -22,7 +22,7 @@ const X2 = '14 Dec · Bogdan · VPN · €10.00';
 
 beforeEach(() => {
   data = baseData();
-  data.deals.push({ id: 'd1', bot_id: PVP, occurred_at: '2026-12-10T10:00:00Z', gold_qty: 1000, amount_eur: 400, status: 'done', source: 'manual', created_by: V });
+  data.deals.push({ id: 'd1', bot_id: PVP, occurred_at: '2026-12-10T10:00:00Z', gold_qty: 1000, amount_eur: 400, status: 'done', source: 'manual', platform: 'g2g', created_by: V });
   data.expenses.push({ ...x1 }, { ...x2 });
   savePayout.mockReset().mockResolvedValue('new-id');
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
@@ -92,11 +92,11 @@ test('more than the money on G2G warns but still saves', async () => {
   await userEvent.type(amount(), '500');
   expect(screen.getByText("That's more than the €400.00 on G2G now.")).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
-  expect(savePayout).toHaveBeenCalledWith({ date: kyivToday(), amount_eur: 500, note: '', returns: [] });
+  expect(savePayout).toHaveBeenCalledWith({ date: kyivToday(), amount_eur: 500, note: '', platform: 'g2g', returns: [] });
 });
 
 test('editing a payout shows the expenses it returned as picked', async () => {
-  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', platform: 'g2g', created_by: V };
   data.payouts.push(po1);
   data.expenses[0].payout_id = 'po1';
   data.expenses[1].returns = [{ payout_id: 'po1', amount_eur: 10 }];
@@ -109,7 +109,7 @@ test('editing a payout shows the expenses it returned as picked', async () => {
 });
 
 test('editing a payout keeps the subscriptions it returned and takes no waiting one', () => {
-  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', platform: 'g2g', created_by: V };
   data.payouts.push(po1);
   data.expenses[1].returns = [{ payout_id: 'po1', amount_eur: 10 }];
   // The Bot subscription (12 Dec) is still waiting: it goes back with the next new payout, not this one.
@@ -169,7 +169,7 @@ test('an Other expense partly returned before shows what is left, and more than 
 });
 
 test('editing a payout fills in what it returned of each Other expense', () => {
-  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', platform: 'g2g', created_by: V };
   data.payouts.push(po1);
   data.expenses = [{ ...pc, returns: [{ payout_id: 'po1', amount_eur: 200 }] }];
   render(<PayoutDialog open payout={po1} onClose={() => {}} />);
@@ -194,7 +194,7 @@ test('a payout equal to the picked expenses is accepted', async () => {
 });
 
 test('withdrawing exactly what is on G2G shows no warning', async () => {
-  data.deals = [10.2, 20.4].map((amt, i) => ({ id: `d${i}`, bot_id: PVP, occurred_at: '2026-12-10T10:00:00Z', gold_qty: 0, amount_eur: amt, status: 'done' as const, source: 'manual' as const, created_by: V }));
+  data.deals = [10.2, 20.4].map((amt, i) => ({ id: `d${i}`, bot_id: PVP, occurred_at: '2026-12-10T10:00:00Z', gold_qty: 0, amount_eur: amt, status: 'done' as const, source: 'manual' as const, platform: 'g2g' as const, created_by: V }));
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   await userEvent.type(amount(), '30.6');
   expect(screen.queryByText(/more than the/)).not.toBeInTheDocument();
@@ -225,26 +225,60 @@ test('the payout dialog uses no system date field', () => {
 
 test('a new payout shows what is on G2G now, so Vlad knows how much he can withdraw', () => {
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
-  expect(screen.getByTestId('g2g-now')).toHaveTextContent('On G2G now€400.00');
+  expect(screen.getByTestId('platform-now')).toHaveTextContent('On G2G now€400.00');
 });
 
 test('use all puts the whole G2G balance into the amount', async () => {
-  data.payouts.push({ id: 'po0', date: '2026-12-11', amount_eur: 112.35, note: '', created_by: V });
+  data.payouts.push({ id: 'po0', date: '2026-12-11', amount_eur: 112.35, note: '', platform: 'g2g', created_by: V });
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
   await userEvent.click(screen.getByRole('button', { name: 'Use all €287.65' }));
   expect(amount()).toHaveValue('287.65');
 });
 
 test('editing a payout shows what was available for it, its own amount included', () => {
-  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', created_by: V };
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 300, note: '', platform: 'g2g', created_by: V };
   data.payouts.push(po1);
   render(<PayoutDialog open payout={po1} onClose={() => {}} />);
-  expect(screen.getByTestId('g2g-now')).toHaveTextContent('Available for this payout€400.00');
+  expect(screen.getByTestId('platform-now')).toHaveTextContent('Available for this payout€400.00');
 });
 
 test('with nothing on G2G there is nothing to use', () => {
   data.deals = [];
   render(<PayoutDialog open payout={null} onClose={() => {}} />);
-  expect(screen.getByTestId('g2g-now')).toHaveTextContent('On G2G now€0.00');
+  expect(screen.getByTestId('platform-now')).toHaveTextContent('On G2G now€0.00');
   expect(screen.queryByRole('button', { name: /Use all/ })).not.toBeInTheDocument();
+});
+
+/** €100 more, sold on Eldorado. */
+const onEldorado = () => data.deals.push({ id: 'd2', bot_id: PVP, occurred_at: '2026-12-11T10:00:00Z', gold_qty: 100, amount_eur: 100, status: 'done', source: 'manual', platform: 'eldorado', created_by: V });
+
+test('a payout from Eldorado shows and uses only the money there', async () => {
+  onEldorado();
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  expect(screen.getByTestId('platform-now')).toHaveTextContent('On G2G now€400.00');
+  await pickOption('Platform', 'Eldorado');
+  expect(screen.getByTestId('platform-now')).toHaveTextContent('On Eldorado now€100.00');
+  await userEvent.click(screen.getByRole('button', { name: 'Use all €100.00' }));
+  expect(amount()).toHaveValue('100');
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(savePayout).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 100, platform: 'eldorado' }));
+});
+
+test('switching the platform after Use all warns when the other one holds less', async () => {
+  onEldorado();
+  render(<PayoutDialog open payout={null} onClose={() => {}} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Use all €400.00' }));
+  expect(screen.queryByText(/more than the/)).not.toBeInTheDocument();
+  await pickOption('Platform', 'Eldorado');
+  expect(screen.getByText("That's more than the €100.00 on Eldorado now.")).toBeInTheDocument();
+});
+
+test('an edited payout is available again only on the platform it is from', async () => {
+  onEldorado();
+  const po1: Payout = { id: 'po1', date: '2026-12-15', amount_eur: 30, note: '', platform: 'eldorado', created_by: V };
+  data.payouts.push(po1);
+  render(<PayoutDialog open payout={po1} onClose={() => {}} />);
+  expect(screen.getByTestId('platform-now')).toHaveTextContent('Available for this payout€100.00');
+  await pickOption('Platform', 'G2G');
+  expect(screen.getByTestId('platform-now')).toHaveTextContent('Available for this payout€400.00');
 });

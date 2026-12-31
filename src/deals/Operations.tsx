@@ -4,9 +4,10 @@ import { deletePayout, deleteRow, restoreRow, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf } from '../lib/dates';
 import { dm, eur, int, whereN } from '../lib/format';
-import { doneDeals, g2g, isShared, leftEur, payoutBreakdown, sumEur, toCents } from '../lib/money';
+import { doneDeals, isShared, leftEur, onPlatforms, payoutBreakdown, sumEur, toCents } from '../lib/money';
 import { inRange, type Range } from '../lib/period';
 import { nameOf } from '../lib/people';
+import { platformName } from '../lib/platforms';
 import type { Deal, Expense, Payout } from '../lib/types';
 import { useToast } from '../shell/Toast';
 import { Icon } from '../ui/Icon';
@@ -40,7 +41,7 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
   const [dlg, setDlg] = useState<{ open: boolean; expense: Expense | null }>({ open: false, expense: null });
   const [pdlg, setPdlg] = useState<{ open: boolean; payout: Payout | null }>({ open: false, payout: null });
   const [shown, setShown] = useState<Payout | null>(null);
-  const t = g2g(data.deals, data.payouts);
+  const t = onPlatforms(data.deals, data.payouts);
   const owner = !!me?.is_owner;
   const by = (id: string | null) => nameOf(data.profiles, id);
   const what = (x: Expense) => x.note || KIND[x.kind];
@@ -49,7 +50,7 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
     ...doneDeals(data.deals).map((d): Row => ({
       key: d.id, date: kyivDateOf(d.occurred_at), at: d.created_at ?? d.occurred_at, kind: 'income', amount: d.amount_eur, deal: d,
       text: `Gold · ${whereN(data.bots.find((b) => b.id === d.bot_id)?.name ?? '')}${d.gold_qty ? ` · ${int(d.gold_qty)}g` : ''}`,
-      sub: `final amount after commission · entered by ${by(d.created_by)}`,
+      sub: `final amount after commission · ${platformName(d.platform)} · entered by ${by(d.created_by)}`,
     })),
     ...data.expenses.map((x): Row => {
       // The payouts that returned it: a subscription or service whole, Other spending a part at a time.
@@ -71,13 +72,13 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
       return {
         key: p.id, date: p.date, at: p.created_at ?? '', kind: 'payout', amount: -p.amount_eur, payout: p,
         text: 'Payout' + (p.note ? ` · ${p.note}` : ''),
-        sub: `${back.length ? 'returned: ' + back.map((x) => `${by(x.paid_by)} · ${what(x)} ${eur(x.amount_eur)}`).join(', ') : 'no expenses returned'} · entered by ${by(p.created_by)}`,
+        sub: `from ${platformName(p.platform)} · ${back.length ? 'returned: ' + back.map((x) => `${by(x.paid_by)} · ${what(x)} ${eur(x.amount_eur)}`).join(', ') : 'no expenses returned'} · entered by ${by(p.created_by)}`,
       };
     }),
   ].filter((o) => inRange(o.date, range))
     .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || b.key.localeCompare(a.key));
   const page = useShowMore(rows, `${range.from}|${range.to}`);
-  // Income and Paid out follow the period; On G2G now is always the whole balance.
+  // Income and Paid out follow the period; On platforms now is always the whole balance.
   const income = sumEur(rows.filter((o) => o.kind === 'income'), (o) => o.amount);
   const paidOut = sumEur(rows.filter((o) => o.kind === 'payout'), (o) => -o.amount);
 
@@ -120,7 +121,7 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
       <dl className="trio" data-testid="op-sum" style={{ margin: '0 0 18px' }}>
         <div><dt>Income</dt><dd>{eur(income)}</dd></div>
         <div><dt>Paid out</dt><dd>{eur(paidOut)}</dd></div>
-        <div><dt>On G2G now</dt><dd>{eur(t.balance)}</dd></div>
+        <div><dt>On platforms now</dt><dd>{eur(t.balance)}</dd></div>
       </dl>
       <div className="scroll">
         <table id="ctab">
@@ -154,7 +155,7 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
               </tr>
             )) : <tr><td colSpan={5} className="mut">No operations yet</td></tr>}
           </tbody>
-          <tfoot><tr><td colSpan={2}>On G2G now</td><td className="n">{eur(t.balance)}</td><td colSpan={2} /></tr></tfoot>
+          <tfoot><tr><td colSpan={2}>On platforms now</td><td className="n">{eur(t.balance)}</td><td colSpan={2} /></tr></tfoot>
         </table>
       </div>
       <ShowMore {...page} />

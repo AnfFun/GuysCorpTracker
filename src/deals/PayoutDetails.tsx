@@ -2,6 +2,7 @@ import { useData } from '../data/DataProvider';
 import { dmy, eur } from '../lib/format';
 import { payoutBreakdown } from '../lib/money';
 import { nameOf } from '../lib/people';
+import { platformName } from '../lib/platforms';
 import type { Payout } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { KIND } from './ExpenseDialog';
@@ -19,7 +20,7 @@ export function PayoutDetails({ payout, onClose }: { payout: Payout | null; onCl
         <div className="dlg">
           <h2>Payout · {dmy(payout.date)}</h2>
           <p className="hint">
-            {`${eur(payout.amount_eur)} withdrawn`}
+            {`${eur(payout.amount_eur)} withdrawn from ${platformName(payout.platform)}`}
             {payout.note ? ` · ${payout.note}` : ''}
           </p>
           <PayoutSplit split={split} profiles={data.profiles} />

@@ -1,7 +1,7 @@
 import { kyivAt, kyivToday, weekStart } from '../lib/dates';
 import { supabase } from '../lib/supabase';
 import { fetchAll } from './paging';
-import type { Booking, Bot, Deal, Expense, Line, Payout, Profile, SharePeriod } from '../lib/types';
+import type { Booking, Bot, Deal, Expense, Line, Payout, Platform, Profile, SharePeriod } from '../lib/types';
 
 export interface AllData {
   profiles: Profile[];
@@ -69,7 +69,7 @@ export async function loadAll(): Promise<AllData> {
   };
 }
 
-export type DealInput = Pick<Deal, 'bot_id' | 'occurred_at' | 'gold_qty' | 'amount_eur'> & { id?: string };
+export type DealInput = Pick<Deal, 'bot_id' | 'occurred_at' | 'gold_qty' | 'amount_eur' | 'platform'> & { id?: string };
 
 export async function saveDeal({ id, ...d }: DealInput): Promise<Deal> {
   const q = id ? supabase.from('deals').update(d).eq('id', id) : supabase.from('deals').insert(d);
@@ -114,17 +114,17 @@ export async function restoreRow(table: Table, row: Record<string, unknown>): Pr
  *  also returns the subscriptions and services waiting by itself, and an edited one keeps those it returns.
  *  shared_ids is for Undo: bring back exactly those shared costs. */
 export type PayoutReturn = { expense_id: string; amount_eur: number };
-export type PayoutInput = { id?: string; date: string; amount_eur: number; note: string; returns: PayoutReturn[]; shared_ids?: string[] };
+export type PayoutInput = { id?: string; date: string; amount_eur: number; note: string; platform: Platform; returns: PayoutReturn[]; shared_ids?: string[] };
 
 /** Records or updates a payout and the expenses it returns (owner only). Saving a deleted payout's id brings it back. */
 export async function savePayout(p: PayoutInput): Promise<string> {
-  return must(await supabase.rpc('save_payout', { p_id: p.id ?? null, p_date: p.date, p_amount: p.amount_eur, p_note: p.note, p_returns: p.returns, p_shared_ids: p.shared_ids ?? null }));
+  return must(await supabase.rpc('save_payout', { p_id: p.id ?? null, p_date: p.date, p_amount: p.amount_eur, p_note: p.note, p_returns: p.returns, p_shared_ids: p.shared_ids ?? null, p_platform: p.platform }));
 }
 
 /** Deletes a payout (its expenses wait again) and returns it, for Undo through savePayout. */
 export async function deletePayout(id: string): Promise<Required<PayoutInput>> {
   const r: any = must(await supabase.rpc('delete_payout', { p_id: id }));
-  return { id: r.id, date: r.date, amount_eur: n(r.amount_eur), note: r.note ?? '',
+  return { id: r.id, date: r.date, amount_eur: n(r.amount_eur), note: r.note ?? '', platform: r.platform,
     returns: (r.returns ?? []).map((x: any) => ({ expense_id: x.expense_id, amount_eur: n(x.amount_eur) })), shared_ids: r.shared_ids ?? [] };
 }
 

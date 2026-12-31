@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useData } from '../data/DataProvider';
 import { eur } from '../lib/format';
-import { currentPeriod, g2g, sumEur } from '../lib/money';
+import { currentPeriod, onPlatforms, sumEur } from '../lib/money';
 import { kyivToday } from '../lib/dates';
 import { periodRange, type Period } from '../lib/period';
 import { ordered } from '../lib/people';
@@ -26,7 +26,7 @@ export function DealsPage() {
     setPeriod({ kind: 'month', month });
     document.querySelector('.period')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   };
-  const t = g2g(data.deals, data.payouts);
+  const t = onPlatforms(data.deals, data.payouts);
   const inProgress = data.deals.filter((d) => d.status === 'in_progress');
   const cur = currentPeriod(data.periods, kyivToday());
   const split = cur ? ordered(data.profiles).map((p) => pctFmt.format(cur.parts[p.id] ?? 0)).join('/') : '';
@@ -36,8 +36,8 @@ export function DealsPage() {
     <section>
       <div className="vh">
         <div>
-          <h1>G2G deals</h1>
-          <p className="sub">Each deal: which bot and where, how much gold, and the final amount after commission. Deals are entered by hand for now; the G2G API comes later.</p>
+          <h1>Deals</h1>
+          <p className="sub">Each deal: which bot and where, the platform it was sold on, how much gold, and the final amount after commission. Deals are entered by hand for now.</p>
         </div>
         <div className="acts">
           <button className="btn pri" type="button" onClick={() => setDlg({ open: true, deal: null })} disabled={!data.bots.some((b) => !b.archived_at)}>
@@ -52,8 +52,8 @@ export function DealsPage() {
         <div className="ph"><h2>Income split</h2></div>
         <NetDiagram pulse={pulse} />
         <p className="netcap">
-          On G2G now: {eur(t.balance)} (income {eur(t.income)} − payouts {eur(t.paidOut)}). Subscriptions and services come off the top and go back to whoever paid; the rest is split {split} by current shares.
-          {inProgress.length ? ` +${eur(sumEur(inProgress, (d) => d.amount_eur))} is still in progress on G2G and not counted yet.` : ''}
+          Total is the money on all platforms now: {eur(t.balance)} (income {eur(t.income)} − payouts {eur(t.paidOut)}). Subscriptions and services come off the top and go back to whoever paid; the rest is split {split} by current shares.
+          {inProgress.length ? ` +${eur(sumEur(inProgress, (d) => d.amount_eur))} is still in progress and not counted yet.` : ''}
           {' '}“+ invested” is Other spending, returned when Vlad picks it in a payout.
         </p>
       </div>

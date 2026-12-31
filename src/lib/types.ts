@@ -24,6 +24,9 @@ export interface Bot {
   created_by: string | null;
 }
 
+/** A marketplace gold is sold on; its names are in platforms.ts. */
+export type Platform = 'g2g' | 'eldorado';
+
 export interface Deal {
   id: string;
   bot_id: string;
@@ -32,6 +35,8 @@ export interface Deal {
   amount_eur: number;
   status: 'done' | 'in_progress';
   source: 'manual' | 'g2g';
+  /** Where it was sold: amount_eur arrived there, after its commission. */
+  platform: Platform;
   created_by: string | null;
   /** When the row was entered; orders operations within a day. */
   created_at?: string;
@@ -63,13 +68,15 @@ export interface Expense {
   created_at?: string;
 }
 
-/** Money Vlad withdrew from G2G. amount_eur leaves the G2G balance and is what is shared out: G2G's withdrawal fees
- *  are not counted, so whatever reaches each partner is what it is. */
+/** Money Vlad withdrew from one platform. amount_eur leaves that platform's balance and is what is shared out: its
+ *  withdrawal fees are not counted, so whatever reaches each partner is what it is. */
 export interface Payout {
   id: string;
   date: string;
   amount_eur: number;
   note: string;
+  /** Where it was withdrawn from. */
+  platform: Platform;
   created_by: string | null;
   created_at?: string;
 }

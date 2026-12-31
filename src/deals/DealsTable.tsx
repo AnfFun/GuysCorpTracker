@@ -1,32 +1,39 @@
 import { useState } from 'react';
+import { useAuth } from '../auth/AuthProvider';
 import { deleteRow, restoreRow } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf, kyivTimeOf, kyivToday } from '../lib/dates';
 import { dm, eur, whereN } from '../lib/format';
-import { sumEur } from '../lib/money';
+import { dealShare, sumEur } from '../lib/money';
 import { initialOf, nameOf } from '../lib/people';
 import { inRange, periodRange, type Period } from '../lib/period';
 import { PeriodPicker } from '../ui/PeriodPicker';
-import type { Deal } from '../lib/types';
+import { PLATFORM_OPTIONS, platformName } from '../lib/platforms';
+import type { Deal, Platform } from '../lib/types';
 import { useToast } from '../shell/Toast';
 import { BotTag } from '../ui/BotTag';
+import { Dropdown } from '../ui/Dropdown';
 import { Gold } from '../ui/Gold';
 import { Icon } from '../ui/Icon';
 import { ShowMore, useShowMore } from '../ui/ShowMore';
 
-/** Every deal, with its own server and period filters (all time by default). */
+/** Every deal, with its own server, platform and period filters (everything by default). */
 export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit: (d: Deal) => void; period?: Period }) {
   const { data, reload } = useData();
+  const { me } = useAuth();
   const toast = useToast();
   const [filter, setFilter] = useState('all');
+  const [platform, setPlatform] = useState<Platform | 'all'>('all');
   const [period, setPeriod] = useState<Period>(start);
   const range = periodRange(period, kyivToday());
   const bots = data.bots.filter((b) => !b.archived_at || data.deals.some((d) => d.bot_id === b.id));
   const list = data.deals
-    .filter((d) => (filter === 'all' || d.bot_id === filter) && inRange(kyivDateOf(d.occurred_at), range))
+    .filter((d) => (filter === 'all' || d.bot_id === filter) && (platform === 'all' || d.platform === platform) && inRange(kyivDateOf(d.occurred_at), range))
     .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
+  // What the partner looking gets of a deal, as on the dashboard.
+  const mine = (d: Deal) => dealShare(d, data.periods, me?.id);
   const withGold = list.filter((d) => d.gold_qty > 0);
-  const page = useShowMore(list, `${filter}|${range.from}|${range.to}`);
+  const page = useShowMore(list, `${filter}|${platform}|${range.from}|${range.to}`);
 
   async function remove(d: Deal) {
     try {
@@ -45,15 +52,11 @@ export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit
     <div className="pn">
       <div className="ph">
         <h2>All deals</h2>
-        <div className="chips">
-          <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All servers</button>
-          {bots.map((b) => (
-            <button type="button" key={b.id} aria-pressed={filter === b.id} onClick={() => setFilter(b.id)}>
-              <i style={{ ['--c' as string]: b.color }} />{whereN(b.name)}
-            </button>
-          ))}
+        <div className="filters">
+          <Dropdown label="Server" value={filter} options={[{ value: 'all', label: 'All servers' }, ...bots.map((b) => ({ value: b.id, label: whereN(b.name) }))]} onChange={setFilter} />
+          <Dropdown label="Platform" value={platform} options={[{ value: 'all', label: 'All platforms' }, ...PLATFORM_OPTIONS]} onChange={setPlatform} />
+          <PeriodPicker value={period} onChange={setPeriod} />
         </div>
-        <PeriodPicker value={period} onChange={setPeriod} />
       </div>
       <div className="scroll">
         <table id="dtab">
@@ -62,9 +65,9 @@ export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit
             {list.length ? page.visible.map((d) => (
               <tr key={d.id}>
                 <td>{dm(kyivDateOf(d.occurred_at))} <span className="mut">{kyivTimeOf(d.occurred_at)}</span></td>
-                <td><BotTag bot={data.bots.find((b) => b.id === d.bot_id)} where />{d.source === 'manual' && <> <span className="tag2">manual</span></>}</td>
+                <td><BotTag bot={data.bots.find((b) => b.id === d.bot_id)} where /> <span className="tag2">{platformName(d.platform)}</span></td>
                 <td className="n">{d.gold_qty ? <Gold value={d.gold_qty} short /> : <span className="mut">—</span>}</td>
-                <td className="n"><b>{eur(d.amount_eur)}</b>{d.status === 'in_progress' && <small>in progress on G2G</small>}</td>
+                <td className="n"><b>{eur(d.amount_eur)}</b><small>your share {eur(mine(d))}</small>{d.status === 'in_progress' && <small>in progress on {platformName(d.platform)}</small>}</td>
                 <td><span className="rd sm" title={`Entered by ${nameOf(data.profiles, d.created_by)}`}>{initialOf(data.profiles, d.created_by)}</span></td>
                 <td>
                   <div className="act">
@@ -79,7 +82,7 @@ export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit
             <tr>
               <td colSpan={2}>Total</td>
               <td className="n">{withGold.length ? <Gold value={withGold.reduce((s, d) => s + d.gold_qty, 0)} short /> : ''}</td>
-              <td className="n">{eur(sumEur(list, (d) => d.amount_eur))}</td>
+              <td className="n">{eur(sumEur(list, (d) => d.amount_eur))}{list.length > 0 && <small>your share {eur(sumEur(list, mine))}</small>}</td>
               <td colSpan={2} />
             </tr>
           </tfoot>

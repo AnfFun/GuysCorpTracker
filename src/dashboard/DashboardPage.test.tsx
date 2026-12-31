@@ -16,8 +16,8 @@ vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me }) }));
 beforeEach(() => {
   me = max;
   data = baseData();
-  data.deals.push({ id: 'd1', bot_id: PVP, occurred_at: `${today}T10:00:00Z`, gold_qty: 4000, amount_eur: 400, status: 'done', source: 'manual', created_by: V });
-  data.payouts.push({ id: 'po9', date: today, amount_eur: 300, note: 'Вивід за грудень', created_by: V });
+  data.deals.push({ id: 'd1', bot_id: PVP, occurred_at: `${today}T10:00:00Z`, gold_qty: 4000, amount_eur: 400, status: 'done', source: 'manual', platform: 'g2g', created_by: V });
+  data.payouts.push({ id: 'po9', date: today, amount_eur: 300, note: 'Вивід за грудень', platform: 'g2g', created_by: V });
   data.expenses.push(
     { id: 'x1', date: '2026-12-12', amount_eur: 20, kind: 'sub', note: 'Bot subscription', paid_by: M, payout_id: 'po9', created_by: M },
     { id: 'x2', date: '2026-12-14', amount_eur: 10, kind: 'other', note: 'VPN', paid_by: B, payout_id: null, created_by: B },
@@ -33,12 +33,13 @@ const route = () => within(screen.getByRole('list', { name: 'How your share adds
 
 test('your share already counts the subscriptions waiting: Max paid the €6 one, so it comes back on his share', () => {
   show();
-  // €100 on G2G less the €6 subscription is €94, a quarter is €23.50, plus the €6 Max paid.
+  expect(screen.getByText('Your share now')).toBeInTheDocument();
+  // €100 on the platforms less the €6 subscription is €94, a quarter is €23.50, plus the €6 Max paid.
   expect(screen.getByTestId('my-share')).toHaveTextContent('€29.50');
   expect(screen.queryByTestId('my-invested')).not.toBeInTheDocument();
   // The steps under the big number lead to it, one by one.
   expect(route()).toEqual([
-    'On G2G now€100.00',
+    'On platforms now€100.00',
     'Subscriptions and services−€6.00',
     'Your 25% of €94.00€23.50',
     'Paid by you, comes back+€6.00',
@@ -52,13 +53,13 @@ test('each partner sees their own share', () => {
   expect(screen.getByTestId('my-share')).toHaveTextContent('€47.00');
   expect(screen.queryByTestId('my-invested')).not.toBeInTheDocument();
   // Vlad paid none of the subscriptions waiting, so his percentage is where the route ends.
-  expect(route()).toEqual(['On G2G now€100.00', 'Subscriptions and services−€6.00', 'Your 50% of €94.00€47.00']);
+  expect(route()).toEqual(['On platforms now€100.00', 'Subscriptions and services−€6.00', 'Your 50% of €94.00€47.00']);
 });
 
-test('with no subscriptions waiting, the route goes straight from G2G to your percentage', () => {
+test('with no subscriptions waiting, the route goes straight from the total to your percentage', () => {
   data.expenses = [];
   show();
-  expect(route()).toEqual(['On G2G now€100.00', 'Your 25%€25.00']);
+  expect(route()).toEqual(['On platforms now€100.00', 'Your 25%€25.00']);
   expect(screen.getByTestId('my-share')).toHaveTextContent('€25.00');
 });
 
@@ -71,7 +72,7 @@ test('Other spending waiting to be returned shows as Invested under the share, a
   expect(route().join()).not.toContain('€10.00');
 });
 
-test('with less on G2G than the subscriptions waiting, a share shows €0.00, not a minus', () => {
+test('with less on the platforms than the subscriptions waiting, a share shows €0.00, not a minus', () => {
   data = baseData();
   data.expenses.push({ id: 'x9', date: '2026-12-15', amount_eur: 6, kind: 'sub', note: 'WoW subscription', paid_by: B, payout_id: null, created_by: B });
   show();
@@ -79,25 +80,27 @@ test('with less on G2G than the subscriptions waiting, a share shows €0.00, no
   expect(screen.getByTestId('my-share').textContent).not.toMatch(/[−-]/);
   // The steps would end below zero, so the page says why it is €0.00 instead.
   expect(screen.queryByRole('list', { name: 'How your share adds up' })).not.toBeInTheDocument();
-  expect(screen.getByText('G2G holds €0.00, less than the €6.00 of subscriptions and services to return first.')).toBeInTheDocument();
+  expect(screen.getByText('The platforms hold €0.00, less than the €6.00 of subscriptions and services to return first.')).toBeInTheDocument();
 });
 
 test('when more was paid out than came in, the page says so under €0.00', () => {
   data.payouts[0].amount_eur = 450;
   show();
   expect(screen.getByTestId('my-share')).toHaveTextContent('€0.00');
-  expect(screen.getByText('Payouts add up to €50.00 more than the income on G2G.')).toBeInTheDocument();
+  expect(screen.getByText('Payouts add up to €50.00 more than the income.')).toBeInTheDocument();
 });
 
 test('latest payouts show who withdrew how much and what you got from each', () => {
   show();
-  expect(screen.getByText('Vlad withdrew €300.00')).toBeInTheDocument();
+  expect(screen.getByText('Vlad withdrew €300.00 from G2G')).toBeInTheDocument();
   expect(screen.getByText('you got €90.00 (share of profit €70.00 + investments €20.00)')).toBeInTheDocument();
 });
 
 test("what you got from a payout depends on who is looking", () => {
   me = vlad;
+  data.payouts[0].platform = 'eldorado';
   show();
+  expect(screen.getByText('Vlad withdrew €300.00 from Eldorado')).toBeInTheDocument();
   expect(screen.getByText('you got €140.00 (share of profit €140.00)')).toBeInTheDocument();
 });
 
@@ -135,7 +138,7 @@ test("another partner sees his own share of the same deal", () => {
 });
 
 test("the three partners' shares of a deal add up to the deal, to the cent", () => {
-  data.deals = [{ id: 'small', bot_id: PVP, occurred_at: `${today}T10:00:00Z`, gold_qty: 10, amount_eur: 10.1, status: 'done', source: 'manual', created_by: V }];
+  data.deals = [{ id: 'small', bot_id: PVP, occurred_at: `${today}T10:00:00Z`, gold_qty: 10, amount_eur: 10.1, status: 'done', source: 'manual', platform: 'g2g', created_by: V }];
   const seen: number[] = [];
   for (const who of [vlad, max, bogdan]) {
     me = who;

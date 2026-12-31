@@ -4,7 +4,8 @@ import { useData } from '../data/DataProvider';
 import { kyivDateOf, kyivMoment, kyivToday } from '../lib/dates';
 import { eur, parseNum, whereN } from '../lib/format';
 import { roundEur } from '../lib/money';
-import type { Deal } from '../lib/types';
+import { PLATFORM_OPTIONS } from '../lib/platforms';
+import type { Deal, Platform } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
 import { DatePicker } from '../ui/DatePicker';
@@ -16,6 +17,7 @@ export function DealDialog({ open, deal, onClose, onSaved }: { open: boolean; de
   const today = kyivToday();
   const bots = data.bots.filter((b) => !b.archived_at || b.id === deal?.bot_id);
   const [bot, setBot] = useState('');
+  const [platform, setPlatform] = useState<Platform>('g2g');
   const [date, setDate] = useState(today);
   const [qty, setQty] = useState('');
   const [amt, setAmt] = useState('');
@@ -24,6 +26,7 @@ export function DealDialog({ open, deal, onClose, onSaved }: { open: boolean; de
   useEffect(() => {
     if (!open) return;
     setBot(deal?.bot_id ?? bots[0]?.id ?? '');
+    setPlatform(deal?.platform ?? 'g2g');
     setDate(deal ? kyivDateOf(deal.occurred_at) : today);
     setQty(deal ? String(deal.gold_qty) : '');
     setAmt(deal ? String(deal.amount_eur) : '');
@@ -38,7 +41,7 @@ export function DealDialog({ open, deal, onClose, onSaved }: { open: boolean; de
     if (!(n > 0)) return setErr('Enter the final amount after commission.');
     if (!bot) return setErr('Add a bot first.');
     const occurred_at = deal && kyivDateOf(deal.occurred_at) === date ? deal.occurred_at : kyivMoment(date);
-    const row = { bot_id: bot, occurred_at, gold_qty: q, amount_eur: roundEur(n) };
+    const row = { bot_id: bot, occurred_at, gold_qty: q, amount_eur: roundEur(n), platform };
     try {
       const saved = await saveDeal(deal ? { id: deal.id, ...row } : row);
       await reload();
@@ -58,15 +61,16 @@ export function DealDialog({ open, deal, onClose, onSaved }: { open: boolean; de
     <Dialog open={open} onClose={onClose}>
       <form className="dlg" onSubmit={submit} noValidate>
         <h2>{deal ? 'Edit deal' : 'New deal'}</h2>
-        <p className="hint">Pick the bot, enter how much gold the deal was for and the final amount after commission.</p>
+        <p className="hint">Pick the bot and the platform, enter how much gold the deal was for and the final amount that reached the platform after its commission.</p>
         <div className="g2">
           <Dropdown label="Bot & where" value={bot} options={bots.map((b) => ({ value: b.id, label: whereN(b.name) }))} onChange={setBot} />
           <DatePicker label="Date" value={date} max={today} clearable={false} onChange={(d) => setDate(d || today)} />
         </div>
         <div className="g2">
+          <Dropdown label="Platform" value={platform} options={PLATFORM_OPTIONS} onChange={setPlatform} />
           <label>Gold in the deal, g<input inputMode="decimal" autoComplete="off" placeholder="100" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
-          <label>Final amount after commission, €<input inputMode="decimal" autoComplete="off" placeholder="11.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
         </div>
+        <label>Final amount after commission, €<input inputMode="decimal" autoComplete="off" placeholder="11.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
         <p className="err" role="alert">{err}</p>
         <div className="acts">
           <button className="btn pri" type="submit">{deal ? 'Save deal' : 'Add deal'}</button>

@@ -3,13 +3,14 @@ import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { eur, shortN } from '../lib/format';
-import { currentPeriod, doneDeals, g2g, g2gShares, invested, sumEur } from '../lib/money';
+import { balanceShares, currentPeriod, doneDeals, invested, onPlatforms, sumEur } from '../lib/money';
 import { ordered } from '../lib/people';
+import { PLATFORMS } from '../lib/platforms';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Bots on the left feed the G2G interchange, which branches to the three partners. Port of the prototype's drawNet. */
+/** Bots on the left feed one interchange, the money on all the platforms, which branches to the three partners. Port of the prototype's drawNet. */
 export function NetDiagram({ pulse }: { pulse: number }) {
   const { data } = useData();
   const { me } = useAuth();
@@ -55,18 +56,18 @@ export function NetDiagram({ pulse }: { pulse: number }) {
   const bots = data.bots.filter((b) => !b.archived_at || data.deals.some((d) => d.bot_id === b.id));
   const people = ordered(data.profiles);
   const cur = currentPeriod(data.periods, kyivToday());
-  const t = g2g(data.deals, data.payouts);
-  const share = g2gShares(t.balance, data.expenses, cur);
+  const t = onPlatforms(data.deals, data.payouts);
+  const share = balanceShares(t.balance, data.expenses, cur);
   const inv = invested(data.expenses);
   const extra = Object.values(inv).some((v) => v > 0);
   const done = doneDeals(data.deals);
 
   const ready = W >= 10;
-  // Phones (narrow): top to bottom — bots in a row, G2G under them, the partners in a row at the bottom.
+  // Phones (narrow): top to bottom — bots in a row, the total under them, the partners in a row at the bottom.
   // Wider screens: left to right, as in the prototype.
   const tall = W < 560;
   const partner = (p: (typeof people)[number]) => {
-    // Below zero (less on G2G than the subscriptions waiting) shows as 0.
+    // Below zero (less on the platforms than the subscriptions waiting) shows as 0.
     const amt = Math.max(0, share[p.id] ?? 0), put = inv[p.id] ?? 0;
     return { amt, put, own: p.id === me?.id, on: hot === p.id, pct: pctFmt.format(cur?.parts[p.id] ?? 0), label: `${p.display_name}: share of profit ${eur(amt)}${put > 0 ? `, plus ${eur(put)} invested` : ''}` };
   };
@@ -111,9 +112,9 @@ export function NetDiagram({ pulse }: { pulse: number }) {
           );
         })}
         <circle className="hub" cx={xg} cy={yg} r="15" fill="var(--bg)" stroke="var(--ink)" strokeWidth="5" />
-        <text className="nm" x={xg + 28} y={yg - 4}>G2G</text>
-        <text className="nm" x={xg + 28} y={yg + 15}>{eur(t.balance)}</text>
-        <text className="mt" x={xg + 28} y={yg + 32}>on G2G now</text>
+        <text className="nm hubt" x={xg + 28} y={yg - 20}>Total</text>
+        <text className="nm hubt" x={xg + 28} y={yg - 2}>{eur(t.balance)}</text>
+        {PLATFORMS.map((p, i) => <text key={p.id} className="mt hubt" x={xg + 28} y={yg + 16 + i * 17}>{`${p.name} ${eur(t.by[p.id])}`}</text>)}
       </>
     );
   } else {
@@ -154,16 +155,16 @@ export function NetDiagram({ pulse }: { pulse: number }) {
           );
         })}
         <circle className="hub" cx={xg} cy={yc} r="15" fill="var(--bg)" stroke="var(--ink)" strokeWidth="5" />
-        <text className="nm" x={xg} y={yc - 28} textAnchor="middle">G2G</text>
-        <text className="nm" x={xg} y={yc + 40} textAnchor="middle">{eur(t.balance)}</text>
-        <text className="mt" x={xg} y={yc + 58} textAnchor="middle">on G2G now</text>
+        <text className="nm hubt" x={xg} y={yc - 28} textAnchor="middle">Total</text>
+        <text className="nm hubt" x={xg} y={yc + 40} textAnchor="middle">{eur(t.balance)}</text>
+        {PLATFORMS.map((p, i) => <text key={p.id} className="mt hubt" x={xg} y={yc + 58 + i * 17} textAnchor="middle">{`${p.name} ${eur(t.by[p.id])}`}</text>)}
       </>
     );
   }
 
   return (
     <svg
-      ref={svg} className={'net' + (hot ? ' trace' : '')} role="img" aria-label="How G2G income is split between the partners"
+      ref={svg} className={'net' + (hot ? ' trace' : '')} role="img" aria-label="How the income is split between the partners"
       viewBox={ready ? `0 0 ${W} ${H}` : undefined} height={ready ? H : undefined}
     >
       {ready && body}

@@ -1,4 +1,6 @@
-import type { Deal, Expense, ExpenseKind, Payout, SharePeriod } from './types';
+import { kyivDateOf } from './dates';
+import { PLATFORMS } from './platforms';
+import type { Deal, Expense, ExpenseKind, Payout, Platform, SharePeriod } from './types';
 
 const sum = <T>(a: T[], f: (x: T) => number) => a.reduce((s, x) => s + f(x), 0);
 
@@ -29,12 +31,18 @@ export const periodAt = (periods: SharePeriod[], date: string): SharePeriod => {
 
 export const currentPeriod = (periods: SharePeriod[], today: string): SharePeriod => periodAt(periods, today);
 
-/** Money on G2G now: completed deals minus everything Vlad has paid out. */
-export const g2g = (deals: Deal[], payouts: Payout[]): { income: number; paidOut: number; balance: number } => {
+/** Completed deals minus everything Vlad has paid out. */
+const held = (deals: Deal[], payouts: Payout[]) => {
   const income = sumEur(doneDeals(deals), (d) => d.amount_eur);
   const paidOut = sumEur(payouts, (p) => p.amount_eur);
   return { income, paidOut, balance: (toCents(income) - toCents(paidOut)) / 100 };
 };
+
+/** Money on the platforms now: all of it together, and by platform what each one holds. */
+export const onPlatforms = (deals: Deal[], payouts: Payout[]): { income: number; paidOut: number; balance: number; by: Record<Platform, number> } => ({
+  ...held(deals, payouts),
+  by: Object.fromEntries(PLATFORMS.map(({ id }) => [id, held(deals.filter((d) => d.platform === id), payouts.filter((p) => p.platform === id)).balance])) as Record<Platform, number>,
+});
 
 /** Subscriptions and services are shared costs: they count in everyone's share at once, and the next payout returns
  *  them to whoever paid by itself. Other spending (and the old G2G payout fee) waits until Vlad picks it. */
@@ -62,15 +70,15 @@ const byDate = (a: Expense, b: Expense) => a.date.localeCompare(b.date) || a.id.
 export const waitingShared = (expenses: Expense[], date: string): Expense[] =>
   expenses.filter((x) => isShared(x.kind) && x.payout_id == null && x.date <= date).sort(byDate);
 
-/** The money on G2G now, step by step: the subscriptions and services waiting go back to whoever paid them (back),
- *  what is left (rest, below zero when G2G holds less than what is waiting) is split by the period (parts). */
-export const g2gSplit = (balance: number, expenses: Expense[], period: SharePeriod | undefined) =>
+/** The money on the platforms now, step by step: the subscriptions and services waiting go back to whoever paid them (back),
+ *  what is left (rest, below zero when they hold less than what is waiting) is split by the period (parts). */
+export const balanceSplit = (balance: number, expenses: Expense[], period: SharePeriod | undefined) =>
   payoutSplit(balance, expenses.filter((x) => x.payout_id == null && isShared(x.kind)), period);
 
-/** Each partner's part of the money on G2G now: their percentage of what is left, plus the subscriptions and services
- *  they paid themselves (see g2gSplit). Can be below zero. */
-export const g2gShares = (balance: number, expenses: Expense[], period: SharePeriod | undefined): Record<string, number> => {
-  const { parts, back } = g2gSplit(balance, expenses, period);
+/** Each partner's part of the money on the platforms now: their percentage of what is left, plus the subscriptions and services
+ *  they paid themselves (see balanceSplit). Can be below zero. */
+export const balanceShares = (balance: number, expenses: Expense[], period: SharePeriod | undefined): Record<string, number> => {
+  const { parts, back } = balanceSplit(balance, expenses, period);
   const ids = new Set([...Object.keys(parts), ...Object.keys(back)]);
   return Object.fromEntries([...ids].map((id) => [id, (toCents(parts[id] ?? 0) + toCents(back[id] ?? 0)) / 100]));
 };
@@ -93,6 +101,11 @@ export const sharesOf = (amount: number, period: SharePeriod | undefined): Recor
   }
   return Object.fromEntries(parts.map((p) => [p.id, p.cents / 100]));
 };
+
+/** One partner's share of a deal: its amount split by the shares in force on the deal's Kyiv day, with the same exact
+ *  split as everything else, so the partners' shares add up to the deal to the cent. */
+export const dealShare = (d: Deal, periods: SharePeriod[], id: string | undefined): number =>
+  (id && periods.length ? sharesOf(d.amount_eur, periodAt(periods, kyivDateOf(d.occurred_at)))[id] ?? 0 : 0);
 
 /** A payout: the picked expenses go back to whoever paid them, the rest is split by shares. */
 export const payoutSplit = (amount: number, returned: Expense[], period: SharePeriod | undefined) => {

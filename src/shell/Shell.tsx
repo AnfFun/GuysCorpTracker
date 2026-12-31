@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { plural } from '../lib/format';
+import { PLATFORMS } from '../lib/platforms';
 import { SettingsDialog } from '../settings/SettingsDialog';
 import { Brand } from '../ui/Brand';
 import { Icon } from '../ui/Icon';
@@ -97,13 +98,13 @@ export function Shell({ children }: { children: ReactNode }) {
           ) : (
             <ul className="stns">
               <li><NavLink to="/dashboard" title={mini ? 'Dashboard' : undefined}><Icon name="dash" size={22} /><span>Dashboard</span></NavLink></li>
-              <li><NavLink to="/deals" title={mini ? 'G2G deals' : undefined}><Icon name="deals" size={22} /><span>G2G deals</span></NavLink></li>
+              <li><NavLink to="/deals" title={mini ? 'Deals' : undefined}><Icon name="deals" size={22} /><span>Deals</span></NavLink></li>
               <li><NavLink to="/computer" title={mini ? 'Computer' : undefined}><Icon name="pc" size={22} /><span>Computer</span></NavLink></li>
             </ul>
           )}
         </div>
         <div className="rfoot">
-          <div className="sys"><b><i className="live" />G2G</b><span>manual entry</span></div>
+          <div className="sys"><b><i className="live" />{PLATFORMS.map((p) => p.name).join(', ')}</b><span>manual entry</span></div>
           <div className="clock"><b>{clock}</b><span>Kyiv</span></div>
         </div>
       </aside>
