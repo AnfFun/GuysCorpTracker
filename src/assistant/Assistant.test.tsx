@@ -472,10 +472,22 @@ test('what the microphone is doing is said in words, from the press to the end',
   vi.stubGlobal('webkitSpeechRecognition', class { constructor() { mic = this as never; } start() {} stop() { mic.onend(); } });
   await open();
   await userEvent.click(screen.getByRole('button', { name: 'Speak Ukrainian' }));
-  expect(screen.getByText('Waiting for the microphone. Allow it if the browser asks.')).toBeInTheDocument();
+  expect(screen.getByText('Turning the microphone on. Wait…')).toBeInTheDocument();
   act(() => mic.onaudiostart());
-  expect(screen.getByText('Listening. Speak Ukrainian…')).toBeInTheDocument();
+  expect(screen.getByText('Speak now, in Ukrainian.')).toBeInTheDocument();
   act(() => { mic.onerror({ error: 'no-speech' }); mic.onend(); });
-  expect(screen.queryByText('Listening. Speak Ukrainian…')).not.toBeInTheDocument();
+  expect(screen.queryByText('Speak now, in Ukrainian.')).not.toBeInTheDocument();
   expect(screen.getByText("Didn't hear anything.")).toBeInTheDocument();
+});
+
+test('the last word, which comes a moment after the microphone is switched off, is not lost', async () => {
+  let mic!: { onaudiostart: () => void; onresult: (e: object) => void; onend: () => void };
+  vi.stubGlobal('webkitSpeechRecognition', class { constructor() { mic = this as never; } start() {} stop() {} });
+  await open();
+  await userEvent.click(screen.getByRole('button', { name: 'Speak Ukrainian' }));
+  act(() => { mic.onaudiostart(); mic.onresult({ results: [[{ transcript: 'триста золота на' }]] }); });
+  await userEvent.click(screen.getByRole('button', { name: 'Stop listening' }));
+  act(() => { mic.onresult({ results: [[{ transcript: 'триста золота на ельдорадо' }]] }); mic.onend(); });
+  expect(field()).toHaveValue('триста золота на ельдорадо');
+  expect(screen.getByRole('button', { name: 'Speak Ukrainian' })).toBeInTheDocument();
 });

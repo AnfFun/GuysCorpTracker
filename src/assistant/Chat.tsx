@@ -75,7 +75,8 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
   }
 
   function speak() {
-    if (mic) return hush();
+    // Switched off by the person, it still has a last word to give; onEnd comes after it.
+    if (mic) return mic.stop();
     const mine = {}, before = text.trim();
     hearing.current = mine;
     setNote('');
@@ -179,7 +180,7 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
             </div>
           )}
           <p className="err" role="alert">{note}</p>
-          {mic && <p className={hears ? 'amic on' : 'amic'} role="status">{hears ? 'Listening. Speak Ukrainian…' : 'Waiting for the microphone. Allow it if the browser asks.'}</p>}
+          {mic && <p className={hears ? 'amic on' : 'amic'} role="status">{hears ? 'Speak now, in Ukrainian.' : 'Turning the microphone on. Wait…'}</p>}
           <textarea ref={field} aria-label="Message" rows={1} placeholder="Ask or paste a screenshot" value={text} onChange={(e) => { if (mic) hush(); setText(e.target.value); }} />
           <div className="abtns">
             <button className="ib" type="button" aria-label="Attach a picture" title="Attach a picture" onClick={() => file.current?.click()}><Icon name="clip" size={20} /></button>
