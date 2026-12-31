@@ -10,6 +10,7 @@ import { NOW, deal, world } from '../test/assistant';
 import { B, M, PVE, max, vlad } from '../test/fixtures';
 import { moving } from '../test/motion';
 import { Assistant } from './Assistant';
+import { markSeen } from './seen';
 import { dropChat } from './store';
 import { AssistantError } from './transport';
 
@@ -44,6 +45,8 @@ beforeEach(async () => {
   await dropChat(M);
   data = world();
   me = max;
+  localStorage.clear();
+  for (const p of [max, vlad]) markSeen(p.id, '2026-12-31');
   script = [];
   for (const f of [...Object.values(api), probe, send, readPicture, reload]) f.mockReset();
   probe.mockResolvedValue('v1');
@@ -717,4 +720,79 @@ test('the field stands in one row with its buttons', async () => {
   // Not with the messages above it.
   expect(within(row).queryByRole('alert')).not.toBeInTheDocument();
   for (const name of ['Attach a picture', 'Send']) expect(within(row).getByRole('button', { name })).toBeInTheDocument();
+});
+
+const NEWS = "Assistant: last week's summary";
+const unread = () => localStorage.clear();
+const told = (step: number) => { const m = send.mock.calls[step][1] as Param[]; return JSON.stringify(m.at(-1)); };
+
+test('a new week marks the circle; opening the chat tells of it, and the mark is gone', async () => {
+  unread();
+  script = [says('Підсумок тижня: негусто.')];
+  const { unmount } = page();
+  await userEvent.click(await screen.findByRole('button', { name: NEWS }));
+  await screen.findByRole('dialog', { name: 'Assistant' });
+  expect(await region('Last week')).toHaveTextContent('21 Dec 2026 – 27 Dec 2026');
+  expect(await log().findByText('Підсумок тижня: негусто.')).toBeInTheDocument();
+  // Nobody asked: there is no message of the person above it.
+  expect(document.querySelector('.you')).toBeNull();
+  expect(told(0)).toContain('надіслав сайт');
+  expect(told(0)).toContain('last_week');
+  expect(screen.getByRole('button', { name: 'Assistant' })).toBeInTheDocument();
+  expect(send).toHaveBeenCalledTimes(1);
+  unmount();
+  await open();
+  expect(await region('Last week')).toBeInTheDocument();
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+test('the summary is told once, though the window is closed and opened', async () => {
+  unread();
+  script = [says('Підсумок.')];
+  page();
+  await userEvent.click(await screen.findByRole('button', { name: NEWS }));
+  await log().findByText('Підсумок.');
+  await userEvent.keyboard('{Escape}');
+  await userEvent.click(screen.getByRole('button', { name: 'Assistant' }));
+  expect(log().getAllByRole('region', { name: 'Last week' })).toHaveLength(1);
+});
+
+test('without Claude the table of the week is there all the same', async () => {
+  unread();
+  script = [() => { throw new AssistantError('credits'); }];
+  page();
+  await userEvent.click(await screen.findByRole('button', { name: NEWS }));
+  expect(await region('Last week')).toBeInTheDocument();
+  expect(await screen.findByText(/out of credits/)).toBeInTheDocument();
+});
+
+test('a conversation goes on after the summary, and Claude remembers it', async () => {
+  unread();
+  script = [says('Підсумок.'), says('Через бота.')];
+  page();
+  await userEvent.click(await screen.findByRole('button', { name: NEWS }));
+  await log().findByText('Підсумок.');
+  await say('чому так мало?');
+  await log().findByText('Через бота.');
+  const m = send.mock.calls[1][1] as Param[];
+  expect(m.map((x) => x.role)).toEqual(['user', 'assistant', 'user']);
+  expect(JSON.stringify(m[0])).toContain('last_week');
+});
+
+test('the summary comes after a conversation that was there, and from data loaded anew', async () => {
+  script = [says('Привіт.')];
+  const { unmount } = await open();
+  await say('привіт');
+  await log().findByText('Привіт.');
+  unmount();
+  unread();
+  data = { ...data, deals: [deal({ id: 'late', occurred_at: '2026-12-23T10:00:00Z', amount_eur: 77 })] };
+  const fresh = data;
+  data = world();
+  reload.mockImplementation(async () => fresh);
+  script = [says('Підсумок.')];
+  page();
+  await userEvent.click(await screen.findByRole('button', { name: NEWS }));
+  expect(await region('Last week')).toHaveTextContent('€77.00');
+  expect(log().getByText('Привіт.').compareDocumentPosition(log().getByRole('region', { name: 'Last week' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

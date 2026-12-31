@@ -31,7 +31,18 @@ const bookingDraft = (card: Card): Draft | null => {
 };
 
 /** `onLeave` closes it because a page is to be looked at: the cursor goes there and not back to the circle. */
-export function Chat({ version, open, onClose, onLeave, onBusy }: { version: string; open: boolean; onClose: () => void; onLeave: () => void; onBusy: (busy: boolean) => void }) {
+interface Props {
+  version: string;
+  open: boolean;
+  onClose: () => void;
+  onLeave: () => void;
+  onBusy: (busy: boolean) => void;
+  /** Last week's summary waits to be told; onWeek is called when it is. */
+  week: boolean;
+  onWeek: () => void;
+}
+
+export function Chat({ version, open, onClose, onLeave, onBusy, week, onWeek }: Props) {
   const a = useAssistant(version);
   const { data } = useData();
   const [text, setText] = useState('');
@@ -58,6 +69,12 @@ export function Chat({ version, open, onClose, onLeave, onBusy }: { version: str
   }, [open]);
   useEffect(() => () => mic?.stop(), [mic]);
   useEffect(() => onBusy(a.busy), [a.busy, onBusy]);
+  useEffect(() => {
+    if (!open || !week || !a.ready || a.busy) return;
+    onWeek();
+    void a.tellWeek();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, week, a.ready, a.busy]);
   // New words and cards stay in view: the log glides to them, but opens at its end.
   const was = useRef(false);
   useEffect(() => {

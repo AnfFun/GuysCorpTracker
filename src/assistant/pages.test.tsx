@@ -1,9 +1,14 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { App } from '../App';
 import { M, baseData, max } from '../test/fixtures';
+import { kyivToday } from '../lib/dates';
+import { markSeen } from './seen';
+
+// Last week's summary has been told already.
+beforeEach(() => markSeen(M, kyivToday()));
 
 vi.mock('../auth/AuthProvider', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,

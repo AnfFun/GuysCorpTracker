@@ -6,6 +6,8 @@
 .acircle:hover{border-color:var(--ink)}
 .acircle.open::before{animation:none;opacity:0}
 .acircle.open{opacity:0;pointer-events:none}
+/* Something new waits in the chat. */
+.abadge{position:absolute;top:-4px;right:-4px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--red);color:#fff6f4;font:600 14px/24px var(--cond);text-align:center;box-shadow:0 0 0 3px var(--bg)}
 @keyframes apulse{0%{transform:scale(1);opacity:.75}70%,100%{transform:scale(1.55);opacity:0}}
 
 .achat{position:fixed;right:16px;bottom:16px;z-index:46;width:440px;height:min(860px,calc(100dvh - 32px));display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:18px;box-shadow:0 14px 34px rgba(0,0,0,.5);overflow:hidden}

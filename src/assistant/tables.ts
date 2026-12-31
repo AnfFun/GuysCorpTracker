@@ -136,26 +136,61 @@ type Period = { range: Range; sum: PeriodSummary };
 
 const signed = (n: number, text: string) => (n > 0 ? `+${text}` : text);
 
-/** A period, or two side by side, and the deals, expenses and payouts they were added up from. */
-export const summaryTable = (one: Period, other: Period | null, doneDeals: Deal[], data: AllData, me: Profile): Table | undefined => {
-  const newest = <T extends { date: string }>(list: T[], r: Range) => list.filter((x) => inRange(x.date, r)).sort((a, b) => b.date.localeCompare(a.date));
-  const behind = ({ range: r }: Period): Part[] => parts(
-    dealPart(doneDeals.filter((d) => inRange(kyivDateOf(d.occurred_at), r)).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)), data, me),
-    expensePart(newest(data.expenses, r), data), payoutPart(newest(data.payouts, r), data),
-  );
-  const LINES: [label: string, of: (s: PeriodSummary) => number, show: (n: number) => string][] = [
-    ['Income', (s) => s.income, eur], ['Expenses', (s) => s.expenses, eur], ['Paid out', (s) => s.paidOut, eur], ['Deals', (s) => s.deals, String], ['Gold', (s) => s.gold, gram],
-  ];
-  if (!other) return made({ title: 'Summary', about: rangeLabel(one.range), figures: LINES.map(([label, of, show]) => ({ label, value: show(of(one.sum)) })), parts: behind(one) });
-  const names = [one, other].map((p) => rangeLabel(p.range)), diff = less(one.sum, other.sum);
+const LINES: [label: string, of: (s: PeriodSummary) => number, show: (n: number) => string][] = [
+  ['Income', (s) => s.income, eur], ['Expenses', (s) => s.expenses, eur], ['Paid out', (s) => s.paidOut, eur], ['Deals', (s) => s.deals, String], ['Gold', (s) => s.gold, gram],
+];
+
+/** Two periods side by side, under these names. */
+const beside = (one: PeriodSummary, other: PeriodSummary, names: [string, string]): Part => {
+  const diff = less(one, other);
   return {
-    title: 'Summary', about: about(...names), figures: [],
-    parts: [
-      { head: [col('', 'brief'), num(names[0], 'brief'), num(names[1], 'brief'), num('Difference', 'brief')], rows: LINES.map(([label, of, show]) => [label, show(of(one.sum)), show(of(other.sum)), signed(of(diff), show(of(diff)))]) },
-      ...[one, other].flatMap((p, i) => behind(p).map((x) => ({ ...x, caption: `${x.caption}, ${names[i]}` }))),
-    ],
+    head: [col('', 'brief'), num(names[0], 'brief'), num(names[1], 'brief'), num('Difference', 'brief')],
+    rows: LINES.map(([label, of, show]) => [label, show(of(one)), show(of(other)), signed(of(diff), show(of(diff)))]),
   };
 };
+
+/** The deals, expenses and payouts a period was added up from, newest first. */
+const behind = (r: Range, doneDeals: Deal[], data: AllData, me: Profile): Part[] => {
+  const newest = <T extends { date: string }>(list: T[]) => list.filter((x) => inRange(x.date, r)).sort((a, b) => b.date.localeCompare(a.date));
+  return parts(
+    dealPart(doneDeals.filter((d) => inRange(kyivDateOf(d.occurred_at), r)).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)), data, me),
+    expensePart(newest(data.expenses), data), payoutPart(newest(data.payouts), data),
+  );
+};
+
+/** A period, or two side by side, and the deals, expenses and payouts they were added up from. */
+export const summaryTable = (one: Period, other: Period | null, doneDeals: Deal[], data: AllData, me: Profile): Table | undefined => {
+  if (!other) return made({ title: 'Summary', about: rangeLabel(one.range), figures: LINES.map(([label, of, show]) => ({ label, value: show(of(one.sum)) })), parts: behind(one.range, doneDeals, data, me) });
+  const names: [string, string] = [rangeLabel(one.range), rangeLabel(other.range)];
+  return {
+    title: 'Summary', about: about(...names), figures: [],
+    parts: [beside(one.sum, other.sum, names), ...[one, other].flatMap((p, i) => behind(p.range, doneDeals, data, me).map((x) => ({ ...x, caption: `${x.caption}, ${names[i]}` })))],
+  };
+};
+
+interface Week {
+  one: Period;
+  before: Period;
+  mine: number;
+  shareNow: number;
+  /** What each bot and each platform brought: its name, deals and euros. */
+  sources: { name: string; deals: number; eur: number }[];
+  waiting: Expense[];
+}
+
+/** The week that ended, as the assistant tells of it on Monday. */
+export const weekTable = (w: Week, doneDeals: Deal[], data: AllData, me: Profile): Table => ({
+  title: 'Last week', about: rangeLabel(w.one.range),
+  figures: [{ label: 'Income', value: eur(w.one.sum.income) }, { label: 'Your part', value: eur(w.mine) }, { label: 'Your share now', value: eur(w.shareNow) }],
+  parts: [
+    beside(w.one.sum, w.before.sum, ['Last week', 'Week before']),
+    ...parts(
+      { caption: 'Where it came from', head: [col('Bot or platform', 'brief'), num('Deals'), num('Amount', 'brief')], rows: w.sources.map((s) => [s.name, String(s.deals), eur(s.eur)]) },
+      owedPart('Waits to be returned', w.waiting, (x) => (isShared(x.kind) ? x.amount_eur : leftEur(x)), data),
+    ),
+    ...behind(w.one.range, doneDeals, data, me),
+  ],
+});
 
 const dayName = (iso: string) => `${weekday(kyivDateOf(iso))} ${dm(kyivDateOf(iso))}`;
 const length = (list: Times[]) => list.reduce((s, t) => s + minutes(t), 0);

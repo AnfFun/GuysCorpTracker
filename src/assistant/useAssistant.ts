@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { usePower } from '../data/PowerProvider';
 import type { AllData } from '../data/api';
+import { kyivToday } from '../lib/dates';
 import { whereN } from '../lib/format';
 import { useToast } from '../shell/Toast';
 import { cardText, saveCard } from './cards';
@@ -13,6 +14,7 @@ import { runTool } from './run';
 import { dropChat, loadChat, saveChat, type Chat, type Item } from './store';
 import { AssistantError, send, type Failure } from './transport';
 import type { Action, Card, Table } from './types';
+import { weekMessage, weekSummary } from './week';
 
 /** Why the last answer isn't there, and what can be done about it. */
 export interface Problem {
@@ -38,6 +40,8 @@ const UNFINISHED: Problem = { text: 'The answer is not finished.', way: 'retry' 
 /** Stop stands where Send was: a double click on Send must not stop what it just asked. */
 const SETTLE = 400;
 const LONG = 100_000;
+/** How long to wait for fresh data before the week is told from what is here. */
+const PATIENCE = 4000;
 
 /** What happened to a card since Claude last heard of it. */
 const eventOf = (card: Card, data: AllData): string | null => {
@@ -71,6 +75,8 @@ export function useAssistant(version: string) {
   const [doing, setDoing] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
   const request = useRef<AbortController | null>(null);
+  /** The chat kept in this browser has been looked for: until then nothing may be added, or it would be lost. */
+  const [ready, setReady] = useState(false);
   const asked = useRef(0);
   /** The number of the last card. It goes on in a new chat, so that a late Undo or save can't hit another card. */
   const last = useRef(0);
@@ -90,9 +96,9 @@ export function useAssistant(version: string) {
   useEffect(() => {
     let on = true;
     void loadChat(uid, version, Date.now()).then((old) => {
-      if (!on || !old || chat.current.items.length) return;
-      chat.current = old;
-      redraw((n) => n + 1);
+      if (!on) return;
+      if (old && !chat.current.items.length) chat.current = old;
+      setReady(true);
     });
     return () => { on = false; request.current?.abort(); };
   }, [uid, version]);
@@ -166,6 +172,26 @@ export function useAssistant(version: string) {
     }
   }
 
+  const context = (events: string[]) => {
+    const w = world.current;
+    return contextLine({ now: Date.now(), me: w.me, page: w.page, bots: w.data.bots.filter((b) => !b.archived_at).map((b) => whereN(b.name)), events });
+  };
+
+  /** The site speaks first: last week's table, and a few words of Claude's about it. */
+  async function tellWeek() {
+    if (request.current) return;
+    setDoing('Adding up last week…');
+    const fresh = await Promise.race([world.current.reload().catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), PATIENCE))]);
+    // The person was quicker and has asked something: the table comes, and Claude is busy with their question.
+    const { table, facts } = weekSummary(fresh ?? world.current.data, world.current.me, kyivToday());
+    if (request.current) return add({ kind: 'table', table });
+    change({
+      items: [...chat.current.items, { kind: 'table', table }],
+      messages: [...chat.current.messages, { role: 'user', content: [{ type: 'text', text: context([]) }, { type: 'text', text: weekMessage(facts) }] }],
+    });
+    void ask();
+  }
+
   function say(text: string, pictures: Picture[]) {
     if (request.current || (!text.trim() && !pictures.length)) return;
     const w = world.current;
@@ -176,7 +202,7 @@ export function useAssistant(version: string) {
       messages: [...chat.current.messages, {
         role: 'user',
         content: [
-          { type: 'text', text: contextLine({ now: Date.now(), me: w.me, page: w.page, bots: w.data.bots.filter((b) => !b.archived_at).map((b) => whereN(b.name)), events }) },
+          { type: 'text', text: context(events) },
           ...pictures.map((p) => p.block),
           ...(text.trim() ? [{ type: 'text' as const, text: text.trim() }] : []),
         ],
@@ -201,7 +227,7 @@ export function useAssistant(version: string) {
 
   return {
     items: chat.current.items, live, doing, problem: problem ?? waiting, busy: !!doing, long: chat.current.tokens > LONG,
-    say, fresh,
+    ready, say, fresh, tellWeek,
     retry: () => { if (!request.current) void ask(); },
     stop: () => { if (performance.now() - asked.current > SETTLE) request.current?.abort(); },
     press: (card: Card) => saveCard(card, { data: world.current.data, reload: world.current.reload, show: toast.show, refreshMe }, (patch) => patchCard(card.id, patch)),

@@ -49,7 +49,7 @@ const pick = <T extends { id: string; amount_eur: number }>(o: Input, list: T[],
   const all = list.filter((x) => !ids || ids.includes(x.id)).sort(by[sort]), cut = limit !== undefined && limit < all.length;
   return { list: cut ? all.slice(0, limit) : all, said: [ids && 'picked out', cut ? `${LIMITED[sort]} ${limit}` : sort !== 'newest' && `${LIMITED[sort]} first`].filter(Boolean).join(', ') || undefined };
 };
-const sums = <T>(list: T[], of: (x: T) => string, eur: (x: T) => number): Record<string, number> =>
+export const sums = <T>(list: T[], of: (x: T) => string, eur: (x: T) => number): Record<string, number> =>
   Object.fromEntries([...new Set(list.map(of))].map((k) => [k, sumEur(list.filter((x) => of(x) === k), eur)]));
 
 const overview: Tool = (_input, env) => {
@@ -145,7 +145,7 @@ const preview: Tool = (input, env) => {
   }, env, previewTable(d, p, picked, data));
 };
 
-const inWords = (s: PeriodSummary) => ({ income_eur: s.income, expenses_eur: s.expenses, paid_out_eur: s.paidOut, deals: s.deals, gold: s.gold });
+export const inWords = (s: PeriodSummary) => ({ income_eur: s.income, expenses_eur: s.expenses, paid_out_eur: s.paidOut, deals: s.deals, gold: s.gold });
 
 const summary: Tool = (input, env) => {
   const o = fields(input), r = range(o), other = range(o, 'compare_from', 'compare_to'), s = periodSummary(env.data, r);

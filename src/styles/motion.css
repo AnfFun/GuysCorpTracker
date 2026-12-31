@@ -78,6 +78,8 @@ dialog[open]::backdrop{opacity:1;transition-duration:.32s;transition-timing-func
 .acircle:hover img{transform:scale(calc(1 + .08*var(--move))) rotate(calc(-7deg*var(--move)))}
 .acircle:active{transform:scale(calc(1 - .07*var(--move)))}
 @keyframes boarding{from{opacity:0;transform:translateY(calc(18px*var(--move))) scale(calc(1 - .4*var(--move)))}}
+.abadge{animation:news .5s var(--out) .4s backwards}
+@keyframes news{from{opacity:0;transform:scale(calc(1 - .8*var(--move)))}}
 /* Words come into focus as they are said. */
 .asays span{animation:say .42s ease-out backwards}
 @keyframes say{from{opacity:0;filter:blur(calc(5px*var(--move)))}}

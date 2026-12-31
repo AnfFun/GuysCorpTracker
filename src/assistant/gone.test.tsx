@@ -1,8 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 import { max } from '../test/fixtures';
 import { Assistant } from './Assistant';
+import { kyivToday } from '../lib/dates';
+import { markSeen } from './seen';
+
+// Last week's summary has been told already.
+beforeEach(() => markSeen(max.id, kyivToday()));
 
 vi.mock('./probe', () => ({ probe: async () => 'v1' }));
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me: max }) }));
