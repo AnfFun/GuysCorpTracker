@@ -42,7 +42,7 @@ export function Assistant() {
   return (
     <>
       <button
-        className={['acircle', open && 'open', busy && 'thinking'].filter(Boolean).join(' ')} ref={circle} type="button" aria-label="Assistant" aria-expanded={open} aria-controls="assistant"
+        className={['acircle', open && 'open', busy && 'thinking'].filter(Boolean).join(' ')} ref={circle} type="button" aria-label="Assistant" tabIndex={open ? -1 : 0} aria-expanded={open} aria-controls="assistant"
         onClick={() => { if (open) close(); else { setUsed(true); setOpen(true); } }}
       >
         <img src="/assistant.webp" alt="" width={60} height={60} />

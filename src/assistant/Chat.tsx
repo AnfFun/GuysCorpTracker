@@ -157,6 +157,8 @@ export function Chat({ version, open, onClose, onLeave, onBusy }: { version: str
     <>
       <div className="achat" id="assistant" ref={root} role="dialog" aria-label="Assistant" hidden={!open} onKeyDown={onKey} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
         <header>
+          {/* The circle gives its place to the window, and the pirate comes along. */}
+          <img src="/assistant.webp" alt="" width={36} height={36} className={a.busy ? 'thinking' : undefined} />
           <h2>Assistant</h2>
           {!empty && <button className="lnk" type="button" onClick={() => { hush(); a.fresh(); setNote(''); field.current?.focus(); }}>New chat</button>}
           <button className="ib" type="button" aria-label="Close" onClick={onClose}><Icon name="del" size={20} /></button>
@@ -200,13 +202,13 @@ export function Chat({ version, open, onClose, onLeave, onBusy }: { version: str
           )}
           <p className="err" role="alert">{note}</p>
           {mic && <p className={hears ? 'amic on' : 'amic'} role="status">{hears ? 'Speak now, in Ukrainian.' : 'Turning the microphone on. Wait…'}</p>}
-          <textarea ref={field} aria-label="Message" rows={1} placeholder="Ask or paste a screenshot" value={text} onChange={(e) => { if (mic) hush(); setText(e.target.value); }} />
           <div className="abtns">
             <button className="ib" type="button" aria-label="Attach a picture" title="Attach a picture" onClick={() => file.current?.click()}><Icon name="clip" size={20} /></button>
             <input ref={file} type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => { void take([...(e.target.files ?? [])]); e.target.value = ''; }} />
             {canListen() && (
               <button className={mic ? 'ib on' : 'ib'} type="button" aria-label={mic ? 'Stop listening' : 'Speak Ukrainian'} title={mic ? 'Stop listening' : 'Speak Ukrainian'} aria-pressed={!!mic} onClick={speak}><Icon name="mic" size={20} /></button>
             )}
+            <textarea ref={field} aria-label="Message" rows={1} placeholder="Ask or paste a picture" value={text} onChange={(e) => { if (mic) hush(); setText(e.target.value); }} />
             {a.busy
               ? <button className="ib go" type="button" aria-label="Stop" title="Stop" onClick={a.stop}><Icon key="stop" name="stop" size={20} /></button>
               : <button className="ib go" type="button" aria-label="Send" title="Send" onClick={submit}><Icon key="send" name="send" size={20} /></button>}

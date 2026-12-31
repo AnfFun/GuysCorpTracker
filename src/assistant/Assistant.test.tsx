@@ -685,3 +685,36 @@ test('a card without a form has no Edit, and saving a profile renews the name ev
   expect(await within(card).findByText('Saved')).toBeInTheDocument();
   expect(refreshMe).toHaveBeenCalled();
 });
+
+test('open, the chat takes the place of the circle, and closing gives it back', async () => {
+  await open();
+  const circle = screen.getByRole('button', { name: 'Assistant' });
+  // Out of sight and out of the way of Tab, but still there for the focus to come back to.
+  expect(circle).toHaveClass('open');
+  expect(circle).toHaveAttribute('tabindex', '-1');
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Assistant' })).getByRole('button', { name: 'Close' }));
+  expect(circle).not.toHaveClass('open');
+  expect(circle).toHaveAttribute('tabindex', '0');
+  expect(circle).toHaveFocus();
+});
+
+test('the pirate in the head of the chat rocks while an answer is on its way', async () => {
+  let done!: (m: object) => void;
+  script = [() => new Promise<object>((r) => { done = r; })];
+  await open();
+  const pirate = document.querySelector('.achat header img')!;
+  expect(pirate).toHaveAttribute('alt', '');
+  expect(pirate).not.toHaveClass('thinking');
+  await say('привіт');
+  await waitFor(() => expect(pirate).toHaveClass('thinking'));
+  await act(async () => done({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Йо-хо.' }], usage: { input_tokens: 1, output_tokens: 1 } }));
+  expect(pirate).not.toHaveClass('thinking');
+});
+
+test('the field stands in one row with its buttons', async () => {
+  await open();
+  const row = field().parentElement!;
+  // Not with the messages above it.
+  expect(within(row).queryByRole('alert')).not.toBeInTheDocument();
+  for (const name of ['Attach a picture', 'Send']) expect(within(row).getByRole('button', { name })).toBeInTheDocument();
+});

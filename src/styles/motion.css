@@ -65,7 +65,7 @@ dialog[open]::backdrop{opacity:1;transition-duration:.32s;transition-timing-func
 .ib:active,.me:active,.chips button:active,.ddb:active{transform:translateY(calc(1px*var(--move)))}
 
 /* The assistant. The window grows out of the circle and goes back into it; on a phone it comes up from the bottom. */
-.achat{transform-origin:calc(100% - 30px) calc(100% + 46px);transition:opacity .3s var(--out),transform .34s var(--out),display .34s allow-discrete}
+.achat{transform-origin:calc(100% - 38px) calc(100% - 38px);transition:opacity .3s var(--out),transform .34s var(--out),display .34s allow-discrete}
 .achat[hidden]{opacity:0;transform:scale(calc(1 - .3*var(--move)));pointer-events:none;transition:opacity var(--leave) ease-in,transform var(--leave) ease-in,display var(--leave) allow-discrete}
 @starting-style{.achat{opacity:0;transform:scale(calc(1 - .3*var(--move)))}}
 @media(max-width:640px){
@@ -73,7 +73,7 @@ dialog[open]::backdrop{opacity:1;transition-duration:.32s;transition-timing-func
  .achat[hidden]{transform:translateY(calc(40px*var(--move)))}
  @starting-style{.achat{transform:translateY(calc(56px*var(--move)))}}
 }
-.acircle{animation:boarding .5s var(--out);transition:border-color .16s,transform .2s var(--out)}
+.acircle{animation:boarding .5s var(--out);transition:border-color .16s,transform .2s var(--out),opacity .2s var(--out)}
 .acircle img{transition:transform .3s var(--out)}
 .acircle:hover img{transform:scale(calc(1 + .08*var(--move))) rotate(calc(-7deg*var(--move)))}
 .acircle:active{transform:scale(calc(1 - .07*var(--move)))}
@@ -93,7 +93,7 @@ dialog[open]::backdrop{opacity:1;transition-duration:.32s;transition-timing-func
 .adoing::after{left:4px;width:14px;height:7px;margin-top:-3.5px;border-radius:4px;background:var(--ink);box-shadow:0 0 0 2px var(--panel);transform:translateX(13px)}
 @media(prefers-reduced-motion:no-preference){
  .adoing::after{animation:train 1.1s cubic-bezier(.65,0,.35,1) infinite alternate}
- .acircle.thinking img{animation:rock 1.9s ease-in-out infinite}
+ .acircle.thinking img,.achat>header .thinking{animation:rock 1.9s ease-in-out infinite}
  .abtns .on{animation:listen 1.5s ease-out infinite}
 }
 @keyframes train{from{transform:translateX(0)}to{transform:translateX(26px)}}

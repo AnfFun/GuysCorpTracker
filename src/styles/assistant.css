@@ -1,14 +1,15 @@
-/* The assistant: a pulsing circle in the corner of every page, and the chat over it. Bone, not scarlet: scarlet is only
+/* The assistant: a pulsing circle in the corner of every page, and the chat that takes its place. Bone, not scarlet: scarlet is only
    for your own route. The toast (z-index 50) stays above both. */
 .acircle{position:fixed;right:24px;bottom:24px;z-index:45;width:60px;height:60px;padding:0;border:2px solid var(--bone);border-radius:50%;background:var(--bg);cursor:pointer;box-shadow:0 14px 34px rgba(0,0,0,.5)}
 .acircle img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
 .acircle::before{content:'';position:absolute;inset:-2px;border:2px solid var(--bone);border-radius:50%;pointer-events:none;animation:apulse 2.4s ease-out infinite}
 .acircle:hover{border-color:var(--ink)}
 .acircle.open::before{animation:none;opacity:0}
+.acircle.open{opacity:0;pointer-events:none}
 @keyframes apulse{0%{transform:scale(1);opacity:.75}70%,100%{transform:scale(1.55);opacity:0}}
 
-.achat{position:fixed;right:24px;bottom:100px;z-index:46;width:380px;height:min(620px,calc(100dvh - 120px));display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:18px;box-shadow:0 14px 34px rgba(0,0,0,.5);overflow:hidden}
-.achat header{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 20px;border-bottom:1px solid var(--line)}
+.achat{position:fixed;right:16px;bottom:16px;z-index:46;width:440px;height:min(860px,calc(100dvh - 32px));display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line2);border-radius:18px;box-shadow:0 14px 34px rgba(0,0,0,.5);overflow:hidden}
+.achat header{display:flex;align-items:center;gap:12px;padding:6px 8px 6px 16px;border-bottom:1px solid var(--line)}
 .achat header h2{flex:1}
 .achat header .ib{border-color:transparent}
 .alog{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:16px 20px;display:flex;flex-direction:column;gap:14px}
@@ -61,23 +62,35 @@ dialog:has(.atfull){width:min(820px,calc(100% - 32px))}
 .atfull dd{margin:0;font:600 24px/1.2 var(--cond)}
 .atfull .hint{margin:4px 0 0}
 
-.asay{border-top:1px solid var(--line);padding:12px;display:grid;gap:8px}
+.achat>header img{flex:none;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px var(--bone)}
+.asay{border-top:1px solid var(--line);padding:10px 12px;display:grid;gap:8px}
 .asay .err:empty{display:none}
 .amic{margin:0;display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:14px}
 .amic::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--mut)}
 .amic.on::before{background:var(--bone);animation:ablink 1.2s ease-in-out infinite}
-.asay textarea{width:100%;min-height:48px;max-height:140px;field-sizing:content;resize:none}
-.abtns{display:flex;gap:8px}
-.abtns .go{margin-left:auto;background:var(--red);border-color:var(--red);color:#fff6f4}
+.asay textarea{flex:1;min-width:0;min-height:44px;padding:9px 12px;max-height:140px;field-sizing:content;resize:none}
+.abtns{display:flex;align-items:flex-end;gap:8px}
+.abtns .ib{flex:none}
+.abtns .go{background:var(--red);border-color:var(--red);color:#fff6f4}
 .abtns .on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .athumbs{display:flex;flex-wrap:wrap;gap:8px}
 .athumbs img{display:block;width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line2)}
 .athumbs button{position:relative;padding:0;border:0;background:none;cursor:pointer;border-radius:10px}
 .athumbs button .ic{position:absolute;top:4px;right:4px;padding:2px;width:22px;height:22px;border-radius:50%;background:var(--bg);color:var(--ink)}
 
+/* A low screen, such as a laptop with everything enlarged: the window takes all of it, and a card with its words fits. */
+@media(min-width:1024px) and (max-height:640px){
+ .achat{right:8px;bottom:8px;width:500px;height:calc(100dvh - 16px)}
+ .achat header{padding-block:2px}
+ .alog{padding:10px 16px;gap:10px}
+ .alog .you{padding:7px 12px}
+ .acard{padding:10px 14px;gap:7px}
+ .acard dl{gap:1px}
+ .asay{padding-block:8px}
+}
 @media(max-width:1023px){
  .acircle{right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px))}
- .achat{right:16px;bottom:calc(160px + env(safe-area-inset-bottom,0px));height:min(620px,calc(100dvh - 180px))}
+ .achat{bottom:calc(84px + env(safe-area-inset-bottom,0px));height:min(860px,calc(100dvh - 100px))}
 }
 /* A phone: the whole screen, as much of it as the keyboard leaves (--vh and --vt come from Chat.tsx). */
 @media(max-width:640px){
