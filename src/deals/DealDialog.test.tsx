@@ -80,3 +80,22 @@ test('the deal dialog uses no system select or date field', () => {
   const { container } = render(<DealDialog open deal={null} onClose={() => {}} />);
   expect(container.querySelectorAll('select, input[type=date]')).toHaveLength(0);
 });
+
+test('the form opens filled in from a draft, and hands over what it saved', async () => {
+  const onSaved = vi.fn();
+  render(<DealDialog open deal={null} draft={{ bot_id: PVE, platform: 'eldorado', date: '2026-12-12', gold: 300, amount: 33 }} onClose={() => {}} onSaved={onSaved} />);
+  expect(screen.getByRole('button', { name: 'Bot & where EU-PVE-Alliance' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Platform Eldorado' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Gold in the deal, g')).toHaveValue('300');
+  await userEvent.click(screen.getByRole('button', { name: 'Add deal' }));
+  expect(saveDeal).toHaveBeenCalledWith(expect.objectContaining({ bot_id: PVE, platform: 'eldorado', gold_qty: 300, amount_eur: 33 }));
+  expect(onSaved).toHaveBeenCalledWith({ id: 'new' });
+});
+
+test('over a deal being edited, the draft wins', async () => {
+  const deal: Deal = { id: 'd1', bot_id: PVP, occurred_at: '2026-12-12T10:00:00Z', gold_qty: 250, amount_eur: 27.5, status: 'done', source: 'manual', platform: 'g2g', created_by: null };
+  render(<DealDialog open deal={deal} draft={{ bot_id: PVP, platform: 'g2g', date: '2026-12-12', gold: 350, amount: 27.5 }} onClose={() => {}} />);
+  expect(screen.getByLabelText('Gold in the deal, g')).toHaveValue('350');
+  await userEvent.click(screen.getByRole('button', { name: 'Save deal' }));
+  expect(saveDeal).toHaveBeenCalledWith(expect.objectContaining({ id: 'd1', gold_qty: 350, occurred_at: '2026-12-12T10:00:00Z' }));
+});

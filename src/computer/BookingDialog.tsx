@@ -1,29 +1,35 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthProvider';
-import { addBookings, deleteBookings, deleteRow, restoreRow, saveBooking } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { usePower } from '../data/PowerProvider';
 import { addDays, kyivAt, kyivDateOf, kyivMinutes, kyivTimeOf, kyivToday, weekStart } from '../lib/dates';
 import { dm } from '../lib/format';
 import { clip, gaps, minutes, soon, type Hours } from '../lib/free';
 import { nameOf } from '../lib/people';
-import { DAY, STEP, clash, dayBlocks, dayLabel, hm, moment, span, takenBy, weekday, type Times } from '../lib/schedule';
+import { DAY, STEP, dayBlocks, dayLabel, hm, moment, span, weekday, type Times } from '../lib/schedule';
 import type { Booking } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
 import { Dropdown } from '../ui/Dropdown';
+import { bookingProblems, clock, removeBooking, rowsOf, running, storeBooking, type BookingDraft } from './bookingActions';
 
-/** What the form opens on: your booking to change, or hours of a day to book. */
-export type Draft = { booking: Booking } | (Hours & { date: string });
+/** What the form opens on: your booking to change (on the hours it is to move to, if given), or hours to book on a day
+ *  or on several of one week. */
+export type Draft = { booking: Booking; to?: BookingDraft } | (Hours & { date: string; dates?: string[] });
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const clock = (min: number) => `${pad(Math.floor((min % DAY) / 60))}:${pad(min % 60)}`;
+type OnSaved = (saved: Booking[]) => void;
 
-export function BookingDialog({ draft, onClose }: { draft: Draft | null; onClose: () => void }) {
-  return <Dialog open={!!draft} onClose={onClose}>{draft && <BookingForm draft={draft} onClose={onClose} />}</Dialog>;
+export function BookingDialog({ draft, onClose, onSaved }: { draft: Draft | null; onClose: () => void; onSaved?: OnSaved }) {
+  return <Dialog open={!!draft} onClose={onClose}>{draft && <BookingForm draft={draft} onClose={onClose} onSaved={onSaved} />}</Dialog>;
 }
 
-function BookingForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+const opensOn = (draft: Draft): BookingDraft => {
+  if (!('booking' in draft)) return { dates: draft.dates ?? [draft.date], from: draft.from, len: draft.len };
+  const { booking: b, to } = draft;
+  return to ?? { dates: [kyivDateOf(b.starts_at)], from: kyivMinutes(b.starts_at), len: minutes(b) };
+};
+
+function BookingForm({ draft, onClose, onSaved }: { draft: Draft; onClose: () => void; onSaved?: OnSaved }) {
   const { data, reload } = useData();
   const { me } = useAuth();
   const toast = useToast();
@@ -31,25 +37,21 @@ function BookingForm({ draft, onClose }: { draft: Draft; onClose: () => void }) 
   const daysId = useId();
   const booking = 'booking' in draft ? draft.booking : null;
   // New hours can go on several days at once; a booking being changed has one.
-  const [dates, setDates] = useState([booking ? kyivDateOf(booking.starts_at) : (draft as Hours & { date: string }).date]);
-  const [from, setFrom] = useState(booking ? kyivMinutes(booking.starts_at) : (draft as Hours).from);
-  const [len, setLen] = useState(booking ? minutes(booking) : (draft as Hours).len);
+  const [start] = useState(() => opensOn(draft));
+  const [dates, setDates] = useState(start.dates);
+  const [from, setFrom] = useState(start.from);
+  const [len, setLen] = useState(start.len);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
   const now = Date.now(), today = kyivToday();
   const others = data.bookings.filter((b) => b.id !== booking?.id);
   const cuts = (power?.cuts ?? []).filter((c) => Date.parse(c.ends_at) > now);
-  const rowOn = (d: string): Times => ({ starts_at: kyivAt(d, from), ends_at: kyivAt(d, from + len) });
-  // The half hour that is running can still be booked.
-  const running = Math.floor(now / (STEP * 60000)) * STEP * 60000;
+  const rowOn = (d: string): Times => rowsOf({ dates: [d], from, len })[0];
 
   /** Why these hours can't be had on a day, if they can't. */
-  const problem = (d: string): string => {
-    const row = rowOn(d), hit = clash(others, row.starts_at, row.ends_at);
-    if (hit) return takenBy(hit, data.profiles, me?.id);
-    return !booking && Date.parse(row.starts_at) < running ? 'This time has already passed.' : '';
-  };
+  const problem = (d: string): string =>
+    bookingProblems({ dates: [d], from, len }, booking, { bookings: others, profiles: data.profiles, meId: me?.id, now })[0]?.text ?? '';
   const dayName = (d: string) => `${weekday(d)} ${dm(d)}`;
   const many = dates.length > 1;
   const problems = dates.flatMap((d) => (problem(d) ? [`${many ? `${dayName(d)}: ` : ''}${problem(d)}`] : [])).join(' ');
@@ -84,14 +86,13 @@ function BookingForm({ draft, onClose }: { draft: Draft; onClose: () => void }) 
     if (hit) return ` · ${hit.b.profile_id === me?.id ? 'you' : nameOf(data.profiles, hit.b.profile_id)}`;
     return marks.some((x) => x.cuts.some(on)) ? ' · no power' : '';
   };
-  const first = dates[0] === today ? kyivMinutes(new Date(running).toISOString()) : 0;
+  const first = dates[0] === today ? kyivMinutes(new Date(running(now)).toISOString()) : 0;
   const starts = Array.from({ length: DAY / STEP }, (_, i) => i * STEP).filter((m) => m >= first || m === from);
 
   async function run(what: () => Promise<void>) {
     setBusy(true);
     try {
       await what();
-      await reload();
       onClose();
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x));
@@ -104,28 +105,13 @@ function BookingForm({ draft, onClose }: { draft: Draft; onClose: () => void }) 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || problems) return;
-    const rows = dates.map(rowOn), hours = `${clock(from)}–${clock(from + len)}`, when = `${dayLabel(dates[0], today)}, ${hours}`;
-    if (Date.parse(rows[0].ends_at) <= Date.now()) return setErr('This time has already passed.');
     void run(async () => {
-      if (booking) {
-        await saveBooking({ id: booking.id, ...rows[0] });
-        return toast.show(`Moved to ${when}`);
-      }
-      const saved = await addBookings(rows);
-      toast.show(many ? `Booked ${dates.length} days, ${hours}` : `Booked: ${when}`, async () => {
-        await deleteBookings(saved.map((b) => b.id));
-        await reload();
-      });
+      const saved = await storeBooking({ dates, from, len }, booking, { reload, show: toast.show });
+      onSaved?.(saved);
     });
   }
 
-  const remove = () => void run(async () => {
-    const gone = await deleteRow('pc_bookings', booking!.id);
-    toast.show(`Booking deleted: ${moment(booking!.starts_at, Date.now())}`, async () => {
-      await restoreRow('pc_bookings', gone);
-      await reload();
-    });
-  });
+  const remove = () => void run(() => removeBooking(booking!, { reload, show: toast.show }));
 
   return (
     <form className="dlg" onSubmit={submit} noValidate>

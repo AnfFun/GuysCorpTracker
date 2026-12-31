@@ -1,21 +1,29 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { deleteRow, saveDeal } from '../data/api';
 import { useData } from '../data/DataProvider';
-import { kyivDateOf, kyivMoment, kyivToday } from '../lib/dates';
-import { eur, parseNum, whereN } from '../lib/format';
-import { roundEur } from '../lib/money';
+import { kyivDateOf, kyivToday } from '../lib/dates';
+import { parseNum, whereN } from '../lib/format';
 import { PLATFORM_OPTIONS } from '../lib/platforms';
 import type { Deal, Platform } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
 import { DatePicker } from '../ui/DatePicker';
 import { Dropdown } from '../ui/Dropdown';
+import { dealProblem, storeDeal, type DealDraft } from './dealActions';
 
-export function DealDialog({ open, deal, onClose, onSaved }: { open: boolean; deal: Deal | null; onClose: () => void; onSaved?: () => void }) {
+interface Props {
+  open: boolean;
+  deal: Deal | null;
+  /** What the fields open on instead of the deal's own values, or of an empty form. */
+  draft?: DealDraft;
+  onClose: () => void;
+  onSaved?: (saved: Deal) => void;
+}
+
+export function DealDialog({ open, deal, draft, onClose, onSaved }: Props) {
   const { data, reload } = useData();
   const toast = useToast();
   const today = kyivToday();
-  const bots = data.bots.filter((b) => !b.archived_at || b.id === deal?.bot_id);
+  const bots = data.bots.filter((b) => !b.archived_at || b.id === (draft ?? deal)?.bot_id);
   const [bot, setBot] = useState('');
   const [platform, setPlatform] = useState<Platform>('g2g');
   const [date, setDate] = useState(today);
@@ -25,33 +33,25 @@ export function DealDialog({ open, deal, onClose, onSaved }: { open: boolean; de
 
   useEffect(() => {
     if (!open) return;
-    setBot(deal?.bot_id ?? bots[0]?.id ?? '');
-    setPlatform(deal?.platform ?? 'g2g');
-    setDate(deal ? kyivDateOf(deal.occurred_at) : today);
-    setQty(deal ? String(deal.gold_qty) : '');
-    setAmt(deal ? String(deal.amount_eur) : '');
+    const from = draft ?? (deal && { bot_id: deal.bot_id, platform: deal.platform, date: kyivDateOf(deal.occurred_at), gold: deal.gold_qty, amount: deal.amount_eur });
+    setBot(from?.bot_id ?? bots[0]?.id ?? '');
+    setPlatform(from?.platform ?? 'g2g');
+    setDate(from?.date ?? today);
+    setQty(from ? String(from.gold) : '');
+    setAmt(from ? String(from.amount) : '');
     setErr('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, deal?.id]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const q = parseNum(qty), n = parseNum(amt);
-    if (!(q > 0)) return setErr('Enter how much gold the deal was for.');
-    if (!(n > 0)) return setErr('Enter the final amount after commission.');
-    if (!bot) return setErr('Add a bot first.');
-    const occurred_at = deal && kyivDateOf(deal.occurred_at) === date ? deal.occurred_at : kyivMoment(date);
-    const row = { bot_id: bot, occurred_at, gold_qty: q, amount_eur: roundEur(n), platform };
+    const entered = { bot_id: bot, platform, date, gold: parseNum(qty), amount: parseNum(amt) };
+    const problem = dealProblem(entered);
+    if (problem) return setErr(problem);
     try {
-      const saved = await saveDeal(deal ? { id: deal.id, ...row } : row);
-      await reload();
+      const saved = await storeDeal(entered, deal, { reload, show: toast.show });
       onClose();
-      onSaved?.();
-      if (deal) toast.show(`Deal of ${eur(row.amount_eur)} updated`);
-      else toast.show(`Deal of ${eur(row.amount_eur)} added`, async () => {
-        await deleteRow('deals', saved.id);
-        await reload();
-      });
+      onSaved?.(saved);
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x));
     }

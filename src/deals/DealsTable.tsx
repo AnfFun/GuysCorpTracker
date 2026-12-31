@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
-import { deleteRow, restoreRow } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf, kyivTimeOf, kyivToday } from '../lib/dates';
 import { dealTotals } from '../lib/figures';
@@ -17,6 +16,7 @@ import { Dropdown } from '../ui/Dropdown';
 import { Gold } from '../ui/Gold';
 import { Icon } from '../ui/Icon';
 import { ShowMore, useShowMore } from '../ui/ShowMore';
+import { removeDeal } from './dealActions';
 
 /** Every deal, with its own server, platform and period filters (everything by default). */
 export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit: (d: Deal) => void; period?: Period }) {
@@ -38,12 +38,7 @@ export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit
 
   async function remove(d: Deal) {
     try {
-      const old = await deleteRow('deals', d.id);
-      await reload();
-      toast.show(`Deal of ${eur(d.amount_eur)} deleted`, async () => {
-        await restoreRow('deals', old);
-        await reload();
-      });
+      await removeDeal(d, { reload, show: toast.show });
     } catch (x) {
       toast.show(x instanceof Error ? x.message : String(x));
     }

@@ -7,6 +7,7 @@ import type { Power } from '../data/power';
 import { kyivAt } from '../lib/dates';
 import { M, V, baseData, max } from '../test/fixtures';
 import { optionsOf, pickOption } from '../test/ui';
+import { BookingDialog } from './BookingDialog';
 import { ComputerPage } from './ComputerPage';
 
 const saveBooking = vi.fn(), addBookings = vi.fn(), deleteBookings = vi.fn(), deleteRow = vi.fn(), restoreRow = vi.fn(), reload = vi.fn(), show = vi.fn();
@@ -559,4 +560,20 @@ test('dragging onto a power cut says so before and after the drop', async () => 
   expect(screen.getByText('Today, 22:00–04:00, no power 22:00–01:30')).toBeInTheDocument();
   drop();
   await waitFor(() => expect(show).toHaveBeenCalledWith('Moved to Today, 22:00–04:00, no power 22:00–01:30', expect.any(Function)));
+});
+
+test('the form opens on several days of next week when it is given them', async () => {
+  const onSaved = vi.fn();
+  render(<BookingDialog draft={{ date: '2027-01-04', dates: ['2027-01-04', '2027-01-06'], from: h(20), len: h(3) }} onClose={() => {}} onSaved={onSaved} />);
+  expect(chosen()).toEqual(['Mon 4 Jan', 'Wed 6 Jan']);
+  await userEvent.click(screen.getByRole('button', { name: 'Book 2 days' }));
+  expect(onSaved).toHaveBeenCalledWith([expect.objectContaining({ id: 'new0' }), expect.objectContaining({ id: 'new1' })]);
+});
+
+test('a booking to change opens on the hours it is to move to', async () => {
+  const mine = data.bookings[1];
+  render(<BookingDialog draft={{ booking: mine, to: { dates: ['2026-12-30'], from: h(12), len: h(2) } }} onClose={() => {}} />);
+  expect(screen.getByRole('button', { name: /^From 12:00/ })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(saveBooking).toHaveBeenCalledWith({ id: 'mine', starts_at: kyivAt('2026-12-30', h(12)), ends_at: kyivAt('2026-12-30', h(14)) });
 });
