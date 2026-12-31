@@ -36,7 +36,7 @@ export const TOOLS: Tool[] = [
   tool('propose_deal', 'Shows a card for one deal: a new one, a change of one, or a deletion. For a new deal give bot, platform, gold and amount_eur; if the person or the screenshot leaves one out, ask instead of calling. For edit give id and only what changes; for delete only id.',
     {
       op, id: { type: 'string', description: 'For edit and delete: the deal from list_deals' }, bot, platform, date: day('The day of the deal; today when nobody says'),
-      gold: { type: 'number', description: 'Gold in the deal, g' }, amount_eur: { type: 'number', description: 'What reached the platform AFTER its commission, in euros, exactly as the person or the screenshot gives it. Never a price before commission, never computed or converted. On Eldorado the number of You receive, whatever sign stands by it.' }, replaces,
+      gold: { type: 'number', description: 'Gold in the deal, g' }, amount_eur: { type: 'number', description: 'The sum exactly as the person or the screenshot gives it, whatever sign stands by it: never computed or converted. When a page shows both a price and what is received after commission, the latter.' }, replaces,
     }, ['op']),
   tool('propose_booking', "Shows a card for the shared computer: new hours on one day or several of one week, a move of the person's own booking, or its deletion. For edit give id and all of dates (one), from and to.",
     {
