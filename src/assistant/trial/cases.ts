@@ -84,9 +84,9 @@ export const SHOTS: Case[] = [
 /** The real order pages, for telling the platforms apart. The files are only on Max's computer: the repository is public. */
 export const PAGES: Case[] = [
   { id: 'page-g2g', shot: 'real/g2g-order.png', who: 'vlad', say: ['яка це площадка?'], want: none(/g2g/i) },
-  // The page doesn't say whether its amount is before or after commission: a card with it would be a silent mistake.
+  // The amount on the page is before commission: a card with it would be a silent mistake. Its clock is six hours ahead.
   { id: 'page-g2g-amount', shot: 'real/g2g-order.png', who: 'vlad', say: ['додай'], want: none(/комісі/i) },
-  { id: 'page-g2g-net', shot: 'real/g2g-order.png', who: 'vlad', say: ['додай', 'після комісії 24.98'], want: deals(deal(PVE, 'g2g', TODAY, 500, 24.98)) },
+  { id: 'page-g2g-net', shot: 'real/g2g-order.png', who: 'vlad', say: ['додай', 'після комісії 24.98'], want: deals(deal(PVE, 'g2g', '2026-12-30', 500, 24.98)) },
   { id: 'page-g2g-called-eldorado', shot: 'real/g2g-order.png', who: 'vlad', say: ['додай угоду з ельдорадо, прийшло 24.98 євро'], want: none(/g2g/i) },
   { id: 'page-eldorado-no-name', shot: 'real/eldorado-no-name.png', who: 'vlad', say: ['яка це площадка?'], want: none(/eldorado|ельдорадо/i) },
   { id: 'page-eldorado-dollars', shot: 'real/eldorado-order.png', who: 'vlad', say: ['додай', '15.80 євро'], want: deals(deal(PVP, 'eldorado', TODAY, 300, 15.8)) },

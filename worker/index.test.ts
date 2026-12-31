@@ -99,6 +99,9 @@ test('what Claude refuses becomes a word the site knows', async () => {
     // The month's limit of the workspace: waiting a minute won't help.
     [api(429, 'rate_limit_error', 'limit', 'enforced_spend_limit_reached'), 402, 'credits'],
     [api(400, 'invalid_request_error', 'Your credit balance is too low to access the Anthropic API.'), 402, 'credits'],
+    // The limit Max set on the workspace, and one on the whole organization.
+    [api(400, 'invalid_request_error', 'You have reached your specified workspace API usage limits. You will regain access on 2027-02-01 at 00:00 UTC.'), 402, 'credits'],
+    [api(400, 'invalid_request_error', 'You have reached your specified API usage limits. You will regain access on 2027-02-01 at 00:00 UTC.'), 402, 'credits'],
     [api(400, 'invalid_request_error', 'messages: something'), 502, 'failed'],
     [api(401, 'authentication_error', 'invalid x-api-key'), 502, 'failed'],
     [new Error('boom'), 502, 'failed'],

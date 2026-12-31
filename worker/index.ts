@@ -26,8 +26,9 @@ const refuse = (status: number, error: Refusal) => Response.json({ error }, { st
 
 const whyNot = (e: unknown): Response => {
   if (e instanceof Anthropic.APIError) {
-    // A spent monthly limit comes as a rate limit too, but waiting doesn't help. An empty balance has no code of its own.
-    if (e.type === 'billing_error' || /spend_limit_reached$/.test(e.errorCode ?? '') || /credit balance is too low/i.test(e.message)) return refuse(402, 'credits');
+    // The money is out: the monthly cap (a rate limit with a code of its own), the credits, or the limit set on the
+    // workspace. The last two have no code, only these words. Waiting a minute helps none of them.
+    if (e.type === 'billing_error' || /spend_limit_reached$/.test(e.errorCode ?? '') || /credit balance is too low|reached your specified .*usage limits/i.test(e.message)) return refuse(402, 'credits');
     if (e instanceof Anthropic.RateLimitError || e.type === 'overloaded_error') return refuse(429, 'busy');
     console.error('assistant: Claude answered', e.status, e.type, e.requestID, e.apiMessage);
   } else {
