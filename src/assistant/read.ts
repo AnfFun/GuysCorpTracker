@@ -12,7 +12,7 @@ import { DAY, during, type Times } from '../lib/schedule';
 import type { Deal, Expense, ExpenseKind, Platform, Slug } from '../lib/types';
 import { Bad, above0, answering, botBy, day, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
 import { owedBy, returnsOf } from './payouts';
-import { balanceTable, computerTable, dealsTable, expensesTable, freeTable, payoutsTable, previewTable, summaryTable } from './tables';
+import { balanceTable, computerTable, dealsTable, expensesTable, freeTable, notesTable, payoutsTable, previewTable, summaryTable } from './tables';
 import type { Table, Tool, ToolAnswer, ToolEnv } from './types';
 
 const LONGEST = 50;
@@ -203,8 +203,15 @@ const freeTime: Tool = (input, env) => {
   }, env, freeTable(free, r, o.minutes));
 };
 
+const messages: Tool = (_input, env) => {
+  const { data, notes = [] } = env, name = (id: string) => nameOf(data.profiles, id);
+  return answer({
+    messages: notes.map((n) => ({ from: name(n.from_id), to: name(n.to_id), at: `${kyivDateOf(n.created_at)} ${kyivTimeOf(n.created_at)}`, text: n.body, read: !!n.read_at })),
+  }, env, notesTable(notes, data));
+};
+
 /** The tools that only look. Figures come from the same functions the pages use. */
 export const READ: Record<string, Tool> = {
   get_overview: answering(overview), summarize_period: answering(summary), list_deals: answering(deals), list_expenses: answering(expenses),
-  list_payouts: answering(payouts), preview_payout: answering(preview), list_bookings: answering(bookings), find_free_time: answering(freeTime),
+  list_payouts: answering(payouts), preview_payout: answering(preview), list_bookings: answering(bookings), find_free_time: answering(freeTime), list_messages: answering(messages),
 };

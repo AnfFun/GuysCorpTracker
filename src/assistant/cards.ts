@@ -14,6 +14,7 @@ import { hm, span, weekday } from '../lib/schedule';
 import type { Booking, Deal } from '../lib/types';
 import { retireBot, storeBot, storeProfile, storeShares, type Shares } from '../settings/settingsActions';
 import { gram } from './gram';
+import { storeNote } from './noteActions';
 import { payoutLines } from './payouts';
 import { doubled, draftOfExpense } from './twins';
 import type { Card, CardLine } from './types';
@@ -38,6 +39,7 @@ const ofDeal = (d: Deal) => ({ bot_id: d.bot_id, platform: d.platform, date: kyi
 const expenseRows = (d: ExpenseDraft, data: AllData): Shown => [
   ['What for', d.note], ['Amount', eur(d.amount)], ['Date', dmy(d.date)], ['Type', KIND[d.kind]], ['Paid by', nameOf(data.profiles, d.paid_by)],
 ];
+const namesOf = (ids: string[], data: AllData): string => ordered(data.profiles).filter((p) => ids.includes(p.id)).map((p) => p.display_name).join(', ');
 const PAYOUT = { add: ['New payout', 'Save payout'], edit: ['Edit payout', 'Save payout'], delete: ['Delete payout', 'Delete'] } as const;
 const dayName = (d: string) => `${weekday(d)} ${dm(d)}`;
 const bookingRows = (b: Booking): Shown => [['Day', dayName(kyivDateOf(b.starts_at))], ['Time', span(b)]];
@@ -68,6 +70,7 @@ export const cardText = ({ action: a }: Card, data: AllData): CardText => {
   if (a.type === 'profile') {
     return { title: 'Your profile', button: 'Save profile', lines: changed([['Display name', a.profile.display_name], ['Initial', a.profile.initial]], [['Display name', a.draft.name], ['Initial', a.draft.initial]]) };
   }
+  if (a.type === 'message') return { title: 'Message', button: 'Send', lines: plain([['To', namesOf(a.draft.to, data)], ['Text', a.draft.text]]) };
   if (a.type === 'payout') return { title: PAYOUT[a.op][0], button: PAYOUT[a.op][1], lines: a.lines };
   if (a.op === 'delete') return { title: 'Delete the booking', button: 'Delete', lines: plain(bookingRows(a.booking)) };
   const { dates, from, len } = a.draft, hours = `${clock(from)}–${clock(from + len)}`;
@@ -97,7 +100,7 @@ export const staleReason = ({ action: a }: Card, data: AllData): string | null =
     const p = data.profiles.find((x) => x.id === a.profile.id);
     return p?.display_name === a.profile.display_name && p.initial === a.profile.initial ? null : 'Your profile was changed in the meantime.';
   }
-  if (a.op === 'add') return null;
+  if (a.op === 'add' || a.type === 'message') return null;
   if (a.type === 'deal') {
     const d = data.deals.find((x) => x.id === a.deal.id), o = a.deal;
     if (!d) return 'This deal was deleted in the meantime.';
@@ -126,6 +129,7 @@ type CardCtx = ActionCtx & { data: AllData; refreshMe?: () => Promise<void> };
 const perform = async ({ action: a }: Card, ctx: CardCtx): Promise<void> => {
   if (a.type === 'deal') await (a.op === 'delete' ? removeDeal(a.deal, ctx) : storeDeal(a.draft, a.deal, ctx));
   else if (a.type === 'bot') await (a.op === 'archive' ? retireBot(a.bot, ctx) : storeBot(a.draft, ctx.data, ctx));
+  else if (a.type === 'message') await storeNote(a.draft, namesOf(a.draft.to, ctx.data), ctx);
   else if (a.type === 'shares') await storeShares(a.draft, ctx);
   else if (a.type === 'profile') await storeProfile(a.draft, a.profile, { ...ctx, refreshMe: ctx.refreshMe ?? (async () => {}) });
   else if (a.type === 'expense') await (a.op === 'delete' ? removeExpense(a.expense, ctx) : storeExpense(a.draft, a.expense, ctx));

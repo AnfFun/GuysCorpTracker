@@ -161,3 +161,32 @@ export async function changePassword(password: string): Promise<void> {
 export async function unarchiveBot(id: string): Promise<void> {
   must(await supabase.from('bots').update({ archived_at: null }).eq('id', id));
 }
+
+/** A message from one partner to another. Only the two of them can read it. */
+export interface Note {
+  id: string;
+  from_id: string;
+  to_id: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+/** The latest messages to and from the person signed in, newest first. */
+export async function loadNotes(): Promise<Note[]> {
+  return must(await supabase.from('partner_notes').select('*').order('created_at', { ascending: false }).order('id').limit(50));
+}
+
+/** The same message to each of them, all or none. */
+export async function sendNotes(to: string[], body: string): Promise<Note[]> {
+  return must(await supabase.from('partner_notes').insert(to.map((to_id) => ({ to_id, body }))).select());
+}
+
+export async function readNotes(ids: string[]): Promise<void> {
+  must(await supabase.from('partner_notes').update({ read_at: new Date().toISOString() }).in('id', ids));
+}
+
+/** Takes back the messages nobody has read yet, and gives how many there were. */
+export async function takeBackNotes(ids: string[]): Promise<number> {
+  return must<{ id: string }[]>(await supabase.from('partner_notes').delete().in('id', ids).select('id')).length;
+}

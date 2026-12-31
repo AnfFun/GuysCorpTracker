@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { BookingDialog, type Draft } from '../computer/BookingDialog';
+import type { Note } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { DealDialog } from '../deals/DealDialog';
 import { ExpenseDialog } from '../deals/ExpenseDialog';
 import { PayoutDialog } from '../deals/PayoutDialog';
-import { kyivDateOf, kyivMinutes } from '../lib/dates';
+import { kyivDateOf, kyivMinutes, kyivTimeOf } from '../lib/dates';
+import { dm } from '../lib/format';
 import { minutes } from '../lib/free';
 import { pastedFiles } from '../transfer/clipboard';
 import { Icon } from '../ui/Icon';
@@ -40,10 +42,14 @@ interface Props {
   /** Last week's summary waits to be told; onWeek is called when it is. */
   week: boolean;
   onWeek: () => void;
+  /** Messages from the other partners, not shown yet; onRead is called when they are. */
+  unread: Note[];
+  onRead: (ids: string[]) => void;
+  loadNotes: () => Promise<Note[]>;
 }
 
-export function Chat({ version, open, onClose, onLeave, onBusy, week, onWeek }: Props) {
-  const a = useAssistant(version);
+export function Chat({ version, open, onClose, onLeave, onBusy, week, onWeek, unread, onRead, loadNotes }: Props) {
+  const a = useAssistant(version, loadNotes);
   const { data } = useData();
   const [text, setText] = useState('');
   const [pictures, setPictures] = useState<Picture[]>([]);
@@ -69,6 +75,12 @@ export function Chat({ version, open, onClose, onLeave, onBusy, week, onWeek }: 
   }, [open]);
   useEffect(() => () => mic?.stop(), [mic]);
   useEffect(() => onBusy(a.busy), [a.busy, onBusy]);
+  useEffect(() => {
+    if (!open || !unread.length || !a.ready || a.busy) return;
+    a.showNotes(unread);
+    onRead(unread.map((n) => n.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, unread.length, a.ready, a.busy]);
   useEffect(() => {
     if (!open || !week || !a.ready || a.busy) return;
     onWeek();
@@ -190,6 +202,12 @@ export function Chat({ version, open, onClose, onLeave, onBusy, week, onWeek }: 
           {/* What is being said stands where it will stay, so that it goes on as the same paragraph. */}
           {[...a.items, ...(a.live.trim() ? [{ kind: 'live' as const, text: a.live.trimStart() }] : [])].map((i, n) => {
             if (i.kind === 'card') return <CardView key={n} card={i.card} onPress={() => void a.press(i.card)} onEdit={hasForm(i.card.action) ? () => edit(i.card) : undefined} />;
+            if (i.kind === 'note') return (
+              <article key={n} className="anote" aria-label={`Message from ${i.note.from}`} ref={rise}>
+                <h3>{`From ${i.note.from} · ${dm(kyivDateOf(i.note.at))} ${kyivTimeOf(i.note.at)}`}</h3>
+                <p>{i.note.text}</p>
+              </article>
+            );
             if (i.kind === 'table') return <TableView key={n} table={i.table} onOpen={() => setLooking(i.table)} onGo={onLeave} />;
             if (i.kind === 'assistant' || i.kind === 'live') return <p key={n} className="asays"><Words text={i.text} live={i.kind === 'live'} /></p>;
             return (

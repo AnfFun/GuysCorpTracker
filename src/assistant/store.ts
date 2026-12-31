@@ -6,6 +6,8 @@ export type Item =
   | { kind: 'user'; text: string; thumbs: string[] }
   | { kind: 'assistant'; text: string }
   | { kind: 'table'; table: Table }
+  /** A message from another partner. told: Claude has heard of it. */
+  | { kind: 'note'; note: { id: string; from: string; text: string; at: string }; told?: boolean }
   /** told: the state Claude last heard of. */
   | { kind: 'card'; card: Card; told?: CardState };
 

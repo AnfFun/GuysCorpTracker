@@ -1,9 +1,11 @@
 import { Suspense, lazy, useEffect, useRef, useState, type ComponentProps, type ComponentType } from 'react';
 import type { Chat as ChatType } from './Chat';
 import { useAuth } from '../auth/AuthProvider';
+import { plural } from '../lib/format';
 import { Icon } from '../ui/Icon';
 import { probe } from './probe';
 import { useWeek } from './seen';
+import { useNotes } from './useNotes';
 
 // The chat brings the Claude SDK with it: it is loaded when someone opens it, not with the site.
 // Its file can be gone: a deploy renames it, and a tab opened before asks for the old one.
@@ -30,6 +32,9 @@ export function Assistant() {
   const [busy, setBusy] = useState(false);
   const circle = useRef<HTMLButtonElement>(null);
   const [week, onWeek] = useWeek(me?.id);
+  const { unread, reload, markRead } = useNotes(version ? me?.id : undefined);
+  const news = unread.length + (week ? 1 : 0);
+  const name = !news ? 'Assistant' : unread.length ? `Assistant: ${news} new ${plural(news, ['message', 'messages'])}` : "Assistant: last week's summary";
 
   useEffect(() => {
     let on = true;
@@ -45,13 +50,13 @@ export function Assistant() {
   return (
     <>
       <button
-        className={['acircle', open && 'open', busy && 'thinking'].filter(Boolean).join(' ')} ref={circle} type="button" aria-label={week ? "Assistant: last week's summary" : 'Assistant'} tabIndex={open ? -1 : 0} aria-expanded={open} aria-controls="assistant"
+        className={['acircle', open && 'open', busy && 'thinking'].filter(Boolean).join(' ')} ref={circle} type="button" aria-label={name} tabIndex={open ? -1 : 0} aria-expanded={open} aria-controls="assistant"
         onClick={() => { if (open) close(); else { setUsed(true); setOpen(true); } }}
       >
         <img src="/assistant.webp" alt="" width={60} height={60} />
-        {week && <i className="abadge">1</i>}
+        {news > 0 && <i className="abadge">{news}</i>}
       </button>
-      {used && <Suspense fallback={null}><Chat key={me.id} version={version} open={open} onClose={close} onLeave={() => setOpen(false)} onBusy={setBusy} week={!!week} onWeek={onWeek} /></Suspense>}
+      {used && <Suspense fallback={null}><Chat key={me.id} version={version} open={open} onClose={close} onLeave={() => setOpen(false)} onBusy={setBusy} week={!!week} onWeek={onWeek} unread={unread} onRead={markRead} loadNotes={reload} /></Suspense>}
     </>
   );
 }

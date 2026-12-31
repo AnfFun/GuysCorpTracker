@@ -12,6 +12,7 @@ import { DAY, span } from '../lib/schedule';
 import { botProblem, profileProblem, sharesProblem } from '../settings/settingsActions';
 import type { Booking, ExpenseKind, Platform, Slug } from '../lib/types';
 import { Bad, above0, answering, botBy, day, dayList, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
+import { LONGEST_NOTE } from './noteActions';
 import { sameBot, sameShares, sharesNow } from './cards';
 import { payoutLines, returnsOf, tooMuch } from './payouts';
 import { alike, doubled, draftOf, draftOfExpense } from './twins';
@@ -227,6 +228,19 @@ const proposeProfile: Tool = (input, env) => {
   return shown({ type: 'profile', op: 'edit', profile: me, draft }, env, replaces);
 };
 
+const SLUGS = ['vlad', 'max', 'bogdan'] as const;
+const proposeMessage: Tool = (input, env) => {
+  const o = fields(input), replaces = replaced(o, env), { data, me } = env, to = o.to;
+  if (!Array.isArray(to) || !to.length) throw new Bad("Missing: to. Ask the person who it is for, don't guess.");
+  const wrong = to.find((s) => !SLUGS.includes(s));
+  if (wrong !== undefined) throw new Bad(`to has to be a list of: ${SLUGS.join(', ')}.`);
+  if (to.includes(me.slug)) throw new Bad('Nobody writes to themselves: leave the person asking out of to.');
+  const body = (text(o, 'text') ?? '').trim();
+  if (!body) throw new Bad("Missing: text. Ask the person what to write, don't guess.");
+  if (body.length > LONGEST_NOTE) throw new Bad(`A message has at most ${LONGEST_NOTE} letters, and this one has ${body.length}.`);
+  return shown({ type: 'message', op: 'send', draft: { to: ordered(data.profiles).filter((p) => to.includes(p.slug)).map((p) => p.id), text: body } }, env, replaces);
+};
+
 /** The tools that act. They only make a card: a person's press saves it (see saveCard). */
 export const PROPOSE: Record<string, Tool> = { propose_deal: answering(proposeDeal), propose_expense: answering(proposeExpense), propose_payout: answering(proposePayout), propose_booking: answering(proposeBooking), propose_bot: answering(proposeBot),
-  propose_shares: answering(proposeShares), propose_profile: answering(proposeProfile) };
+  propose_shares: answering(proposeShares), propose_profile: answering(proposeProfile), propose_message: answering(proposeMessage) };

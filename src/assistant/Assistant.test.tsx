@@ -17,7 +17,7 @@ import { AssistantError } from './transport';
 type Param = Anthropic.Beta.BetaMessageParam;
 type Opts = { onText: (t: string) => void; signal: AbortSignal };
 const { api, probe, send, readPicture } = vi.hoisted(() => ({
-  api: { updateMyProfile: vi.fn(), saveExpense: vi.fn(), savePayout: vi.fn(), deletePayout: vi.fn(), saveDeal: vi.fn(), deleteRow: vi.fn(), restoreRow: vi.fn(), saveBooking: vi.fn(), addBookings: vi.fn(), deleteBookings: vi.fn() },
+  api: { loadNotes: vi.fn(), readNotes: vi.fn(), sendNotes: vi.fn(), takeBackNotes: vi.fn(), updateMyProfile: vi.fn(), saveExpense: vi.fn(), savePayout: vi.fn(), deletePayout: vi.fn(), saveDeal: vi.fn(), deleteRow: vi.fn(), restoreRow: vi.fn(), saveBooking: vi.fn(), addBookings: vi.fn(), deleteBookings: vi.fn() },
   probe: vi.fn(), send: vi.fn(), readPicture: vi.fn(),
 }));
 vi.mock('../data/api', () => api);
@@ -50,6 +50,8 @@ beforeEach(async () => {
   script = [];
   for (const f of [...Object.values(api), probe, send, readPicture, reload]) f.mockReset();
   probe.mockResolvedValue('v1');
+  api.loadNotes.mockResolvedValue([]);
+  api.readNotes.mockResolvedValue(undefined);
   reload.mockImplementation(async () => data);
   api.saveDeal.mockResolvedValue({ ...deal({ id: 'new' }), bot_id: PVE, platform: 'eldorado', occurred_at: new Date(NOW).toISOString(), gold_qty: 300, amount_eur: 33 });
   send.mockImplementation(async (_v: string, m: Param[], o: Opts) => { const step = script.shift(); if (!step) throw new Error('no script'); return step(structuredClone(m), o); });
@@ -795,4 +797,71 @@ test('the summary comes after a conversation that was there, and from data loade
   await userEvent.click(await screen.findByRole('button', { name: NEWS }));
   expect(await region('Last week')).toHaveTextContent('€77.00');
   expect(log().getByText('Привіт.').compareDocumentPosition(log().getByRole('region', { name: 'Last week' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+const NOTE = { id: 'n1', from_id: B, to_id: M, body: 'Заплати за впн', created_at: '2026-12-31T15:00:00Z', read_at: null as string | null };
+
+test('a message from another partner marks the circle and joins the conversation that was there', async () => {
+  script = [says('Привіт.')];
+  const { unmount } = await open();
+  await say('привіт');
+  await log().findByText('Привіт.');
+  unmount();
+  api.loadNotes.mockResolvedValue([NOTE, { ...NOTE, id: 'mine', from_id: M, to_id: B }, { ...NOTE, id: 'old', read_at: '2026-12-30T10:00:00Z' }]);
+  page();
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistant: 1 new message' }));
+  const it = await log().findByRole('article', { name: 'Message from Bogdan' });
+  expect(it).toHaveTextContent('Заплати за впн');
+  // Nothing of the person's own chat is gone, and Claude was not asked for anything.
+  expect(log().getByText('Привіт.').compareDocumentPosition(it) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(log().getAllByRole('article')).toHaveLength(1);
+  expect(send).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(api.readNotes).toHaveBeenCalledWith(['n1']));
+  expect(screen.getByRole('button', { name: 'Assistant' })).toBeInTheDocument();
+});
+
+test('Claude hears of a shown message once, with what the person says next', async () => {
+  api.loadNotes.mockResolvedValue([NOTE]);
+  script = [says('Передам.'), says('Угу.')];
+  page();
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistant: 1 new message' }));
+  await log().findByRole('article', { name: 'Message from Bogdan' });
+  await say('відповідай, що добре');
+  await log().findByText('Передам.');
+  expect(lastText()).toContain('Заплати за впн');
+  await say('дякую');
+  await log().findByText('Угу.');
+  expect(JSON.stringify((send.mock.calls.at(-1)![1] as Param[]).at(-1))).not.toContain('Заплати за впн');
+});
+
+test('a message is not shown twice, though marking it read failed', async () => {
+  api.loadNotes.mockResolvedValue([NOTE]);
+  api.readNotes.mockRejectedValue(new Error('offline'));
+  const { unmount } = page();
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistant: 1 new message' }));
+  await log().findByRole('article', { name: 'Message from Bogdan' });
+  unmount();
+  page();
+  await userEvent.click(await screen.findByRole('button', { name: /^Assistant/ }));
+  await log().findByRole('article', { name: 'Message from Bogdan' });
+  expect(log().getAllByRole('article', { name: 'Message from Bogdan' })).toHaveLength(1);
+});
+
+test('without the messages, before their table is there, the assistant works as before', async () => {
+  api.loadNotes.mockRejectedValue(new Error('relation does not exist'));
+  script = [says('Привіт.')];
+  await open();
+  await say('привіт');
+  expect(await log().findByText('Привіт.')).toBeInTheDocument();
+});
+
+test('a sent message says Sent', async () => {
+  api.sendNotes.mockResolvedValue([{ id: 'n9' }]);
+  script = [calls('propose_message', { to: ['bogdan'], text: 'Комп вільний' }), says('Ось.')];
+  await open();
+  await say('скажи богдану що комп вільний');
+  const card = await screen.findByRole('article', { name: 'Message' });
+  await userEvent.click(within(card).getByRole('button', { name: 'Send' }));
+  expect(await within(card).findByText('Sent')).toBeInTheDocument();
+  expect(api.sendNotes).toHaveBeenCalledWith([B], 'Комп вільний');
 });

@@ -41,6 +41,7 @@ export const TOOLS: Tool[] = [
   tool('list_payouts', 'Payouts with their ids, what each returned and who got what, and the total of exactly those listed. limit, sort and ids pick some out.', { from, to, platform, ...pick }),
   tool('preview_payout', 'What a payout would give each partner, without making one: who gets what, which subscriptions and services it returns by itself, which Other spending waits, and what is left on the platform. For anyone, and for "if we withdraw…" questions.',
     { platform, amount_eur: { type: 'number' }, date: day('The day of the payout; today when left out'), returns }, ['platform', 'amount_eur']),
+  tool('list_messages', 'The last messages between the person asking and the other partners, newest first, and whether each was read.'),
   tool('list_bookings', "Who has the shared computer when, with ids, and the power cuts known so far. Knows this week and the next. Without dates: from today on.", { from, to }),
   tool('find_free_time', "Stretches when the shared computer is free and has power, soonest first. Use it when the person names no exact hours, or when theirs are taken.",
     { from, to, minutes: { type: 'integer', description: 'How long it has to be, at least 30' }, after: time('Not earlier in the day than'), before: time('Ends not later than; 00:00 is midnight') },
@@ -71,6 +72,11 @@ export const TOOLS: Tool[] = [
     { vlad: { type: 'number' }, max: { type: 'number' }, bogdan: { type: 'number' }, replaces }, ['vlad', 'max', 'bogdan']),
   tool('propose_profile', "Shows a card for the display name or the initial of the person asking, never of another partner. Give only what changes.",
     { name: { type: 'string' }, initial: { type: 'string', description: 'One or two letters, shown in the round badge' }, replaces }),
+  tool('propose_message', 'Shows a card with a message from the person asking to another partner, or to both. It is sent when they press Send, and joins the chat of the one it is for.',
+    {
+      to: { type: 'array', items: { type: 'string', enum: ['vlad', 'max', 'bogdan'] }, description: 'Who it is for, never the person asking' },
+      text: { type: 'string', description: 'The message as they would write it themselves, in the first person' }, replaces,
+    }, ['to', 'text']),
   tool('propose_booking', "Shows a card for the shared computer: new hours on one day or several of one week, a move of the person's own booking, or its deletion. For edit give id and all of dates (one), from and to.",
     {
       op, id: { type: 'string', description: 'For edit and delete: the booking from list_bookings' }, dates: { type: 'array', items: { type: 'string' }, description: 'Days, YYYY-MM-DD, all in one week' },

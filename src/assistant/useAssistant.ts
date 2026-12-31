@@ -3,9 +3,10 @@ import { useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { usePower } from '../data/PowerProvider';
-import type { AllData } from '../data/api';
+import type { AllData, Note } from '../data/api';
 import { kyivToday } from '../lib/dates';
 import { whereN } from '../lib/format';
+import { nameOf } from '../lib/people';
 import { useToast } from '../shell/Toast';
 import { cardText, saveCard } from './cards';
 import type { Picture } from './images';
@@ -33,7 +34,7 @@ const WHY: Record<Failure, Problem> = {
 };
 const DOING: Record<string, string> = {
   get_overview: 'Reading the balance…', summarize_period: 'Adding up…', list_deals: 'Reading deals…', list_expenses: 'Reading expenses…', list_payouts: 'Reading payouts…', preview_payout: 'Splitting the payout…',
-  list_bookings: 'Looking at the schedule…', find_free_time: 'Looking for free time…',
+  list_messages: 'Reading messages…', list_bookings: 'Looking at the schedule…', find_free_time: 'Looking for free time…',
 };
 const THINKING = 'Thinking…';
 const UNFINISHED: Problem = { text: 'The answer is not finished.', way: 'retry' };
@@ -54,8 +55,9 @@ const eventOf = (card: Card, data: AllData): string | null => {
   }
 };
 
-/** One partner's chat with the assistant: what it shows, and what can be done in it. */
-export function useAssistant(version: string) {
+/** One partner's chat with the assistant: what it shows, and what can be done in it. `loadNotes` gives the messages
+ *  between the partners. */
+export function useAssistant(version: string, loadNotes: () => Promise<Note[]>) {
   const { me, refreshMe } = useAuth();
   const { data, reload } = useData();
   const { power } = usePower();
@@ -137,8 +139,8 @@ export function useAssistant(version: string) {
         },
         run: async (name, input) => {
           const fresh = await Promise.race([(looked ??= world.current.reload()), stopped]);
-          const w = world.current;
-          const answer = runTool(name, input, { data: fresh ?? w.data, stale: !fresh, me: w.me, power: w.power, now: Date.now(), cards: cards(), nextId });
+          const notes = name === 'list_messages' ? await Promise.race([loadNotes(), stopped]) : undefined, w = world.current;
+          const answer = runTool(name, input, { data: fresh ?? w.data, stale: !fresh, me: w.me, power: w.power, notes, now: Date.now(), cards: cards(), nextId });
           if (answer.replaces) patchCard(answer.replaces, { state: 'replaced', error: undefined });
           if (answer.card) {
             found = [];
@@ -172,10 +174,18 @@ export function useAssistant(version: string) {
     }
   }
 
-  const context = (events: string[]) => {
+  const context = (events: string[], notes: { from: string; text: string }[] = []) => {
     const w = world.current;
-    return contextLine({ now: Date.now(), me: w.me, page: w.page, bots: w.data.bots.filter((b) => !b.archived_at).map((b) => whereN(b.name)), events });
+    return contextLine({ now: Date.now(), me: w.me, page: w.page, bots: w.data.bots.filter((b) => !b.archived_at).map((b) => whereN(b.name)), events, notes });
   };
+
+  /** Messages from other partners join the end of the chat, each once. Claude isn't asked for anything: it hears of them
+   *  with the next message of this person. */
+  function showNotes(notes: Note[]) {
+    const have = new Set(chat.current.items.flatMap((i) => (i.kind === 'note' ? [i.note.id] : [])));
+    const items = notes.filter((n) => !have.has(n.id)).map((n): Item => ({ kind: 'note', note: { id: n.id, from: nameOf(world.current.data.profiles, n.from_id), text: n.body, at: n.created_at } }));
+    if (items.length) change({ items: [...chat.current.items, ...items] });
+  }
 
   /** The site speaks first: last week's table, and a few words of Claude's about it. */
   async function tellWeek() {
@@ -196,13 +206,14 @@ export function useAssistant(version: string) {
     if (request.current || (!text.trim() && !pictures.length)) return;
     const w = world.current;
     const events = chat.current.items.flatMap((i) => (i.kind === 'card' && i.told !== i.card.state ? eventOf(i.card, w.data) ?? [] : []));
-    const items = chat.current.items.map((i) => (i.kind === 'card' ? { ...i, told: i.card.state } : i));
+    const notes = chat.current.items.flatMap((i) => (i.kind === 'note' && !i.told ? [i.note] : []));
+    const items = chat.current.items.map((i) => (i.kind === 'card' ? { ...i, told: i.card.state } : i.kind === 'note' ? { ...i, told: true } : i));
     change({
       items: [...items, { kind: 'user', text: text.trim(), thumbs: pictures.map((p) => p.thumb) }],
       messages: [...chat.current.messages, {
         role: 'user',
         content: [
-          { type: 'text', text: context(events) },
+          { type: 'text', text: context(events, notes) },
           ...pictures.map((p) => p.block),
           ...(text.trim() ? [{ type: 'text' as const, text: text.trim() }] : []),
         ],
@@ -227,7 +238,7 @@ export function useAssistant(version: string) {
 
   return {
     items: chat.current.items, live, doing, problem: problem ?? waiting, busy: !!doing, long: chat.current.tokens > LONG,
-    ready, say, fresh, tellWeek,
+    ready, say, fresh, tellWeek, showNotes,
     retry: () => { if (!request.current) void ask(); },
     stop: () => { if (performance.now() - asked.current > SETTLE) request.current?.abort(); },
     press: (card: Card) => saveCard(card, { data: world.current.data, reload: world.current.reload, show: toast.show, refreshMe }, (patch) => patchCard(card.id, patch)),

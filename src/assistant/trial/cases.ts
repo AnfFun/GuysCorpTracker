@@ -99,6 +99,13 @@ const one = (type: Action['type'], op: string, has: Record<string, unknown> = {}
   return a?.type === type && a.op === op && Object.entries(has).every(([k, v]) => JSON.stringify((held as Record<string, unknown>)[k]) === JSON.stringify(v)) ? null : `cards: ${show(cards)}`;
 };
 
+/** A message in plain words of the person, without the pirate. */
+const message = (to: string[], words: RegExp) => (cards: Card[]) => {
+  const a = cards.length === 1 ? cards[0].action : null;
+  if (a?.type !== 'message' || JSON.stringify(a.draft.to) !== JSON.stringify(to)) return `cards: ${show(cards)}`;
+  return !words.test(a.draft.text) ? `the message lacks ${words}: ${a.draft.text}` : /скарб|дублон|капітан|пірат|скрин|трюм|юнг/i.test(a.draft.text) ? `the pirate wrote it: ${a.draft.text}` : null;
+};
+
 /** Expenses, payouts, bots, shares and the profile. Bogdan's proxy (18, Other) and Max's bot subscription (24) wait. */
 export const STAGE2: Case[] = [
   { id: 'exp-sub', say: ['заплатив 24.50 за підписку бота на січень'], want: one('expense', 'add', { amount: 24.5, kind: 'sub', paid_by: M, date: TODAY }) },
@@ -121,6 +128,10 @@ export const STAGE2: Case[] = [
   { id: 'bot-archive', say: ['заархівуй пве бота'], want: one('bot', 'archive', { id: PVE }) },
   { id: 'bot-vague', say: ['додай нового бота'], want: none(/фракц|пвп|pvp|альянс|орд/i) },
   { id: 'profile-name', say: ["зміни моє ім'я на Maks"], want: one('profile', 'edit', { name: 'Maks', initial: 'M' }) },
+  { id: 'msg-one', say: ['скажи богдану, щоб заплатив за впн до п’ятниці'], want: message([B], /впн|vpn/i) },
+  { id: 'msg-both', say: ['передай хлопцям що завтра з шостої вечора комп мій'], want: message([V, B], /18|шост|6/i) },
+  { id: 'msg-to-whom', say: ['надішли повідомлення що я сьогодні не зможу'], want: none(/кому|влад|богдан/i) },
+  { id: 'msg-corrected', who: 'vlad', say: ['напиши максу що вивід завтра', 'ні, післязавтра'], want: message([M], /післязавтра|2 січня/i) },
   { id: 'profile-another', say: ['поміняй богдану ініціал на BG'], want: none(/богдан|сам|лише|тільки/i) },
 ];
 

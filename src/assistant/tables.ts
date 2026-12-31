@@ -1,4 +1,4 @@
-import type { AllData } from '../data/api';
+import type { AllData, Note } from '../data/api';
 import { linkTo } from '../deals/linked';
 import type { PayoutDraft, PayoutPlan } from '../deals/payoutActions';
 import { kyivDateOf, kyivTimeOf } from '../lib/dates';
@@ -167,6 +167,15 @@ export const summaryTable = (one: Period, other: Period | null, doneDeals: Deal[
     parts: [beside(one.sum, other.sum, names), ...[one, other].flatMap((p, i) => behind(p.range, doneDeals, data, me).map((x) => ({ ...x, caption: `${x.caption}, ${names[i]}` })))],
   };
 };
+
+const at = (iso: string) => `${dm(kyivDateOf(iso))} ${kyivTimeOf(iso)}`;
+export const notesTable = (notes: Note[], data: AllData): Table | undefined => made({
+  title: 'Messages', figures: [],
+  parts: parts({
+    head: [col('Sent'), col('From', 'brief'), col('To'), col('Text', 'brief'), col('Read')],
+    rows: notes.map((n) => [at(n.created_at), nameOf(data.profiles, n.from_id), nameOf(data.profiles, n.to_id), n.body, n.read_at ? 'Yes' : 'No']),
+  }),
+});
 
 interface Week {
   one: Period;

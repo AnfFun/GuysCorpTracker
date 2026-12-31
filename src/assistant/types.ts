@@ -1,11 +1,12 @@
 import type { BookingDraft } from '../computer/bookingActions';
-import type { AllData } from '../data/api';
+import type { AllData, Note } from '../data/api';
 import type { Power } from '../data/power';
 import type { DealDraft } from '../deals/dealActions';
 import type { ExpenseDraft } from '../deals/expenseActions';
 import type { PayoutDraft } from '../deals/payoutActions';
 import type { Booking, Bot, Deal, Expense, Payout, Profile } from '../lib/types';
 import type { BotDraft, ProfileDraft, Shares } from '../settings/settingsActions';
+import type { NoteDraft } from './noteActions';
 
 export interface CardLine {
   label: string;
@@ -32,7 +33,8 @@ export type Action =
   | { type: 'bot'; op: 'add'; bot: null; draft: BotDraft }
   | { type: 'bot'; op: 'archive'; bot: Bot }
   | { type: 'shares'; op: 'edit'; was: Shares; draft: Shares }
-  | { type: 'profile'; op: 'edit'; profile: Profile; draft: ProfileDraft };
+  | { type: 'profile'; op: 'edit'; profile: Profile; draft: ProfileDraft }
+  | { type: 'message'; op: 'send'; draft: NoteDraft };
 
 /** The actions whose card opens a form of the site. */
 export const hasForm = (a: Action): boolean => a.op !== 'delete' && ['deal', 'expense', 'payout', 'booking'].includes(a.type);
@@ -59,6 +61,8 @@ export interface ToolEnv {
   stale: boolean;
   me: Profile;
   power: Power | null;
+  /** The messages to and from the person asking, newest first. */
+  notes?: Note[];
   now: number;
   cards: Card[];
   nextId: () => string;

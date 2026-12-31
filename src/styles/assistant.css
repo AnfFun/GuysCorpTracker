@@ -40,6 +40,14 @@
 .acard.replaced,.acard.undone{background:none;border-style:dashed}
 .acard.replaced dl,.acard.undone dl{opacity:.6}
 
+/* A message is read as text, not as a value. */
+.acard.message dl div{display:block}
+.acard.message dd{text-align:left;white-space:pre-wrap}
+.acard.message dd b{font-weight:400}
+/* Another partner's words: neither yours nor the pirate's. */
+.anote{border:1px solid var(--bone);border-radius:14px;padding:10px 14px;display:grid;gap:4px}
+.anote h3{margin:0;font:600 13px/1.2 var(--cond);text-transform:uppercase;letter-spacing:.09em;color:var(--bone)}
+
 /* What was looked up: figures and the first rows in the chat, all of it in a window of its own. */
 .atab{border:1px solid var(--line2);border-radius:14px;background:var(--bg);padding:6px 6px 10px 16px;display:grid;gap:10px}
 .achat .atab header{display:flex;align-items:flex-start;gap:8px;padding:0;border:0}

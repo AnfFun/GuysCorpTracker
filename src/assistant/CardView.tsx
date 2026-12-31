@@ -15,7 +15,7 @@ export function CardView({ card, onPress, onEdit }: { card: Card; onPress: () =>
   const first = useRef(card.state);
   const t = cardText(card, data), waits = card.state === 'open' || card.state === 'saving';
   return (
-    <article className={`acard ${card.state}`} aria-labelledby={title} ref={rise}>
+    <article className={`acard ${card.state} ${card.action.type}`} aria-labelledby={title} ref={rise}>
       <h3 id={title}>{t.title}</h3>
       <dl>
         {t.lines.map((l) => (
@@ -31,7 +31,7 @@ export function CardView({ card, onPress, onEdit }: { card: Card; onPress: () =>
         </div>
       ) : (
         <p className="astate" key={card.state} ref={card.state === first.current ? undefined : tick}>
-          {(card.state === 'saved' || card.state === 'changed') && <Icon name="ok" size={18} />}{STATE[card.state as keyof typeof STATE]}
+          {(card.state === 'saved' || card.state === 'changed') && <Icon name="ok" size={18} />}{card.action.type === 'message' && card.state === 'saved' ? 'Sent' : STATE[card.state as keyof typeof STATE]}
         </p>
       )}
     </article>
