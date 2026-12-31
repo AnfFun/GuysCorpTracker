@@ -13,5 +13,5 @@
     "noUnusedParameters": true,
     "types": ["vite/client", "node", "@testing-library/jest-dom"]
   },
-  "include": ["src", "vite.config.ts", "vitest.int.config.ts"]
+  "include": ["src", "worker", "vite.config.ts", "vitest.int.config.ts"]
 }

@@ -1,12 +1,16 @@
-// Cloudflare Workers: serves the built site from dist/ as static assets.
+// Cloudflare Workers: serves the built site from dist/ as static assets, and runs worker/index.ts for /api.
 // Workers Builds runs `npm run build`, then `npx wrangler deploy`.
 // Build variables VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY live in the Worker's build settings.
 {
   "name": "guyscorptracker",
   "compatibility_date": "2026-12-16",
+  // The assistant. Its secrets (ANTHROPIC_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY) are set on the Worker, never here;
+  // without them it answers that it is off, and the site shows no assistant.
+  "main": "./worker/index.ts",
   "assets": {
     "directory": "./dist",
     // Any path that isn't a file (/farm, /deals, /profile) gets index.html, so React Router can handle it.
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   }
 }
