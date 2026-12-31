@@ -76,11 +76,12 @@ export function Chat({ version, open, onClose, onLeave, onBusy, week, onWeek, un
   useEffect(() => () => mic?.stop(), [mic]);
   useEffect(() => onBusy(a.busy), [a.busy, onBusy]);
   useEffect(() => {
-    if (!open || !unread.length || !a.ready || a.busy) return;
+    // After the week, if both wait: a person's words are to be seen, not scrolled away by a table.
+    if (!open || !unread.length || week || !a.ready || a.busy) return;
     a.showNotes(unread);
     onRead(unread.map((n) => n.id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, unread.length, a.ready, a.busy]);
+  }, [open, unread.length, week, a.ready, a.busy]);
   useEffect(() => {
     if (!open || !week || !a.ready || a.busy) return;
     onWeek();

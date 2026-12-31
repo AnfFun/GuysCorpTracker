@@ -865,3 +865,13 @@ test('a sent message says Sent', async () => {
   expect(await within(card).findByText('Sent')).toBeInTheDocument();
   expect(api.sendNotes).toHaveBeenCalledWith([B], 'Комп вільний');
 });
+
+test('with both a summary and a message, the message comes last, where it is seen', async () => {
+  unread();
+  api.loadNotes.mockResolvedValue([NOTE]);
+  script = [says('Підсумок.')];
+  page();
+  await userEvent.click(await screen.findByRole('button', { name: 'Assistant: 2 new messages' }));
+  const note = await log().findByRole('article', { name: 'Message from Bogdan' });
+  expect(log().getByText('Підсумок.').compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
