@@ -1,15 +1,15 @@
 import { bookingProblems, rowsOf, type BookingDraft } from '../computer/bookingActions';
 import type { DealDraft } from '../deals/dealActions';
-import { addDays, kyivDateOf, kyivMinutes, weekStart } from '../lib/dates';
-import { dm, eur, whereN } from '../lib/format';
+import { kyivDateOf, kyivMinutes, weekStart } from '../lib/dates';
+import { dm, whereN } from '../lib/format';
 import { clip, minutes } from '../lib/free';
-import { roundEur, toCents } from '../lib/money';
+import { roundEur } from '../lib/money';
 import { nameOf } from '../lib/people';
 import { PLATFORMS } from '../lib/platforms';
 import { DAY, span } from '../lib/schedule';
-import type { Booking, Deal, Platform } from '../lib/types';
-import { gram } from './cards';
+import type { Booking, Platform } from '../lib/types';
 import { Bad, above0, answering, botBy, day, dayList, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
+import { alike, doubled, draftOf } from './twins';
 import type { Action, Tool, ToolAnswer, ToolEnv } from './types';
 
 const OPS = ['add', 'edit', 'delete'] as const;
@@ -35,21 +35,9 @@ const replaced = (o: Input, env: ToolEnv): string | undefined => {
 };
 
 /** The card for an action, and what the model hears about it. */
-const shown = (action: Action, env: ToolEnv, replaces: string | undefined, { warning, ...more }: { warning?: string; power_unknown_for?: string[] } = {}): ToolAnswer => {
-  const card = { id: env.nextId(), action, state: 'open' as const, ...(warning && { warning }) };
+const shown = (action: Action, env: ToolEnv, replaces: string | undefined, { warning, twins, ...more }: { warning?: string; twins?: number; power_unknown_for?: string[] } = {}): ToolAnswer => {
+  const card = { id: env.nextId(), action, state: 'open' as const, ...(warning && { warning }), ...(twins && { twins }) };
   return { content: JSON.stringify({ card: card.id, shown: true, saved: false, ...(warning && { warning }), ...more }), card, ...(replaces && { replaces }) };
-};
-
-const WEEK = 7;
-const twin = (a: DealDraft, b: DealDraft) => a.bot_id === b.bot_id && a.platform === b.platform && a.gold === b.gold && toCents(a.amount) === toCents(b.amount);
-const draftOf = (d: Deal): DealDraft => ({ bot_id: d.bot_id, platform: d.platform, date: kyivDateOf(d.occurred_at), gold: d.gold_qty, amount: d.amount_eur });
-
-/** The same deal entered already, or waiting on another card: easy to do when two partners record one sale. */
-const doubled = (d: DealDraft, env: ToolEnv, replaces: string | undefined): string | undefined => {
-  const near = env.data.deals.map(draftOf).find((x) => twin(x, d) && x.date >= addDays(d.date, -WEEK) && x.date <= addDays(d.date, WEEK));
-  if (near) return `Looks like the deal of ${dm(near.date)}: ${gram(near.gold)}, ${eur(near.amount)}.`;
-  const waits = env.cards.some((c) => c.state === 'open' && c.id !== replaces && c.action.type === 'deal' && c.action.op === 'add' && twin(c.action.draft, d));
-  return waits ? 'There is another unsaved card with the same deal.' : undefined;
 };
 
 const proposeDeal: Tool = (input, env) => {
@@ -71,8 +59,8 @@ const proposeDeal: Tool = (input, env) => {
     amount: amount === undefined ? before!.amount : roundEur(amount),
   };
   if (draft.date > todayOf(env)) throw new Bad(`The date can't be in the future: today is ${todayOf(env)}.`);
-  if (!old) return shown({ type: 'deal', op: 'add', deal: null, draft }, env, replaces, { warning: doubled(draft, env, replaces) });
-  if (twin(draft, before!) && draft.date === before!.date) throw new Bad('Nothing changes: the deal is already like this.');
+  if (!old) return shown({ type: 'deal', op: 'add', deal: null, draft }, env, replaces, doubled(draft, data, env.cards, replaces));
+  if (alike(draft, before!) && draft.date === before!.date) throw new Bad('Nothing changes: the deal is already like this.');
   return shown({ type: 'deal', op: 'edit', deal: old, draft }, env, replaces);
 };
 

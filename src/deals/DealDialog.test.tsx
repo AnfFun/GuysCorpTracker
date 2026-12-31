@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { kyivDateOf, kyivToday } from '../lib/dates';
@@ -10,7 +10,8 @@ import { DealDialog } from './DealDialog';
 const saveDeal = vi.fn();
 vi.mock('../data/api', () => ({ saveDeal: (...a: unknown[]) => saveDeal(...a), deleteRow: vi.fn() }));
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data: baseData(), error: null, reload: vi.fn() }) }));
-vi.mock('../shell/Toast', () => ({ useToast: () => ({ show: vi.fn() }) }));
+const show = vi.fn();
+vi.mock('../shell/Toast', () => ({ useToast: () => ({ show }) }));
 
 beforeEach(() => {
   saveDeal.mockReset().mockResolvedValue({ id: 'new' });
@@ -98,4 +99,35 @@ test('over a deal being edited, the draft wins', async () => {
   expect(screen.getByLabelText('Gold in the deal, g')).toHaveValue('350');
   await userEvent.click(screen.getByRole('button', { name: 'Save deal' }));
   expect(saveDeal).toHaveBeenCalledWith(expect.objectContaining({ id: 'd1', gold_qty: 350, occurred_at: '2026-12-12T10:00:00Z' }));
+});
+
+test('two quick presses save one deal', async () => {
+  let done!: (d: object) => void;
+  saveDeal.mockImplementation(() => new Promise((ok) => { done = ok; }));
+  render(<DealDialog open deal={null} draft={{ bot_id: PVE, platform: 'eldorado', date: '2026-12-12', gold: 300, amount: 33 }} onClose={() => {}} />);
+  const button = screen.getByRole('button', { name: 'Add deal' });
+  fireEvent.click(button);
+  fireEvent.click(button);
+  expect(saveDeal).toHaveBeenCalledTimes(1);
+  expect(button).toBeDisabled();
+  await act(async () => done({ id: 'new' }));
+});
+
+test('a refused save can be pressed again', async () => {
+  saveDeal.mockRejectedValueOnce(new Error('Failed to fetch'));
+  render(<DealDialog open deal={null} draft={{ bot_id: PVE, platform: 'eldorado', date: '2026-12-12', gold: 300, amount: 33 }} onClose={() => {}} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Add deal' }));
+  expect(await screen.findByText('Failed to fetch')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Add deal' }));
+  expect(saveDeal).toHaveBeenCalledTimes(2);
+});
+
+test('whoever opened the form hears when what it saved is undone', async () => {
+  const onUndone = vi.fn();
+  show.mockReset();
+  render(<DealDialog open deal={null} draft={{ bot_id: PVE, platform: 'eldorado', date: '2026-12-12', gold: 300, amount: 33 }} onClose={() => {}} onUndone={onUndone} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Add deal' }));
+  expect(onUndone).not.toHaveBeenCalled();
+  await show.mock.calls[0][1]();
+  expect(onUndone).toHaveBeenCalledTimes(1);
 });

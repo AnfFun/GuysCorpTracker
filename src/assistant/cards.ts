@@ -1,5 +1,5 @@
 import { clock, removeBooking, storeBooking } from '../computer/bookingActions';
-import type { ActionCtx } from '../data/actions';
+import { undoing, type ActionCtx } from '../data/actions';
 import type { AllData } from '../data/api';
 import { removeDeal, storeDeal } from '../deals/dealActions';
 import { kyivDateOf } from '../lib/dates';
@@ -7,11 +7,9 @@ import { dm, dmy, eur, whereN } from '../lib/format';
 import { platformName } from '../lib/platforms';
 import { hm, span, weekday } from '../lib/schedule';
 import type { Booking, Deal } from '../lib/types';
+import { gram } from './gram';
+import { doubled } from './twins';
 import type { Card } from './types';
-
-const goldFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 4 });
-/** "1 380.5 g". */
-export const gram = (x: number): string => `${goldFmt.format(x).replace(/,/g, ' ')} g`;
 
 export interface CardLine {
   label: string;
@@ -86,15 +84,19 @@ export async function saveCard(card: Card, ctx: ActionCtx & { data: AllData }, s
   saving.add(card.id);
   set({ state: 'saving', error: undefined });
   try {
-    // A change or a deletion looks first at what the others did since.
-    const why = card.action.op === 'add' ? null : staleReason(card, (await ctx.reload()) ?? ctx.data);
-    if (why) return set({ state: 'open', error: why });
+    // First a look at what the others did while the card waited, and at what an earlier press may have done unheard.
+    if (card.action.op !== 'add' || card.action.type === 'deal') {
+      const now = (await ctx.reload()) ?? ctx.data, why = staleReason(card, now);
+      if (why) return set({ state: 'open', error: why });
+      if (card.action.type === 'deal' && card.action.op === 'add') {
+        const { warning, twins } = doubled(card.action.draft, now);
+        // One more of the same than the person was told of: they press again if it is a second deal indeed.
+        if (twins > (card.twins ?? 0)) return set({ state: 'open', warning, twins });
+      }
+    }
     await perform(card, {
       reload: ctx.reload,
-      show: (msg, undo) => ctx.show(msg, undo && (async () => {
-        await undo();
-        set({ state: 'undone' });
-      })),
+      show: undoing(ctx.show, () => set({ state: 'undone' })),
     });
     set({ state: 'saved' });
   } catch (e) {

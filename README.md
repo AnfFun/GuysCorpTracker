@@ -66,7 +66,7 @@
 npm run dev:api
 ```
 
-Прогін на справжній моделі, близько 30 запитів, витрачає кредити API. Відповіді записує в `.superpowers/assistant-trial/last-run.md`, скріншоти бере з `.superpowers/assistant-trial/shots` (у гіт вони не потрапляють):
+Прогін на справжній моделі, близько 40 запитів, витрачає кредити API. Відповіді записує в `.superpowers/assistant-trial/last-run.md`, скріншоти бере з `.superpowers/assistant-trial/shots` (у гіт вони не потрапляють):
 
 ```bash
 npm run test:trial

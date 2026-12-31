@@ -1,9 +1,21 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
+import { Icon } from '../ui/Icon';
 import { probe } from './probe';
 
 // The chat brings the Claude SDK with it: it is loaded when someone opens it, not with the site.
-const Chat = lazy(() => import('./Chat').then((m) => ({ default: m.Chat })));
+// Its file can be gone: a deploy renames it, and a tab opened before asks for the old one.
+const Chat = lazy(() => import('./Chat').then((m) => ({ default: m.Chat }), () => ({ default: NoChat })));
+
+/** In the chat's place when it can't be loaded, so that the page under it stays. */
+function NoChat({ open, onClose }: { version: string; open: boolean; onClose: () => void }) {
+  return (
+    <div className="achat" id="assistant" role="dialog" aria-label="Assistant" hidden={!open}>
+      <header><h2>Assistant</h2><button className="ib" type="button" aria-label="Close" onClick={onClose}><Icon name="del" size={20} /></button></header>
+      <div className="alog"><p className="aproblem">The chat didn't load. Reload the page.<button className="lnk" type="button" onClick={() => location.reload()}>Reload</button></p></div>
+    </div>
+  );
+}
 
 /** The pulsing circle in the corner of every page, and the chat it opens. Without the assistant's server there is none. */
 export function Assistant() {

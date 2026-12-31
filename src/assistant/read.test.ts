@@ -120,3 +120,18 @@ test('nonsense from the model is answered, not thrown', () => {
   expect(runTool('list_deals', {}, env({ data: null as never }))).toMatchObject({ isError: true });
   expect(READ.get_overview({}, env({ me: vlad })).content).toContain('"owner":true');
 });
+
+test('the overview adds up what each partner has invested', () => {
+  const data = world();
+  data.expenses.push({ ...data.expenses[0], id: 'e3', amount_eur: 7.5 });
+  expect(read('get_overview', {}, { data }).invested_eur).toEqual({ Vlad: 0, Max: 0, Bogdan: 25.5 });
+});
+
+test('a period in short, compared with another when asked', () => {
+  const s = read('summarize_period', { from: '2026-12-01', to: '2026-12-31', compare_from: '2026-11-01', compare_to: '2026-11-30' });
+  expect(s.period).toEqual({ from: '2026-12-01', to: '2026-12-31', income_eur: 35.5, expenses_eur: 42, paid_out_eur: 100, deals: 2, gold: 350 });
+  expect(s.compared_with).toMatchObject({ from: '2026-11-01', income_eur: 500 });
+  expect(s.difference).toEqual({ income_eur: -464.5, expenses_eur: 42, paid_out_eur: 100, deals: 1, gold: -650 });
+  expect(read('summarize_period', { from: '2026-12-01' }).difference).toBeUndefined();
+  expect(READ.summarize_period({ compare_from: '2026-13-01' }, env()).isError).toBe(true);
+});

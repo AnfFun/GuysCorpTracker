@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { M, PVP, V, baseData } from '../test/fixtures';
-import { dealTotals, expenseTotal, moneyIn, myShareNow } from './figures';
+import { dealTotals, expenseTotal, less, moneyIn, myShareNow, periodSummary } from './figures';
 import type { Deal, Expense, Payout } from './types';
 
 const deal = (p: Partial<Deal>): Deal => ({
@@ -46,4 +46,16 @@ test('income of a period leaves out deals in progress and other months', () => {
 
 test('expenses add up in whole cents', () => {
   expect(expenseTotal([exp({ amount_eur: 2.2 }), exp({ amount_eur: 4.4 })])).toBe(6.6);
+});
+
+test('a period in short, and how it differs from another, to the cent', () => {
+  const data = {
+    ...baseData(),
+    deals: [deal({ amount_eur: 33.1, gold_qty: 300 }), deal({ amount_eur: 20.2, gold_qty: 100, occurred_at: '2026-11-12T10:00:00Z' })],
+    expenses: [exp({ amount_eur: 6.6 })], payouts: [payout({ amount_eur: 10 })],
+  };
+  const dec = periodSummary(data, { from: '2026-12-01', to: '2026-12-31' }), nov = periodSummary(data, { from: '2026-11-01', to: '2026-11-30' });
+  expect(dec).toEqual({ income: 33.1, expenses: 6.6, paidOut: 10, deals: 1, gold: 300 });
+  // 33.1 − 20.2 is 12.900000000000002 in floating point.
+  expect(less(dec, nov)).toEqual({ income: 12.9, expenses: 6.6, paidOut: 10, deals: 0, gold: 200 });
 });

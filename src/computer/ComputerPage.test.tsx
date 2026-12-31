@@ -577,3 +577,11 @@ test('a booking to change opens on the hours it is to move to', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(saveBooking).toHaveBeenCalledWith({ id: 'mine', starts_at: kyivAt('2026-12-30', h(12)), ends_at: kyivAt('2026-12-30', h(14)) });
 });
+
+test('whoever opened the booking form hears when what it booked is undone', async () => {
+  const onUndone = vi.fn();
+  render(<BookingDialog draft={{ date: '2027-01-04', from: h(20), len: h(3) }} onClose={() => {}} onUndone={onUndone} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Book' }));
+  await show.mock.calls[0][1]();
+  expect(onUndone).toHaveBeenCalledTimes(1);
+});

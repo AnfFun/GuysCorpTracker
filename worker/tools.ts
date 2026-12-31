@@ -21,7 +21,9 @@ const replaces = {
 /** What Claude can do. Each has its code in src/assistant (read.ts, propose.ts); a test keeps the two lists equal.
  *  The propose_ tools only draw a card: nothing is saved until a person presses its button. */
 export const TOOLS: Tool[] = [
-  tool('get_overview', "Who is asking, the active bots, the partners and their shares, the money on each platform now, each partner's part of it, and the expenses waiting to be returned. Use it for any question about balances and shares."),
+  tool('get_overview', "Who is asking, the active bots, the partners and their shares, the money on each platform now, each partner's part of it, what each has invested, and the expenses waiting to be returned. Use it for any question about balances and shares."),
+  tool('summarize_period', 'What a period came to: income from finished deals, expenses, payouts, deals and gold. With compare_from and compare_to also another period and the difference, first minus second. Use it for "how much did we earn, spend" and for comparing months; never subtract yourself. Leave out dates for no limit.',
+    { from, to, compare_from: day('First day of the period to compare with'), compare_to: day('Its last day') }),
   tool('list_deals', 'Deals, newest first, with their ids, and totals over all that match: how many, gold, euros, the part of the person asking, the average price of a gram. For a total or an average use these totals, never add up rows. Leave out the dates for all time.',
     { bot, platform, from, to }),
   tool('list_expenses', 'Expenses, newest first, with their ids, who paid, whether each is returned, and the total of all that match.',

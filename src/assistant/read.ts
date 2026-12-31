@@ -1,8 +1,8 @@
 import { addDays, kyivAt, kyivDateOf, kyivTimeOf, weekStart } from '../lib/dates';
-import { dealTotals, expenseTotal, myShareNow } from '../lib/figures';
+import { dealTotals, expenseTotal, less, myShareNow, periodSummary, type PeriodSummary } from '../lib/figures';
 import { eur, whereN } from '../lib/format';
 import { gaps, minutes, soon } from '../lib/free';
-import { currentPeriod, dealShare, isShared, leftEur, onPlatforms, payoutBreakdown, sumEur, waitingShared } from '../lib/money';
+import { currentPeriod, dealShare, invested, isShared, leftEur, onPlatforms, payoutBreakdown, sumEur, waitingShared } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
 import { inRange, type Range } from '../lib/period';
 import { PLATFORMS, platformName } from '../lib/platforms';
@@ -15,9 +15,9 @@ const LONGEST = 50;
 const PLATFORM_IDS = PLATFORMS.map((p) => p.id);
 
 const answer = (o: object, env: ToolEnv): ToolAnswer => ({ content: JSON.stringify(env.stale ? { ...o, stale: true } : o) });
-const range = (o: Input): Range => {
-  const r = { from: day(o, 'from') ?? null, to: day(o, 'to') ?? null };
-  if (r.from && r.to && r.from > r.to) throw new Bad('from is after to.');
+const range = (o: Input, from = 'from', to = 'to'): Range => {
+  const r = { from: day(o, from) ?? null, to: day(o, to) ?? null };
+  if (r.from && r.to && r.from > r.to) throw new Bad(`${from} is after ${to}.`);
   return r;
 };
 /** The first rows of a long list, and how many are left out. */
@@ -27,7 +27,7 @@ const what = (x: Expense) => x.note || x.kind;
 const overview: Tool = (_input, env) => {
   const { data, me } = env, today = todayOf(env), people = ordered(data.profiles);
   const t = onPlatforms(data.deals, data.payouts), cur = currentPeriod(data.periods, today);
-  const inProgress = data.deals.filter((d) => d.status === 'in_progress');
+  const inProgress = data.deals.filter((d) => d.status === 'in_progress'), put = invested(data.expenses);
   return answer({
     asking: { name: me.display_name, owner: me.is_owner },
     today,
@@ -38,6 +38,7 @@ const overview: Tool = (_input, env) => {
     share_now_eur: Object.fromEntries(people.map((p) => [p.display_name, myShareNow(data, p.id, today)])),
     share_now_is: 'the percentage of the total after the shared costs waiting to be returned are taken off, plus the shared costs this partner paid. Not a plain percentage of the total.',
     returned_by_the_next_payout: waitingShared(data.expenses, today).map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), amount_eur: x.amount_eur })),
+    invested_eur: Object.fromEntries(people.map((p) => [p.display_name, put[p.id] ?? 0])),
     other_spending_to_return: data.expenses.filter((x) => !isShared(x.kind) && leftEur(x) > 0)
       .map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), left_eur: leftEur(x) })),
   }, env);
@@ -93,6 +94,17 @@ const payouts: Tool = (input, env) => {
   }, env);
 };
 
+const inWords = (s: PeriodSummary) => ({ income_eur: s.income, expenses_eur: s.expenses, paid_out_eur: s.paidOut, deals: s.deals, gold: s.gold });
+
+const summary: Tool = (input, env) => {
+  const o = fields(input), r = range(o), other = range(o, 'compare_from', 'compare_to'), s = periodSummary(env.data, r);
+  const against = other.from || other.to ? periodSummary(env.data, other) : null;
+  return answer({
+    period: { ...r, ...inWords(s) },
+    ...(against && { compared_with: { ...other, ...inWords(against) }, difference: inWords(less(s, against)) }),
+  }, env);
+};
+
 const hours = (t: Times) => ({ date: kyivDateOf(t.starts_at), from: kyivTimeOf(t.starts_at), to: kyivTimeOf(t.ends_at) });
 /** The bookings and cuts known here begin with this week's Monday and end with next week's Sunday. */
 const within = (o: Input, env: ToolEnv): { from: string; to: string } => {
@@ -142,6 +154,6 @@ const freeTime: Tool = (input, env) => {
 
 /** The tools that only look. Figures come from the same functions the pages use. */
 export const READ: Record<string, Tool> = {
-  get_overview: answering(overview), list_deals: answering(deals), list_expenses: answering(expenses),
+  get_overview: answering(overview), summarize_period: answering(summary), list_deals: answering(deals), list_expenses: answering(expenses),
   list_payouts: answering(payouts), list_bookings: answering(bookings), find_free_time: answering(freeTime),
 };

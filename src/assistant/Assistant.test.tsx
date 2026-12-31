@@ -63,6 +63,8 @@ const open = async () => {
 const field = () => screen.getByRole('textbox', { name: 'Message' });
 const say = async (text: string) => { await userEvent.type(field(), text); await userEvent.keyboard('{Enter}'); };
 const log = () => within(screen.getByRole('log'));
+/** Past the moment in which Stop takes a press for the second half of a double click on Send. */
+const later = () => new Promise((r) => setTimeout(r, 450));
 const lastText = () => { const m = send.mock.calls.at(-1)![1] as Param[]; const u = m.filter((x) => x.role === 'user' && Array.isArray(x.content) && x.content.some((b) => b.type === 'text')).at(-1)!; return (u.content as { type: string; text?: string }[]).filter((b) => b.type === 'text').map((b) => b.text).join('\n'); };
 
 test('no circle without the assistant behind it', async () => {
@@ -184,6 +186,7 @@ test('Stop keeps what was written and frees the field', async () => {
   await open();
   await say('скільки?');
   await log().findByText('Рахую ваші');
+  await later();
   await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
   expect(log().getByText('Рахую ваші')).toBeInTheDocument();
   expect(screen.queryByText("The assistant didn't answer.")).not.toBeInTheDocument();
@@ -355,4 +358,83 @@ test('a long chat suggests a new one', async () => {
   await open();
   await say('?');
   expect(await screen.findByText('This chat is getting long. A new one is faster and cheaper.')).toBeInTheDocument();
+});
+
+const hangs = (_m: Param[], { signal }: Opts) => new Promise<object>((_ok, no) => { signal.addEventListener('abort', () => no(new DOMException('Stopped', 'AbortError'))); });
+
+test('a double click on Send asks, and does not stop at once', async () => {
+  script = [(m, o) => new Promise((ok, no) => {
+    o.signal.addEventListener('abort', () => no(new DOMException('Stopped', 'AbortError')));
+    setTimeout(() => ok(says('Ок.')(m, o)), 100);
+  })];
+  await open();
+  await userEvent.type(field(), 'скільки?');
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Send' }));
+  expect(await log().findByText('Ок.')).toBeInTheDocument();
+});
+
+test('a stopped question can be asked again', async () => {
+  script = [hangs, says('Тепер так.')];
+  await open();
+  await say('скільки?');
+  await later();
+  await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  expect(await screen.findByText('The answer is not finished.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await log().findByText('Тепер так.')).toBeInTheDocument();
+  expect(screen.queryByText('The answer is not finished.')).not.toBeInTheDocument();
+});
+
+test('Stop works while the data is being loaded', async () => {
+  reload.mockReturnValue(new Promise(() => {}));
+  script = [calls('list_deals', {})];
+  await open();
+  await say('скільки?');
+  await log().findByText('Reading deals…');
+  await later();
+  await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  expect(await screen.findByRole('button', { name: 'Send' })).toBeInTheDocument();
+});
+
+test('a question left without an answer by closing the page can be asked again', async () => {
+  script = [hangs];
+  const first = await open();
+  await say('скільки?');
+  await waitFor(() => expect(send).toHaveBeenCalled());
+  first.unmount();
+  script = [says('Ось.')];
+  await open();
+  await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  expect(await log().findByText('Ось.')).toBeInTheDocument();
+});
+
+test('Undo in the toast of the form marks the card too', async () => {
+  script = [calls('propose_deal', NEW), says('Ось.')];
+  await open();
+  await say('угода');
+  const card = await screen.findByRole('article', { name: 'New deal' });
+  await log().findByText('Ось.');
+  await userEvent.click(within(card).getByRole('button', { name: 'Edit' }));
+  await userEvent.click(within(screen.getByLabelText('Gold in the deal, g').closest('form')!).getByRole('button', { name: 'Add deal' }));
+  expect(await within(card).findByText('Saved')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(await within(card).findByText('Undone')).toBeInTheDocument();
+});
+
+test('Undo pressed after New chat does not touch a card of the new one', async () => {
+  script = [calls('propose_deal', NEW), says('Ось.'), calls('propose_deal', NEW), says('Знову.')];
+  await open();
+  await say('угода');
+  await log().findByText('Ось.');
+  await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  await userEvent.click(within(screen.getByLabelText('Gold in the deal, g').closest('form')!).getByRole('button', { name: 'Add deal' }));
+  await screen.findByText('Saved');
+  await userEvent.click(screen.getByRole('button', { name: 'New chat' }));
+  await say('ще угода');
+  await log().findByText('Знову.');
+  await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(api.deleteRow).toHaveBeenCalled());
+  await act(async () => {});
+  expect(screen.queryByText('Undone')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Add deal' })).toBeInTheDocument();
 });

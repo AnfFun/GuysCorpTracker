@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { undoing } from '../data/actions';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf, kyivToday } from '../lib/dates';
 import { parseNum, whereN } from '../lib/format';
@@ -17,9 +18,11 @@ interface Props {
   draft?: DealDraft;
   onClose: () => void;
   onSaved?: (saved: Deal) => void;
+  /** Undo was pressed in the toast that follows. */
+  onUndone?: () => void;
 }
 
-export function DealDialog({ open, deal, draft, onClose, onSaved }: Props) {
+export function DealDialog({ open, deal, draft, onClose, onSaved, onUndone }: Props) {
   const { data, reload } = useData();
   const toast = useToast();
   const today = kyivToday();
@@ -30,6 +33,9 @@ export function DealDialog({ open, deal, draft, onClose, onSaved }: Props) {
   const [qty, setQty] = useState('');
   const [amt, setAmt] = useState('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  /** The same, known at once: the second of two quick presses comes before the button is drawn disabled. */
+  const saving = useRef(false);
 
   useEffect(() => {
     if (!open) return;
@@ -47,13 +53,19 @@ export function DealDialog({ open, deal, draft, onClose, onSaved }: Props) {
     e.preventDefault();
     const entered = { bot_id: bot, platform, date, gold: parseNum(qty), amount: parseNum(amt) };
     const problem = dealProblem(entered);
+    if (saving.current) return;
     if (problem) return setErr(problem);
+    saving.current = true;
+    setBusy(true);
     try {
-      const saved = await storeDeal(entered, deal, { reload, show: toast.show });
+      const saved = await storeDeal(entered, deal, { reload, show: undoing(toast.show, onUndone) });
       onClose();
       onSaved?.(saved);
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x));
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
   }
 
@@ -73,7 +85,7 @@ export function DealDialog({ open, deal, draft, onClose, onSaved }: Props) {
         <label>Final amount after commission, €<input inputMode="decimal" autoComplete="off" placeholder="11.00" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
         <p className="err" role="alert">{err}</p>
         <div className="acts">
-          <button className="btn pri" type="submit">{deal ? 'Save deal' : 'Add deal'}</button>
+          <button className="btn pri" type="submit" disabled={busy} aria-busy={busy}>{deal ? 'Save deal' : 'Add deal'}</button>
           <button className="btn" type="button" onClick={onClose}>Cancel</button>
         </div>
       </form>

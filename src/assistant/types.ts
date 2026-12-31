@@ -23,6 +23,8 @@ export interface Card {
   state: CardState;
   /** Something to look at before saving; it doesn't stop it. */
   warning?: string;
+  /** How many deals like this one were entered already when the card last looked. */
+  twins?: number;
   error?: string;
 }
 

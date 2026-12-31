@@ -1,6 +1,6 @@
 import type { AllData } from '../data/api';
 import { kyivDateOf } from './dates';
-import { balanceShares, currentPeriod, dealShare, doneDeals, onPlatforms, sumEur } from './money';
+import { balanceShares, currentPeriod, dealShare, doneDeals, onPlatforms, sumEur, toCents } from './money';
 import { inRange, type Range } from './period';
 import type { Deal, Expense, SharePeriod } from './types';
 
@@ -41,3 +41,23 @@ export const moneyIn = (data: AllData, r: Range): { income: number; paidOut: num
 });
 
 export const expenseTotal = (expenses: Expense[]): number => sumEur(expenses, (x) => x.amount_eur);
+
+export interface PeriodSummary {
+  income: number;
+  expenses: number;
+  paidOut: number;
+  deals: number;
+  gold: number;
+}
+
+/** What a period came to: finished deals, everything spent, everything paid out. */
+export const periodSummary = (data: AllData, r: Range): PeriodSummary => {
+  const deals = doneDeals(data.deals).filter((d) => inRange(kyivDateOf(d.occurred_at), r)), t = dealTotals(deals, data.periods, undefined);
+  return { ...moneyIn(data, r), expenses: expenseTotal(data.expenses.filter((x) => inRange(x.date, r))), deals: t.count, gold: t.gold };
+};
+
+/** One summary less another: money in whole cents, so nothing is lost to floating point. */
+export const less = (a: PeriodSummary, b: PeriodSummary): PeriodSummary => {
+  const eur = (x: number, y: number) => (toCents(x) - toCents(y)) / 100;
+  return { income: eur(a.income, b.income), expenses: eur(a.expenses, b.expenses), paidOut: eur(a.paidOut, b.paidOut), deals: a.deals - b.deals, gold: Number((a.gold - b.gold).toFixed(4)) };
+};

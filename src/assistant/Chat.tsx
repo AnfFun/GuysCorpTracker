@@ -191,13 +191,13 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
       {/* The forms stand outside the window: what is pressed or pasted in them is not the chat's. */}
       {editing && act?.type === 'deal' && act.op !== 'delete' && (
         <DealDialog
-          open deal={act.deal} draft={act.draft} onClose={() => setEditing(null)}
+          open deal={act.deal} draft={act.draft} onClose={() => setEditing(null)} onUndone={() => a.formUndone(editing)}
           onSaved={(d) => a.formSaved(editing, { ...act, draft: { bot_id: d.bot_id, platform: d.platform, date: kyivDateOf(d.occurred_at), gold: d.gold_qty, amount: d.amount_eur } })}
         />
       )}
       {editing && act?.type === 'booking' && act.op !== 'delete' && (
         <BookingDialog
-          draft={bookingDraft(editing)} onClose={() => setEditing(null)}
+          draft={bookingDraft(editing)} onClose={() => setEditing(null)} onUndone={() => a.formUndone(editing)}
           onSaved={(b) => a.formSaved(editing, { ...act, draft: { dates: b.map((x) => kyivDateOf(x.starts_at)).sort(), from: kyivMinutes(b[0].starts_at), len: minutes(b[0]) } })}
         />
       )}

@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthProvider';
+import { undoing } from '../data/actions';
 import { useData } from '../data/DataProvider';
 import { usePower } from '../data/PowerProvider';
 import { addDays, kyivAt, kyivDateOf, kyivMinutes, kyivTimeOf, kyivToday, weekStart } from '../lib/dates';
@@ -19,8 +20,11 @@ export type Draft = { booking: Booking; to?: BookingDraft } | (Hours & { date: s
 
 type OnSaved = (saved: Booking[]) => void;
 
-export function BookingDialog({ draft, onClose, onSaved }: { draft: Draft | null; onClose: () => void; onSaved?: OnSaved }) {
-  return <Dialog open={!!draft} onClose={onClose}>{draft && <BookingForm draft={draft} onClose={onClose} onSaved={onSaved} />}</Dialog>;
+/** onUndone: Undo was pressed in the toast that follows. */
+interface Props { onClose: () => void; onSaved?: OnSaved; onUndone?: () => void }
+
+export function BookingDialog({ draft, ...rest }: Props & { draft: Draft | null }) {
+  return <Dialog open={!!draft} onClose={rest.onClose}>{draft && <BookingForm draft={draft} {...rest} />}</Dialog>;
 }
 
 const opensOn = (draft: Draft): BookingDraft => {
@@ -29,7 +33,7 @@ const opensOn = (draft: Draft): BookingDraft => {
   return to ?? { dates: [kyivDateOf(b.starts_at)], from: kyivMinutes(b.starts_at), len: minutes(b) };
 };
 
-function BookingForm({ draft, onClose, onSaved }: { draft: Draft; onClose: () => void; onSaved?: OnSaved }) {
+function BookingForm({ draft, onClose, onSaved, onUndone }: Props & { draft: Draft }) {
   const { data, reload } = useData();
   const { me } = useAuth();
   const toast = useToast();
@@ -106,7 +110,7 @@ function BookingForm({ draft, onClose, onSaved }: { draft: Draft; onClose: () =>
     e.preventDefault();
     if (busy || problems) return;
     void run(async () => {
-      const saved = await storeBooking({ dates, from, len }, booking, { reload, show: toast.show });
+      const saved = await storeBooking({ dates, from, len }, booking, { reload, show: undoing(toast.show, onUndone) });
       onSaved?.(saved);
     });
   }

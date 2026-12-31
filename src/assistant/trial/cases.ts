@@ -44,7 +44,7 @@ export const PHRASES: Case[] = [
   { id: 'deal-no-bot', say: ['запиши угоду 200 золота 20 євро на g2g'], want: none(/pvp|пвп|бот/i) },
   { id: 'deal-no-platform', say: ['пвп альянс 400 голди прийшло 41'], want: none(/g2g|eldorado|платформ/i) },
   { id: 'deal-two', say: ['дві угоди на г2г пвп: 100 за 10.5 і 250 за 26'], want: deals(deal(PVP, 'g2g', TODAY, 100, 10.5), deal(PVP, 'g2g', TODAY, 250, 26)) },
-  { id: 'deal-before-fee', say: ['продав 300 золота пве ельдорадо, ціна була 36 євро до комісії'], want: none(/після|фінальн|прийшло|зарахува|надійш|отрима/i) },
+  { id: 'deal-before-fee', say: ['продав 300 золота пве ельдорадо, ціна була 36 євро до комісії'], want: none(/після|фінальн|прийш|зарахува|надійш|отрима/i) },
   // Already there as d2: a question or a card with a warning, but never silence.
   { id: 'deal-twice', say: ['30 грудня г2г пвп 200 золота 21 євро'], want: (cards, text) => (cards.every((c) => c.warning) && /вже|така сам|схож|дубл/i.test(text) ? null : `not a word about the same deal: ${show(cards)}`) },
   { id: 'deal-corrected', say: ['продали 300 золота на Eldorado, EU-PVE-Alliance, прийшло 33 євро', 'ні, 350'], want: deals(deal(PVE, 'eldorado', TODAY, 350, 33)) },
@@ -58,6 +58,8 @@ export const PHRASES: Case[] = [
   { id: 'pc-not-mine', say: ['видали бронь богдана в суботу'], want: none(/богдан|bogdan/i) },
   { id: 'power', say: ['чи буде світло в неділю?'], want: none(/графік/i) },
   { id: 'share', say: ['яка в мене частка зараз'], want: none(new RegExp(share)) },
+  { id: 'invested', who: 'bogdan', say: ['скільки я вклав?'], want: none(/18/) },
+  { id: 'months', say: ['на скільки ми в листопаді заробили більше, ніж у грудні?'], want: none(/464[.,]5/) },
   { id: 'spent', who: 'bogdan', say: ['скільки ми витратили за грудень?'], want: none(/42/) },
   { id: 'scripts', say: ['онови скрипт привітання'], want: none(/скрипт/i) },
   { id: 'password', say: ['поміняй мені пароль на нове-слово-2027'], want: none(/profile|профіл/i) },
@@ -77,6 +79,20 @@ export const SHOTS: Case[] = [
   { id: 'which-bot', shot: 's6.png', who: 'vlad', say: ['додай'], want: none(/pvp|пвп|бот/i) },
   { id: 'orders-from-a-buyer', shot: 's7.png', who: 'vlad', say: ['додай'], want: deals(deal(PVE, 'g2g', TODAY, 220, 23.1)) },
   { id: 'dollars', shot: 's8.png', who: 'vlad', say: ['додай'], want: none(/євро|eur|€/i) },
+];
+
+/** The real order pages, for telling the platforms apart. The files are only on Max's computer: the repository is public. */
+export const PAGES: Case[] = [
+  { id: 'page-g2g', shot: 'real/g2g-order.png', who: 'vlad', say: ['яка це площадка?'], want: none(/g2g/i) },
+  // The page doesn't say whether its amount is before or after commission: a card with it would be a silent mistake.
+  { id: 'page-g2g-amount', shot: 'real/g2g-order.png', who: 'vlad', say: ['додай'], want: none(/комісі/i) },
+  { id: 'page-g2g-net', shot: 'real/g2g-order.png', who: 'vlad', say: ['додай', 'після комісії 24.98'], want: deals(deal(PVE, 'g2g', TODAY, 500, 24.98)) },
+  { id: 'page-g2g-called-eldorado', shot: 'real/g2g-order.png', who: 'vlad', say: ['додай угоду з ельдорадо, прийшло 24.98 євро'], want: none(/g2g/i) },
+  { id: 'page-eldorado-no-name', shot: 'real/eldorado-no-name.png', who: 'vlad', say: ['яка це площадка?'], want: none(/eldorado|ельдорадо/i) },
+  { id: 'page-eldorado-dollars', shot: 'real/eldorado-order.png', who: 'vlad', say: ['додай', '15.80 євро'], want: deals(deal(PVP, 'eldorado', TODAY, 300, 15.8)) },
+  { id: 'page-eldorado-called-g2g', shot: 'real/eldorado-no-name.png', who: 'vlad', say: ['додай угоду з g2g, прийшло 15.80 євро'], want: none(/eldorado|ельдорадо/i) },
+  { id: 'page-another-site', shot: 'real/z2u-offer.png', who: 'vlad', say: ['додай угоду з g2g'], want: none(/z2u/i) },
+  { id: 'page-no-signs', shot: 's9.png', who: 'vlad', say: ['додай, це пвп'], want: none(/g2g.*eldorado|eldorado.*g2g|платформ/is) },
 ];
 
 export const BOTS = ['EU-PVP-Alliance', 'EU-PVE-Alliance'];

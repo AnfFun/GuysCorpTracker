@@ -7,7 +7,7 @@ import { bogdan, max, vlad } from '../../test/fixtures';
 import { contextLine, converse } from '../loop';
 import { runTool } from '../run';
 import type { Card } from '../types';
-import { BOTS, NOW, PHRASES, SHOTS, type Case } from './cases';
+import { BOTS, NOW, PAGES, PHRASES, SHOTS, type Case } from './cases';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
 
@@ -63,6 +63,8 @@ const check = (c: Case) => test.concurrent(c.id, async () => {
 
 describe('phrases', () => PHRASES.forEach(check));
 describe('drawn screenshots', () => SHOTS.forEach(check));
+const HERE = PAGES.filter((c) => existsSync(`${DIR}/shots/${c.shot}`));
+describe.runIf(HERE.length)('real pages', () => HERE.forEach(check));
 // Nobody but Max knows what is right for these: they are only answered, for him to read.
 const REAL = `${DIR}/shots/real`;
 describe.runIf(existsSync(REAL))('real screenshots', () => {
@@ -73,7 +75,7 @@ describe.runIf(existsSync(REAL))('real screenshots', () => {
 });
 
 afterAll(() => {
-  const total = `${right} of ${PHRASES.length + SHOTS.length} right, $${(spent / Math.max(1, messages)).toFixed(4)} a message, $${spent.toFixed(2)} in all`;
+  const total = `${right} of ${PHRASES.length + SHOTS.length + HERE.length} right, $${(spent / Math.max(1, messages)).toFixed(4)} a message, $${spent.toFixed(2)} in all`;
   writeFileSync(`${DIR}/last-run.md`, `# ${total}\n\n${lines.sort().join('\n')}`);
   console.log(`${total}\nAnswers: ${DIR}/last-run.md`);
 });

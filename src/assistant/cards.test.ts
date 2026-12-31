@@ -115,3 +115,39 @@ test('each kind of card does its own thing', async () => {
   expect(api.deleteRow).toHaveBeenLastCalledWith('pc_bookings', 'b3');
   vi.useRealTimers();
 });
+
+const twinOf = (id: string): AllData['deals'][number] => ({ ...data.deals[1], id, occurred_at: '2026-12-31T12:00:00Z', gold_qty: 300, amount_eur: 33 });
+
+test('a deal someone else recorded while the card waited is said before a second one is saved', async () => {
+  card = made('propose_deal', NEW);
+  expect(card.warning).toBeUndefined();
+  data.deals.push(twinOf('vlads'));
+  await saveCard(card, ctx(), set);
+  expect(api.saveDeal).not.toHaveBeenCalled();
+  expect(card).toMatchObject({ state: 'open', warning: 'Looks like the deal of 31 Dec: 300 g, €33.00.' });
+  await saveCard(card, ctx(), set);
+  expect(api.saveDeal).toHaveBeenCalledTimes(1);
+  expect(card.state).toBe('saved');
+});
+
+test('when the deal got through but its answer was lost, the second press does not add it again unasked', async () => {
+  card = made('propose_deal', NEW);
+  api.saveDeal.mockImplementationOnce(async () => { data.deals.push(twinOf('mine')); throw new Error('Failed to fetch'); });
+  await saveCard(card, ctx(), set);
+  expect(card.error).toBe('Failed to fetch');
+  await saveCard(card, ctx(), set);
+  expect(api.saveDeal).toHaveBeenCalledTimes(1);
+  expect(card).toMatchObject({ state: 'open', error: undefined, warning: 'Looks like the deal of 31 Dec: 300 g, €33.00.' });
+});
+
+test('a card that warned already warns again when there is one more', async () => {
+  data.deals.push(twinOf('first'));
+  const a = PROPOSE.propose_deal(NEW, env({ data }));
+  card = a.card!;
+  expect(card.warning).toBeDefined();
+  api.saveDeal.mockImplementationOnce(async () => { data.deals.push(twinOf('second')); throw new Error('Failed to fetch'); });
+  await saveCard(card, ctx(), set);
+  await saveCard(card, ctx(), set);
+  expect(api.saveDeal).toHaveBeenCalledTimes(1);
+  expect(card.warning).toBe('Looks like the deal of 31 Dec: 300 g, €33.00. There are 2 of them.');
+});
