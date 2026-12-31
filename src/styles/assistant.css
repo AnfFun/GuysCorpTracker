@@ -39,6 +39,9 @@
 
 .asay{border-top:1px solid var(--line);padding:12px;display:grid;gap:8px}
 .asay .err:empty{display:none}
+.amic{margin:0;display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:14px}
+.amic::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--mut)}
+.amic.on::before{background:var(--bone);animation:ablink 1.2s ease-in-out infinite}
 .asay textarea{width:100%;min-height:48px;max-height:140px;field-sizing:content;resize:none}
 .abtns{display:flex;gap:8px}
 .abtns .go{margin-left:auto;background:var(--red);border-color:var(--red);color:#fff6f4}
@@ -57,4 +60,4 @@
  .achat{inset:var(--vt,0) 0 auto;width:auto;height:var(--vh,100dvh);border:0;border-radius:0}
  .asay{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
 }
-@media(prefers-reduced-motion:reduce){.acircle::before{animation:none;opacity:0}.adoing{animation:none}}
+@media(prefers-reduced-motion:reduce){.acircle::before{animation:none;opacity:0}.adoing,.amic.on::before{animation:none}}

@@ -4,7 +4,7 @@ import { canListen, listen } from './voice';
 class Fake {
   static last: Fake;
   lang = ''; interimResults = false; continuous = true;
-  onresult?: (e: object) => void; onerror?: (e: object) => void; onend?: () => void;
+  onaudiostart?: () => void; onresult?: (e: object) => void; onerror?: (e: object) => void; onend?: () => void;
   start = vi.fn(); stop = vi.fn(() => this.onend?.()); abort = vi.fn();
   constructor() { Fake.last = this; }
   hears(...parts: string[]) { this.onresult?.({ results: parts.map((transcript) => [{ transcript }]) }); }
@@ -22,6 +22,14 @@ test('it listens in Ukrainian and gives the words as they come', () => {
   expect(onText.mock.calls).toEqual([['триста'], ['триста золота на ельдорадо']]);
   Fake.last.onend!();
   expect(onEnd).toHaveBeenCalledExactlyOnceWith(undefined);
+});
+
+test('it says when the microphone is really on: the browser may ask for permission first', () => {
+  const onReady = vi.fn();
+  listen({ onText, onEnd, onReady });
+  expect(onReady).not.toHaveBeenCalled();
+  Fake.last.onaudiostart!();
+  expect(onReady).toHaveBeenCalledTimes(1);
 });
 
 test('each way it can fail has its sentence, and stopping it is not a failure', () => {

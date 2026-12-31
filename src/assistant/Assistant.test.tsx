@@ -466,3 +466,16 @@ test('when the rate cannot be loaded, Claude is told to ask for euros', async ()
   expect(screen.queryByRole('article')).not.toBeInTheDocument();
   expect(JSON.stringify(send.mock.calls.at(-1)![1])).toContain('in euros');
 });
+
+test('what the microphone is doing is said in words, from the press to the end', async () => {
+  let mic!: { onaudiostart: () => void; onerror: (e: object) => void; onend: () => void };
+  vi.stubGlobal('webkitSpeechRecognition', class { constructor() { mic = this as never; } start() {} stop() { mic.onend(); } });
+  await open();
+  await userEvent.click(screen.getByRole('button', { name: 'Speak Ukrainian' }));
+  expect(screen.getByText('Waiting for the microphone. Allow it if the browser asks.')).toBeInTheDocument();
+  act(() => mic.onaudiostart());
+  expect(screen.getByText('Listening. Speak Ukrainian…')).toBeInTheDocument();
+  act(() => { mic.onerror({ error: 'no-speech' }); mic.onend(); });
+  expect(screen.queryByText('Listening. Speak Ukrainian…')).not.toBeInTheDocument();
+  expect(screen.getByText("Didn't hear anything.")).toBeInTheDocument();
+});

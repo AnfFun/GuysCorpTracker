@@ -30,6 +30,8 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [note, setNote] = useState('');
   const [mic, setMic] = useState<{ stop: () => void } | null>(null);
+  /** The microphone is on, not only asked for. */
+  const [hears, setHears] = useState(false);
   const [editing, setEditing] = useState<Card | null>(null);
   const root = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null);
   const hearing = useRef<object | null>(null);
@@ -77,8 +79,10 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
     const mine = {}, before = text.trim();
     hearing.current = mine;
     setNote('');
+    setHears(false);
     // Words that come after the message was sent belong to nothing.
     const heard = listen({
+      onReady: () => { if (hearing.current === mine) setHears(true); },
       onText: (t) => { if (hearing.current === mine) setText([before, t.trim()].filter(Boolean).join(' ')); },
       onEnd: (problem) => {
         if (hearing.current !== mine) return;
@@ -175,6 +179,7 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
             </div>
           )}
           <p className="err" role="alert">{note}</p>
+          {mic && <p className={hears ? 'amic on' : 'amic'} role="status">{hears ? 'Listening. Speak Ukrainian…' : 'Waiting for the microphone. Allow it if the browser asks.'}</p>}
           <textarea ref={field} aria-label="Message" rows={1} placeholder="Ask or paste a screenshot" value={text} onChange={(e) => { if (mic) hush(); setText(e.target.value); }} />
           <div className="abtns">
             <button className="ib" type="button" aria-label="Attach a picture" title="Attach a picture" onClick={() => file.current?.click()}><Icon name="clip" size={20} /></button>
