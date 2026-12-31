@@ -18,6 +18,10 @@ const pick = {
   limit: { type: 'integer', description: 'Only the first so many in that order: 3 with newest are the last three' },
   ids: { type: 'array', items: { type: 'string' }, description: 'Only these, by the ids of an earlier answer: for the total of any chosen ones' },
 };
+const returns = {
+  type: 'array', description: 'Other spending this payout returns: the ids from list_expenses or get_overview; without amount_eur all that is left of it; [] for none',
+  items: { type: 'object', properties: { id: { type: 'string' }, amount_eur: { type: 'number' } }, required: ['id'], additionalProperties: false },
+};
 const op = { type: 'string', enum: ['add', 'edit', 'delete'] };
 const replaces = {
   type: 'string',
@@ -35,6 +39,8 @@ export const TOOLS: Tool[] = [
   tool('list_expenses', 'Expenses with their ids, who paid, whether each is returned, and the total of exactly those listed. limit, sort and ids pick some out.',
     { from, to, kind: { type: 'string', enum: ['sub', 'services', 'other'] }, paid_by: { type: 'string', enum: ['vlad', 'max', 'bogdan'] }, ...pick }),
   tool('list_payouts', 'Payouts with their ids, what each returned and who got what, and the total of exactly those listed. limit, sort and ids pick some out.', { from, to, platform, ...pick }),
+  tool('preview_payout', 'What a payout would give each partner, without making one: who gets what, which subscriptions and services it returns by itself, which Other spending waits, and what is left on the platform. For anyone, and for "if we withdraw…" questions.',
+    { platform, amount_eur: { type: 'number' }, date: day('The day of the payout; today when left out'), returns }, ['platform', 'amount_eur']),
   tool('list_bookings', "Who has the shared computer when, with ids, and the power cuts known so far. Knows this week and the next. Without dates: from today on.", { from, to }),
   tool('find_free_time', "Stretches when the shared computer is free and has power, soonest first. Use it when the person names no exact hours, or when theirs are taken.",
     { from, to, minutes: { type: 'integer', description: 'How long it has to be, at least 30' }, after: time('Not earlier in the day than'), before: time('Ends not later than; 00:00 is midnight') },
@@ -43,6 +49,18 @@ export const TOOLS: Tool[] = [
     {
       op, id: { type: 'string', description: 'For edit and delete: the deal from list_deals' }, bot, platform, date: day('The day of the deal; today when nobody says'),
       gold: { type: 'number', description: 'Gold in the deal, g' }, amount_eur: { type: 'number', description: 'The sum exactly as the person or the screenshot gives it, whatever sign stands by it: never computed or converted. When a page shows both a price and what is received after commission, the latter.' }, replaces,
+    }, ['op']),
+  tool('propose_expense', "Shows a card for one expense: a new one, a change, or a deletion. For a new one give what, amount_eur and kind; ask for what is missing. Paid by the person asking and today, unless they say otherwise. One that a payout has returned can't be changed.",
+    {
+      op, id: { type: 'string', description: 'For edit and delete: the expense from list_expenses' }, what: { type: 'string', description: 'What the money was for, short, in the words of the person' },
+      amount_eur: { type: 'number', description: 'The sum exactly as given' }, date: day('The day it was paid; today when nobody says'),
+      kind: { type: 'string', enum: ['sub', 'services', 'other'], description: 'sub: a subscription, such as WoW or a VPN. services: a paid service, such as a server or proxies. other: anything else, such as hardware. Ask when it is not clear.' },
+      paid_by: { type: 'string', enum: ['vlad', 'max', 'bogdan'], description: 'Who paid from their own pocket' }, replaces,
+    }, ['op']),
+  tool('propose_payout', 'Only for Vlad: shows a card for money he withdrew from one platform, a change of a payout, or a deletion. For a new one give platform and amount_eur. Subscriptions and services go back by themselves. When Other spending waits, first ask him which to return and how much, and give the answer in returns.',
+    {
+      op, id: { type: 'string', description: 'For edit and delete: the payout from list_payouts' }, platform, amount_eur: { type: 'number', description: 'What was withdrawn, exactly as given' },
+      date: day('The day of the payout; today when nobody says'), note: { type: 'string' }, returns, replaces,
     }, ['op']),
   tool('propose_booking', "Shows a card for the shared computer: new hours on one day or several of one week, a move of the person's own booking, or its deletion. For edit give id and all of dates (one), from and to.",
     {

@@ -1,23 +1,35 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { deleteRow, saveExpense } from '../data/api';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { undoing } from '../data/actions';
 import { useData } from '../data/DataProvider';
 import { useAuth } from '../auth/AuthProvider';
 import { kyivToday } from '../lib/dates';
-import { eur, parseNum } from '../lib/format';
+import { parseNum } from '../lib/format';
 import { KIND } from '../lib/kinds';
-import { isShared, roundEur } from '../lib/money';
+import { isShared } from '../lib/money';
 import { ordered } from '../lib/people';
 import type { Expense, ExpenseKind } from '../lib/types';
 import { Dialog } from '../shell/Dialog';
 import { useToast } from '../shell/Toast';
 import { DatePicker } from '../ui/DatePicker';
 import { Dropdown } from '../ui/Dropdown';
+import { expenseProblem, storeExpense, type ExpenseDraft } from './expenseActions';
 
 export { KIND };
 const SHARED_HINT = "A shared cost: it comes off everyone's share right away and goes back to whoever paid in the next payout.";
 const OTHER_HINT = 'Shows as “invested” for whoever paid, and goes back when Vlad picks it in a payout.';
 
-export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expense: Expense | null; onClose: () => void }) {
+interface Props {
+  open: boolean;
+  expense: Expense | null;
+  /** What the fields open on instead of the expense's own values, or of an empty form. */
+  draft?: ExpenseDraft;
+  onClose: () => void;
+  onSaved?: (saved: Expense) => void;
+  /** Undo was pressed in the toast that follows. */
+  onUndone?: () => void;
+}
+
+export function ExpenseDialog({ open, expense, draft, onClose, onSaved, onUndone }: Props) {
   const { data, reload } = useData();
   const { me } = useAuth();
   const toast = useToast();
@@ -29,35 +41,39 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
   const people = ordered(data.profiles);
   const [by, setBy] = useState<string>('');
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  /** The same, known at once: the second of two quick presses comes before the button is drawn disabled. */
+  const saving = useRef(false);
 
   useEffect(() => {
     if (!open) return;
-    setNote(expense?.note ?? '');
-    setAmt(expense ? String(expense.amount_eur) : '');
-    setDate(expense?.date ?? today);
-    setKind(expense?.kind ?? 'sub');
-    setBy(expense?.paid_by ?? me?.id ?? people[0]?.id ?? '');
+    const from = draft ?? (expense && { note: expense.note, amount: expense.amount_eur, date: expense.date, kind: expense.kind, paid_by: expense.paid_by });
+    setNote(from?.note ?? '');
+    setAmt(from ? String(from.amount) : '');
+    setDate(from?.date ?? today);
+    setKind(from?.kind ?? 'sub');
+    setBy(from?.paid_by ?? me?.id ?? people[0]?.id ?? '');
     setErr('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, expense?.id]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const n = parseNum(amt);
-    if (!note.trim()) return setErr('Say what the money was for.');
-    if (!(n > 0)) return setErr('Enter the amount.');
-    const row = { note: note.trim(), amount_eur: roundEur(n), date, kind, paid_by: by };
+    const entered = { note, amount: parseNum(amt), date, kind, paid_by: by };
+    const problem = expenseProblem(entered);
+    if (saving.current) return;
+    if (problem) return setErr(problem);
+    saving.current = true;
+    setBusy(true);
     try {
-      const saved = await saveExpense(expense ? { id: expense.id, ...row } : row);
-      await reload();
+      const saved = await storeExpense(entered, expense, { reload, show: undoing(toast.show, onUndone) });
       onClose();
-      if (expense) toast.show(`Expense ${eur(row.amount_eur)} updated`);
-      else toast.show(`Expense ${eur(row.amount_eur)} added`, async () => {
-        await deleteRow('expenses', saved.id);
-        await reload();
-      });
+      onSaved?.(saved);
     } catch (x) {
       setErr(x instanceof Error ? x.message : String(x));
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
   }
 
@@ -78,7 +94,7 @@ export function ExpenseDialog({ open, expense, onClose }: { open: boolean; expen
         </div>
         <p className="err" role="alert">{err}</p>
         <div className="acts">
-          <button className="btn pri" type="submit">{expense ? 'Save expense' : 'Add expense'}</button>
+          <button className="btn pri" type="submit" disabled={busy} aria-busy={busy}>{expense ? 'Save expense' : 'Add expense'}</button>
           <button className="btn" type="button" onClick={onClose}>Cancel</button>
         </div>
       </form>

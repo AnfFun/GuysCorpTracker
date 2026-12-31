@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { B, baseData, max } from '../test/fixtures';
@@ -59,4 +59,40 @@ test('the hint says how each type of expense is returned', async () => {
   expect(screen.getByText(shared)).toBeInTheDocument();
   await pickOption('Type', 'Other');
   expect(screen.getByText('Shows as “invested” for whoever paid, and goes back when Vlad picks it in a payout.')).toBeInTheDocument();
+});
+
+test('a double click saves the expense once', async () => {
+  saveExpense.mockReturnValue(new Promise(() => {}));
+  render(<ExpenseDialog open expense={null} onClose={() => {}} />);
+  await userEvent.type(screen.getByLabelText('What for'), 'VPN');
+  await userEvent.type(screen.getByLabelText('Amount, €'), '10');
+  // Both presses come before the button is drawn disabled.
+  const form = screen.getByRole('button', { name: 'Add expense' }).closest('form')!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect(saveExpense).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Add expense' })).toBeDisabled();
+});
+
+test('after a failure it can be saved again', async () => {
+  saveExpense.mockRejectedValueOnce(new Error('Failed to fetch'));
+  const onClose = vi.fn();
+  render(<ExpenseDialog open expense={null} onClose={onClose} />);
+  await userEvent.type(screen.getByLabelText('What for'), 'VPN');
+  await userEvent.type(screen.getByLabelText('Amount, €'), '10');
+  await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+  expect(await screen.findByText('Failed to fetch')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+  expect(saveExpense).toHaveBeenCalledTimes(2);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('it opens on a draft and gives back what was saved', async () => {
+  const onSaved = vi.fn();
+  render(<ExpenseDialog open expense={null} draft={{ note: 'Proxy', amount: 7, date: '2026-12-14', kind: 'other', paid_by: B }} onClose={() => {}} onSaved={onSaved} />);
+  expect(screen.getByLabelText('What for')).toHaveValue('Proxy');
+  expect(screen.getByRole('button', { name: 'Paid by Bogdan' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+  expect(saveExpense).toHaveBeenCalledWith({ note: 'Proxy', amount_eur: 7, date: '2026-12-14', kind: 'other', paid_by: B });
+  expect(onSaved).toHaveBeenCalledWith({ id: 'new' });
 });

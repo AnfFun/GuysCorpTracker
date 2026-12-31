@@ -2,13 +2,29 @@ import type { BookingDraft } from '../computer/bookingActions';
 import type { AllData } from '../data/api';
 import type { Power } from '../data/power';
 import type { DealDraft } from '../deals/dealActions';
-import type { Booking, Deal, Profile } from '../lib/types';
+import type { ExpenseDraft } from '../deals/expenseActions';
+import type { PayoutDraft } from '../deals/payoutActions';
+import type { Booking, Deal, Expense, Payout, Profile } from '../lib/types';
+
+export interface CardLine {
+  label: string;
+  /** What it is now, when the card changes it. */
+  was?: string;
+  now: string;
+}
 
 /** What pressing a card's button does. An edit and a deletion keep the row as it was when the card was made. */
 export type Action =
   | { type: 'deal'; op: 'add'; deal: null; draft: DealDraft }
   | { type: 'deal'; op: 'edit'; deal: Deal; draft: DealDraft }
   | { type: 'deal'; op: 'delete'; deal: Deal }
+  | { type: 'expense'; op: 'add'; expense: null; draft: ExpenseDraft }
+  | { type: 'expense'; op: 'edit'; expense: Expense; draft: ExpenseDraft }
+  | { type: 'expense'; op: 'delete'; expense: Expense }
+  /** lines: what the card says, worked out when it was made (see payoutLines). */
+  | { type: 'payout'; op: 'add'; payout: null; draft: PayoutDraft; lines: CardLine[] }
+  | { type: 'payout'; op: 'edit'; payout: Payout; draft: PayoutDraft; lines: CardLine[] }
+  | { type: 'payout'; op: 'delete'; payout: Payout; lines: CardLine[] }
   | { type: 'booking'; op: 'add'; booking: null; draft: BookingDraft }
   | { type: 'booking'; op: 'edit'; booking: Booking; draft: BookingDraft }
   | { type: 'booking'; op: 'delete'; booking: Booking };

@@ -1,15 +1,18 @@
 import { bookingProblems, rowsOf, type BookingDraft } from '../computer/bookingActions';
 import type { DealDraft } from '../deals/dealActions';
+import { expenseProblem, settled, type ExpenseDraft } from '../deals/expenseActions';
+import { draftOfPayout, payoutPlan, whatOf, type PayoutDraft } from '../deals/payoutActions';
 import { kyivDateOf, kyivMinutes, weekStart } from '../lib/dates';
-import { dm, whereN } from '../lib/format';
+import { dm, eur, whereN } from '../lib/format';
 import { clip, minutes } from '../lib/free';
-import { roundEur } from '../lib/money';
+import { leftEur, roundEur, toCents } from '../lib/money';
 import { nameOf } from '../lib/people';
 import { PLATFORMS } from '../lib/platforms';
 import { DAY, span } from '../lib/schedule';
-import type { Booking, Platform } from '../lib/types';
+import type { Booking, ExpenseKind, Platform, Slug } from '../lib/types';
 import { Bad, above0, answering, botBy, day, dayList, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
-import { alike, doubled, draftOf } from './twins';
+import { payoutLines, returnsOf, tooMuch } from './payouts';
+import { alike, doubled, draftOf, draftOfExpense } from './twins';
 import type { Action, Tool, ToolAnswer, ToolEnv } from './types';
 
 const OPS = ['add', 'edit', 'delete'] as const;
@@ -40,6 +43,17 @@ const shown = (action: Action, env: ToolEnv, replaces: string | undefined, { war
   return { content: JSON.stringify({ card: card.id, shown: true, saved: false, ...(warning && { warning }), ...more }), card, ...(replaces && { replaces }) };
 };
 
+/** A sum of at least a cent, if one is given. */
+const euros = (o: Input): number | undefined => {
+  const v = above0(o, 'amount_eur');
+  if (v !== undefined && !(roundEur(v) > 0)) throw new Bad('amount_eur has to be at least a cent.');
+  return v === undefined ? undefined : roundEur(v);
+};
+const pastDay = (d: string, env: ToolEnv): string => {
+  if (d > todayOf(env)) throw new Bad(`The date can't be in the future: today is ${todayOf(env)}.`);
+  return d;
+};
+
 const proposeDeal: Tool = (input, env) => {
   const o = fields(input), op = opOf(o), replaces = replaced(o, env), { data } = env;
   const old = op === 'add' ? null : data.deals.find((d) => d.id === text(o, 'id'));
@@ -49,19 +63,84 @@ const proposeDeal: Tool = (input, env) => {
 
   const active = data.bots.filter((b) => !b.archived_at), name = text(o, 'bot'), bot = name && botBy(name, active);
   if (name && !bot) throw new Bad(`There is no active bot "${name}". Active bots: ${active.map((b) => whereN(b.name)).join(', ')}.`);
-  const before = old && draftOf(old), amount = above0(o, 'amount_eur');
-  if (amount !== undefined && !(roundEur(amount) > 0)) throw new Bad('amount_eur has to be at least a cent.');
+  const before = old && draftOf(old);
   const draft: DealDraft = {
     bot_id: (bot ? bot.id : before?.bot_id)!,
     platform: (oneOf<Platform>(o, 'platform', PLATFORMS.map((p) => p.id)) ?? before?.platform)!,
-    date: day(o, 'date') ?? before?.date ?? todayOf(env),
+    date: pastDay(day(o, 'date') ?? before?.date ?? todayOf(env), env),
     gold: (above0(o, 'gold') ?? before?.gold)!,
-    amount: amount === undefined ? before!.amount : roundEur(amount),
+    amount: euros(o) ?? before!.amount,
   };
-  if (draft.date > todayOf(env)) throw new Bad(`The date can't be in the future: today is ${todayOf(env)}.`);
-  if (!old) return shown({ type: 'deal', op: 'add', deal: null, draft }, env, replaces, doubled(draft, data, env.cards, replaces));
+  if (!old) {
+    const action = { type: 'deal', op: 'add', deal: null, draft } as const;
+    return shown(action, env, replaces, doubled(action, data, env.cards, replaces));
+  }
   if (alike(draft, before!) && draft.date === before!.date) throw new Bad('Nothing changes: the deal is already like this.');
   return shown({ type: 'deal', op: 'edit', deal: old, draft }, env, replaces);
+};
+
+const proposeExpense: Tool = (input, env) => {
+  const o = fields(input), op = opOf(o), replaces = replaced(o, env), { data, me } = env;
+  const old = op === 'add' ? null : data.expenses.find((x) => x.id === text(o, 'id'));
+  if (old === undefined) throw new Bad('There is no expense with this id. Find it with list_expenses.');
+  if (old && settled(old)) throw new Bad("A payout has already returned this expense, or a part of it: it can't be changed or deleted.");
+  if (op === 'delete') return shown({ type: 'expense', op, expense: old! }, env, replaces);
+  if (op === 'add') need(o, ['what', 'amount_eur', 'kind']);
+
+  const before = old && draftOfExpense(old), who = oneOf<Slug>(o, 'paid_by', ['vlad', 'max', 'bogdan']);
+  const draft: ExpenseDraft = {
+    note: (text(o, 'what') ?? before!.note).trim(),
+    amount: euros(o) ?? before!.amount,
+    date: pastDay(day(o, 'date') ?? before?.date ?? todayOf(env), env),
+    kind: oneOf<ExpenseKind>(o, 'kind', ['sub', 'services', 'other']) ?? before!.kind,
+    paid_by: who ? data.profiles.find((p) => p.slug === who)!.id : before?.paid_by ?? me.id,
+  };
+  const wrong = expenseProblem(draft);
+  if (wrong) throw new Bad(wrong);
+  if (!old) {
+    const action = { type: 'expense', op: 'add', expense: null, draft } as const;
+    return shown(action, env, replaces, doubled(action, data, env.cards, replaces));
+  }
+  if (JSON.stringify(draft) === JSON.stringify(before)) throw new Bad('Nothing changes: the expense is already like this.');
+  return shown({ type: 'expense', op: 'edit', expense: old, draft }, env, replaces);
+};
+
+/** What only Vlad does on the site, he alone does here. */
+const onlyOwner = (env: ToolEnv, what: string) => {
+  if (!env.me.is_owner) throw new Bad(`Only ${env.data.profiles.find((p) => p.is_owner)?.display_name ?? 'the owner'} can ${what}. Tell the person so.`);
+};
+
+const proposePayout: Tool = (input, env) => {
+  onlyOwner(env, 'record, change or delete payouts');
+  const o = fields(input), op = opOf(o), replaces = replaced(o, env), { data } = env;
+  const old = op === 'add' ? null : data.payouts.find((p) => p.id === text(o, 'id'));
+  if (old === undefined) throw new Bad('There is no payout with this id. Find it with list_payouts.');
+  if (op === 'delete') return shown({ type: 'payout', op, payout: old!, lines: payoutLines('delete', draftOfPayout(old!, data), old!, data) }, env, replaces);
+  if (op === 'add') need(o, ['platform', 'amount_eur']);
+
+  const before = old && draftOfPayout(old, data);
+  const draft: PayoutDraft = {
+    platform: (oneOf<Platform>(o, 'platform', PLATFORMS.map((p) => p.id)) ?? before?.platform)!,
+    amount: euros(o) ?? before!.amount,
+    date: pastDay(day(o, 'date') ?? before?.date ?? todayOf(env), env),
+    note: (text(o, 'note') ?? before?.note ?? '').trim(),
+    returns: before?.returns ?? [],
+  };
+  const { waiting } = payoutPlan(draft, old, data), picked = returnsOf(o, waiting, old?.id);
+  if (!old && !picked && waiting.length) {
+    const list = waiting.map((x) => `${x.id}: ${dm(x.date)} · ${nameOf(data.profiles, x.paid_by)} · ${whatOf(x)} · ${eur(leftEur(x))} left`).join('; ');
+    throw new Bad(`Other spending waits to be returned. Name each to the person with its sum, ask which to return and how much, and call again with returns ([] for none). ${list}.`);
+  }
+  if (picked) draft.returns = picked;
+  const { problem } = payoutPlan(draft, old, data), lines = payoutLines(op, draft, old, data);
+  if (problem) throw new Bad(problem);
+  const over = tooMuch(draft, old, data);
+  if (!old) {
+    const action = { type: 'payout', op: 'add', payout: null, draft, lines } as const, { warning, twins } = doubled(action, data, env.cards, replaces);
+    return shown(action, env, replaces, { twins, warning: [over, warning].filter(Boolean).join(' ') || undefined });
+  }
+  if (!lines.length) throw new Bad('Nothing changes: the payout is already like this.');
+  return shown({ type: 'payout', op: 'edit', payout: old, draft, lines }, env, replaces, { warning: toCents(draft.amount) > toCents(old.amount_eur) || draft.platform !== old.platform ? over : undefined });
 };
 
 /** The person's own booking, or a refusal. */
@@ -98,4 +177,4 @@ const proposeBooking: Tool = (input, env) => {
 };
 
 /** The tools that act. They only make a card: a person's press saves it (see saveCard). */
-export const PROPOSE: Record<string, Tool> = { propose_deal: answering(proposeDeal), propose_booking: answering(proposeBooking) };
+export const PROPOSE: Record<string, Tool> = { propose_deal: answering(proposeDeal), propose_expense: answering(proposeExpense), propose_payout: answering(proposePayout), propose_booking: answering(proposeBooking) };

@@ -127,7 +127,7 @@ test('free time says when it ends if that is another day', () => {
 });
 
 test('every row and foot is as wide as its head, and something of each table is shown in the chat', () => {
-  const asked: [string, object][] = [['get_overview', {}], ['summarize_period', DEC], ['list_deals', {}], ['list_expenses', {}], ['list_payouts', {}], ['list_bookings', {}], ['find_free_time', { from: '2027-01-01', to: '2027-01-02', minutes: 60 }]];
+  const asked: [string, object][] = [['get_overview', {}], ['summarize_period', DEC], ['list_deals', {}], ['list_expenses', {}], ['list_payouts', {}], ['preview_payout', { platform: 'g2g', amount_eur: 300 }], ['list_bookings', {}], ['find_free_time', { from: '2027-01-01', to: '2027-01-02', minutes: 60 }]];
   expect(asked.map(([n]) => n).sort()).toEqual(Object.keys(READ).sort());
   for (const [name, input] of asked) {
     for (const p of table(name, input)!.parts) {

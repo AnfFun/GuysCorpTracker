@@ -30,7 +30,7 @@ const WHY: Record<Failure, Problem> = {
   too_big: { text: 'This chat is too long. Start a new one.' },
 };
 const DOING: Record<string, string> = {
-  get_overview: 'Reading the balance…', summarize_period: 'Adding up…', list_deals: 'Reading deals…', list_expenses: 'Reading expenses…', list_payouts: 'Reading payouts…',
+  get_overview: 'Reading the balance…', summarize_period: 'Adding up…', list_deals: 'Reading deals…', list_expenses: 'Reading expenses…', list_payouts: 'Reading payouts…', preview_payout: 'Splitting the payout…',
   list_bookings: 'Looking at the schedule…', find_free_time: 'Looking for free time…',
 };
 const THINKING = 'Thinking…';

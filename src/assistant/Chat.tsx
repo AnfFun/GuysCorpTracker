@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type 
 import { BookingDialog, type Draft } from '../computer/BookingDialog';
 import { useData } from '../data/DataProvider';
 import { DealDialog } from '../deals/DealDialog';
+import { ExpenseDialog } from '../deals/ExpenseDialog';
+import { PayoutDialog } from '../deals/PayoutDialog';
 import { kyivDateOf, kyivMinutes } from '../lib/dates';
 import { minutes } from '../lib/free';
 import { pastedFiles } from '../transfer/clipboard';
@@ -11,6 +13,8 @@ import { CardView } from './CardView';
 import { TableDialog, TableView } from './TableView';
 import { Words } from './Words';
 import { staleReason } from './cards';
+import { payoutLines } from './payouts';
+import { draftOfExpense } from './twins';
 import { readPicture, type Picture } from './images';
 import type { Card, Table } from './types';
 import { useAssistant } from './useAssistant';
@@ -215,6 +219,18 @@ export function Chat({ version, open, onClose, onLeave, onBusy }: { version: str
         <DealDialog
           open deal={act.deal} draft={act.draft} onClose={() => setEditing(null)} onUndone={() => a.formUndone(editing)}
           onSaved={(d) => a.formSaved(editing, { ...act, draft: { bot_id: d.bot_id, platform: d.platform, date: kyivDateOf(d.occurred_at), gold: d.gold_qty, amount: d.amount_eur } })}
+        />
+      )}
+      {editing && act?.type === 'expense' && act.op !== 'delete' && (
+        <ExpenseDialog
+          open expense={act.expense} draft={act.draft} onClose={() => setEditing(null)} onUndone={() => a.formUndone(editing)}
+          onSaved={(x) => a.formSaved(editing, { ...act, draft: draftOfExpense(x) })}
+        />
+      )}
+      {editing && act?.type === 'payout' && act.op !== 'delete' && (
+        <PayoutDialog
+          open payout={act.payout} draft={act.draft} onClose={() => setEditing(null)} onUndone={() => a.formUndone(editing)}
+          onSaved={(draft, before) => a.formSaved(editing, { ...act, draft, lines: payoutLines(act.op, draft, act.payout, before) })}
         />
       )}
       {editing && act?.type === 'booking' && act.op !== 'delete' && (

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
-import { deletePayout, deleteRow, restoreRow, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf } from '../lib/dates';
 import { moneyIn } from '../lib/figures';
@@ -16,6 +15,8 @@ import { ShowMore, useShowMore } from '../ui/ShowMore';
 import { ExpenseDialog, KIND } from './ExpenseDialog';
 import { reach, useLinkedRow, type Linked } from './linked';
 import { PayoutDetails } from './PayoutDetails';
+import { removeExpense, settled } from './expenseActions';
+import { removePayout } from './payoutActions';
 import { PayoutDialog } from './PayoutDialog';
 
 interface Row {
@@ -85,31 +86,8 @@ export function Operations({ onEditDeal, range = ALL, link }: { onEditDeal: (d: 
   // Income and Paid out follow the period; On platforms now is always the whole balance.
   const { income, paidOut } = moneyIn(data, range);
 
-  async function remove(x: Expense) {
-    try {
-      const old = await deleteRow('expenses', x.id);
-      await reload();
-      toast.show(`Expense ${eur(x.amount_eur)} deleted`, async () => {
-        await restoreRow('expenses', old);
-        await reload();
-      });
-    } catch (e) {
-      toast.show(e instanceof Error ? e.message : String(e));
-    }
-  }
-
-  async function removePayout(p: Payout) {
-    try {
-      const gone = await deletePayout(p.id);
-      await reload();
-      toast.show(`Payout ${eur(p.amount_eur)} deleted`, async () => {
-        await savePayout(gone);
-        await reload();
-      });
-    } catch (e) {
-      toast.show(e instanceof Error ? e.message : String(e));
-    }
-  }
+  const doing = (what: (ctx: { reload: typeof reload; show: typeof toast.show }) => Promise<void>) =>
+    what({ reload, show: toast.show }).catch((e: unknown) => toast.show(e instanceof Error ? e.message : String(e)));
 
   return (
     <div className="pn" id="costs">
@@ -141,16 +119,16 @@ export function Operations({ onEditDeal, range = ALL, link }: { onEditDeal: (d: 
                 <td>
                   <div className="act">
                     {o.deal && <button type="button" aria-label="Edit deal" onClick={() => onEditDeal(o.deal!)}><Icon name="edit" size={18} /></button>}
-                    {o.expense && o.expense.payout_id == null && !o.expense.returns?.length && (
+                    {o.expense && !settled(o.expense) && (
                       <>
                         <button type="button" aria-label="Edit expense" onClick={() => setDlg({ open: true, expense: o.expense! })}><Icon name="edit" size={18} /></button>
-                        <button type="button" aria-label="Delete expense" onClick={() => void remove(o.expense!)}><Icon name="del" size={18} /></button>
+                        <button type="button" aria-label="Delete expense" onClick={() => void doing((ctx) => removeExpense(o.expense!, ctx))}><Icon name="del" size={18} /></button>
                       </>
                     )}
                     {o.payout && owner && (
                       <>
                         <button type="button" aria-label="Edit payout" onClick={(e) => { e.stopPropagation(); setPdlg({ open: true, payout: o.payout! }); }}><Icon name="edit" size={18} /></button>
-                        <button type="button" aria-label="Delete payout" onClick={(e) => { e.stopPropagation(); void removePayout(o.payout!); }}><Icon name="del" size={18} /></button>
+                        <button type="button" aria-label="Delete payout" onClick={(e) => { e.stopPropagation(); void doing((ctx) => removePayout(o.payout!, ctx)); }}><Icon name="del" size={18} /></button>
                       </>
                     )}
                   </div>

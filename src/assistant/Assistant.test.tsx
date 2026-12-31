@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { AllData } from '../data/api';
 import { ToastProvider } from '../shell/Toast';
 import { NOW, deal, world } from '../test/assistant';
-import { M, PVE, max } from '../test/fixtures';
+import { B, M, PVE, max, vlad } from '../test/fixtures';
 import { moving } from '../test/motion';
 import { Assistant } from './Assistant';
 import { dropChat } from './store';
@@ -16,7 +16,7 @@ import { AssistantError } from './transport';
 type Param = Anthropic.Beta.BetaMessageParam;
 type Opts = { onText: (t: string) => void; signal: AbortSignal };
 const { api, probe, send, readPicture } = vi.hoisted(() => ({
-  api: { saveDeal: vi.fn(), deleteRow: vi.fn(), restoreRow: vi.fn(), saveBooking: vi.fn(), addBookings: vi.fn(), deleteBookings: vi.fn() },
+  api: { saveExpense: vi.fn(), savePayout: vi.fn(), deletePayout: vi.fn(), saveDeal: vi.fn(), deleteRow: vi.fn(), restoreRow: vi.fn(), saveBooking: vi.fn(), addBookings: vi.fn(), deleteBookings: vi.fn() },
   probe: vi.fn(), send: vi.fn(), readPicture: vi.fn(),
 }));
 vi.mock('../data/api', () => api);
@@ -28,7 +28,8 @@ let data: AllData;
 const reload = vi.fn();
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload }) }));
 vi.mock('../data/PowerProvider', () => ({ usePower: () => ({ power: null, failed: false }) }));
-vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me: max }) }));
+let me = max;
+vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me }) }));
 
 /** What Claude answers, one step after another. */
 let script: ((m: Param[], o: Opts) => Promise<object> | object)[];
@@ -41,6 +42,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
   await dropChat(M);
   data = world();
+  me = max;
   script = [];
   for (const f of [...Object.values(api), probe, send, readPicture, reload]) f.mockReset();
   probe.mockResolvedValue('v1');
@@ -629,4 +631,45 @@ test('a card saved just now draws its tick; one that was saved before does not',
   await open();
   await screen.findByText('Saved');
   expect(ticks()).toBe(1);
+});
+
+test('an expense card opens the expense form filled in, and shows what was saved there', async () => {
+  api.saveExpense.mockImplementation(async (row: object) => ({ id: 'new', payout_id: null, ...row }));
+  script = [calls('propose_expense', { op: 'add', what: 'VPN', amount_eur: 10, kind: 'services', paid_by: 'bogdan' }), says('Ось.')];
+  await open();
+  await say('богдан заплатив 10 за впн');
+  const card = await screen.findByRole('article', { name: 'New expense' });
+  await log().findByText('Ось.');
+  await userEvent.click(within(card).getByRole('button', { name: 'Edit' }));
+  expect(screen.getByLabelText('What for')).toHaveValue('VPN');
+  expect(screen.getByRole('button', { name: 'Paid by Bogdan' })).toBeInTheDocument();
+  await userEvent.clear(screen.getByLabelText('Amount, €'));
+  await userEvent.type(screen.getByLabelText('Amount, €'), '12');
+  await userEvent.click(within(screen.getByLabelText('What for').closest('form')!).getByRole('button', { name: 'Add expense' }));
+  expect(await within(card).findByText('Saved')).toBeInTheDocument();
+  expect(card).toHaveTextContent('€12.00');
+  expect(api.saveExpense).toHaveBeenCalledWith(expect.objectContaining({ amount_eur: 12, paid_by: B }));
+});
+
+test('a payout card opens the payout form with what it returns, and shows what was saved there', async () => {
+  me = vlad;
+  api.savePayout.mockResolvedValue('new');
+  // What it returned is taken once it is saved: the card has to say what the form said.
+  reload.mockImplementation(async () => {
+    if (api.savePayout.mock.calls.length) data = { ...data, expenses: data.expenses.map((x) => (x.kind === 'sub' ? { ...x, payout_id: 'new' } : x)) };
+    return data;
+  });
+  script = [calls('propose_payout', { op: 'add', platform: 'g2g', amount_eur: 300, returns: [{ id: 'e1', amount_eur: 10 }] }), says('Ось.')];
+  await open();
+  await say('вивів 300, поверни богдану 10');
+  const card = await screen.findByRole('article', { name: 'New payout' });
+  await log().findByText('Ось.');
+  await userEvent.click(within(card).getByRole('button', { name: 'Edit' }));
+  expect(screen.getByLabelText('Return now: Proxy server')).toHaveValue('10');
+  await userEvent.clear(screen.getByLabelText('Return now: Proxy server'));
+  await userEvent.type(screen.getByLabelText('Return now: Proxy server'), '18');
+  await userEvent.click(within(screen.getByLabelText('Amount withdrawn, €').closest('form')!).getByRole('button', { name: 'Save payout' }));
+  expect(await within(card).findByText('Saved')).toBeInTheDocument();
+  expect(card).toHaveTextContent('Max · Bot subscription €24.00, Bogdan · Proxy server €18.00');
+  expect(card).not.toHaveTextContent('Not returned');
 });

@@ -2,15 +2,17 @@ import { addDays, kyivAt, kyivDateOf, kyivTimeOf, weekStart } from '../lib/dates
 import { dealTotals, expenseTotal, less, myShareNow, periodSummary, type PeriodSummary } from '../lib/figures';
 import { eur, whereN } from '../lib/format';
 import { gaps, minutes, soon } from '../lib/free';
-import { currentPeriod, dealShare, doneDeals, invested, isShared, leftEur, onPlatforms, payoutBreakdown, sumEur, waitingShared } from '../lib/money';
+import { currentPeriod, dealShare, doneDeals, invested, isShared, leftEur, onPlatforms, payoutBreakdown, roundEur, sumEur, toCents, waitingShared } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
 import { inRange, type Range } from '../lib/period';
 import { PLATFORMS, platformName } from '../lib/platforms';
+import { payoutPlan, type PayoutDraft } from '../deals/payoutActions';
 import { KIND } from '../lib/kinds';
 import { DAY, during, type Times } from '../lib/schedule';
 import type { Deal, Expense, ExpenseKind, Platform, Slug } from '../lib/types';
-import { Bad, answering, botBy, day, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
-import { balanceTable, computerTable, dealsTable, expensesTable, freeTable, payoutsTable, summaryTable } from './tables';
+import { Bad, above0, answering, botBy, day, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
+import { owedBy, returnsOf } from './payouts';
+import { balanceTable, computerTable, dealsTable, expensesTable, freeTable, payoutsTable, previewTable, summaryTable } from './tables';
 import type { Table, Tool, ToolAnswer, ToolEnv } from './types';
 
 const LONGEST = 50;
@@ -126,6 +128,23 @@ const payouts: Tool = (input, env) => {
   }, env, payoutsTable(list, data, r, platform && platformName(platform), said));
 };
 
+const preview: Tool = (input, env) => {
+  const o = fields(input), no = missing(o, ['platform', 'amount_eur']), { data } = env;
+  if (no.length) throw new Bad(`Missing: ${no.join(', ')}.`);
+  const d: PayoutDraft = { platform: oneOf<Platform>(o, 'platform', PLATFORM_IDS)!, amount: roundEur(above0(o, 'amount_eur')!), date: day(o, 'date') ?? todayOf(env), note: '', returns: [] };
+  const { waiting } = payoutPlan(d, null, data);
+  d.returns = returnsOf(o, waiting) ?? [];
+  const p = payoutPlan(d, null, data);
+  if (p.problem) throw new Bad(p.problem);
+  const picked = d.returns.map((r) => ({ ...waiting.find((x) => x.id === r.expense_id)!, amount_eur: r.amount_eur })), gives = (x: Expense) => owedBy(x, x.amount_eur, data);
+  return answer({
+    gets_eur: Object.fromEntries(ordered(data.profiles).map((q) => [q.display_name, p.split!.total[q.id] ?? 0])),
+    returned_by_itself: p.auto.map(gives), ...(picked.length && { returned_as_asked: picked.map(gives) }),
+    other_spending_waiting: waiting.map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), left_eur: leftEur(x) })),
+    on_platform_eur: p.there, left_on_platform_eur: (toCents(p.there) - toCents(d.amount)) / 100,
+  }, env, previewTable(d, p, picked, data));
+};
+
 const inWords = (s: PeriodSummary) => ({ income_eur: s.income, expenses_eur: s.expenses, paid_out_eur: s.paidOut, deals: s.deals, gold: s.gold });
 
 const summary: Tool = (input, env) => {
@@ -187,5 +206,5 @@ const freeTime: Tool = (input, env) => {
 /** The tools that only look. Figures come from the same functions the pages use. */
 export const READ: Record<string, Tool> = {
   get_overview: answering(overview), summarize_period: answering(summary), list_deals: answering(deals), list_expenses: answering(expenses),
-  list_payouts: answering(payouts), list_bookings: answering(bookings), find_free_time: answering(freeTime),
+  list_payouts: answering(payouts), preview_payout: answering(preview), list_bookings: answering(bookings), find_free_time: answering(freeTime),
 };

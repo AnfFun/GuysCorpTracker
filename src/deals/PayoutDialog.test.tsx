@@ -282,3 +282,13 @@ test('an edited payout is available again only on the platform it is from', asyn
   await pickOption('Platform', 'G2G');
   expect(screen.getByTestId('platform-now')).toHaveTextContent('Available for this payout€400.00');
 });
+
+test('it opens on a draft, and gives back what was saved with the data it was worked out from', async () => {
+  const onSaved = vi.fn(), before = data;
+  render(<PayoutDialog open payout={null} draft={{ platform: 'g2g', amount: 100, date: '2026-12-20', note: 'Holidays', returns: [{ expense_id: 'x2', amount_eur: 4 }] }} onClose={() => {}} onSaved={onSaved} />);
+  expect(amount()).toHaveValue('100');
+  expect(screen.getByLabelText('Return now: VPN')).toHaveValue('4');
+  await userEvent.click(screen.getByRole('button', { name: 'Save payout' }));
+  expect(savePayout).toHaveBeenCalledWith({ date: '2026-12-20', amount_eur: 100, note: 'Holidays', platform: 'g2g', returns: [{ expense_id: 'x2', amount_eur: 4 }] });
+  expect(onSaved).toHaveBeenCalledWith({ platform: 'g2g', amount: 100, date: '2026-12-20', note: 'Holidays', returns: [{ expense_id: 'x2', amount_eur: 4 }] }, before);
+});

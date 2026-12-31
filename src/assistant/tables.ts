@@ -1,11 +1,12 @@
 import type { AllData } from '../data/api';
 import { linkTo } from '../deals/linked';
+import type { PayoutDraft, PayoutPlan } from '../deals/payoutActions';
 import { kyivDateOf, kyivTimeOf } from '../lib/dates';
 import { dealTotals, expenseTotal, less, type PeriodSummary } from '../lib/figures';
 import { dm, dmy, eur, whereN } from '../lib/format';
 import { minutes } from '../lib/free';
 import { KIND } from '../lib/kinds';
-import { dealShare, isShared, leftEur, payoutBreakdown, sumEur } from '../lib/money';
+import { dealShare, isShared, leftEur, payoutBreakdown, sumEur, toCents } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
 import { inRange, rangeLabel, type Range } from '../lib/period';
 import { platformName } from '../lib/platforms';
@@ -112,6 +113,22 @@ export const balanceTable = (b: Balance, data: AllData): Table => ({
     },
     owedPart('Returned by the next payout', b.returned, (x) => x.amount_eur, data),
     owedPart('Other spending to return', b.owed, leftEur, data),
+  ),
+});
+
+/** What a payout would do, if there were one. */
+export const previewTable = (d: PayoutDraft, p: PayoutPlan, picked: Expense[], data: AllData): Table => ({
+  title: 'Payout preview', about: about(platformName(d.platform), dmy(d.date)),
+  figures: [
+    { label: 'Withdrawn', value: eur(d.amount) }, { label: 'Returned', value: eur(p.back) },
+    { label: `Left on ${platformName(d.platform)}`, value: eur((toCents(p.there) - toCents(d.amount)) / 100) },
+  ],
+  parts: parts(
+    {
+      caption: 'Partners', head: [col('Partner', 'brief'), num('Share of profit'), num('Paid back'), num('Gets', 'brief')],
+      rows: ordered(data.profiles).map((q) => [q.display_name, eur(p.split!.parts[q.id] ?? 0), eur(p.split!.back[q.id] ?? 0), eur(p.split!.total[q.id] ?? 0)]),
+    },
+    owedPart('Returned', [...p.auto, ...picked], (x) => x.amount_eur, data),
   ),
 });
 
