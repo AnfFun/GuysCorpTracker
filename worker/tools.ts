@@ -33,10 +33,12 @@ export const TOOLS: Tool[] = [
   tool('find_free_time', "Stretches when the shared computer is free and has power, soonest first. Use it when the person names no exact hours, or when theirs are taken.",
     { from, to, minutes: { type: 'integer', description: 'How long it has to be, at least 30' }, after: time('Not earlier in the day than'), before: time('Ends not later than; 00:00 is midnight') },
     ['from', 'to', 'minutes']),
-  tool('propose_deal', 'Shows a card for one deal: a new one, a change of one, or a deletion. For a new deal give bot, platform, gold and amount_eur; if the person or the screenshot leaves one out, ask instead of calling. For edit give id and only what changes; for delete only id.',
+  tool('propose_deal', 'Shows a card for one deal: a new one, a change of one, or a deletion. For a new deal give bot, platform, gold and exactly one amount: amount_eur, price_before_commission_eur or amount_usd. If the person or the screenshot leaves one out, ask instead of calling. For edit give id and only what changes; for delete only id.',
     {
       op, id: { type: 'string', description: 'For edit and delete: the deal from list_deals' }, bot, platform, date: day('The day of the deal; today when nobody says'),
-      gold: { type: 'number', description: 'Gold in the deal, g' }, amount_eur: { type: 'number', description: 'What reached the platform AFTER its commission, in euros. Never a price before commission, never computed.' }, replaces,
+      gold: { type: 'number', description: 'Gold in the deal, g' }, amount_eur: { type: 'number', description: 'What reached the platform AFTER its commission, in euros. Never a price before commission, never computed.' },
+      price_before_commission_eur: { type: 'number', description: "G2G only: the price before G2G's commission, in euros, as beside the goods on its order page. The site takes the commission off." },
+      amount_usd: { type: 'number', description: 'What reached the platform after its commission, in dollars, as You receive on Eldorado. The site turns it into euros at the rate of the day.' }, replaces,
     }, ['op']),
   tool('propose_booking', "Shows a card for the shared computer: new hours on one day or several of one week, a move of the person's own booking, or its deletion. For edit give id and all of dates (one), from and to.",
     {

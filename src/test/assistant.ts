@@ -29,7 +29,7 @@ export const world = (): AllData => ({
 export const env = (over: Partial<ToolEnv> = {}): ToolEnv => {
   let n = over.cards?.length ?? 0;
   return {
-    data: world(), stale: false, me: max, now: NOW, cards: [] as Card[], nextId: () => `c${++n}`,
+    data: world(), stale: false, me: max, now: NOW, usd: { perDollar: 0.94366, date: '2026-12-30' }, cards: [] as Card[], nextId: () => `c${++n}`,
     power: { cuts: [{ starts_at: kyivAt('2027-01-01', 840), ends_at: kyivAt('2027-01-01', 960) }], days: ['2026-12-31', '2027-01-01'], updatedAt: '2026-12-31T15:00:00Z', stale: false },
     ...over,
   };
