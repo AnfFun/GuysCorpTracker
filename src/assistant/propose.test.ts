@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { env, world } from '../test/assistant';
 import { PVE, PVP } from '../test/fixtures';
-import { PROPOSE, rateDay } from './propose';
+import { PROPOSE } from './propose';
 import { READ } from './read';
 import type { Card, ToolAnswer, ToolEnv } from './types';
 
@@ -116,50 +116,4 @@ test('no tool writes', () => {
     propose_deal: NEW, propose_booking: { op: 'add', dates: ['2027-01-04'], from: '10:00', to: '12:00' },
   })) expect([name, { ...READ, ...PROPOSE }[name](input, e).isError]).toEqual([name, undefined]);
   for (const fn of ['saveDeal', 'deleteRow', 'restoreRow', 'saveBooking', 'addBookings', 'deleteBookings']) expect(api[fn]).not.toHaveBeenCalled();
-});
-
-const SALE = { op: 'add', bot: 'EU-PVE-Alliance', platform: 'g2g', gold: 500, date: '2026-12-30' };
-
-test("G2G's price before commission becomes what arrives, and the card shows how", () => {
-  const a = deal({ ...SALE, price_before_commission_eur: 27.75 });
-  expect(card(a)).toMatchObject({ note: '€27.75 − 9.99% commission = €24.98', action: { draft: { amount: 24.98 } } });
-  expect(JSON.parse(a.content).amount_eur).toBe(24.98);
-  // As the partners entered them by hand.
-  for (const [price, net] of [[38.5, 34.65], [33, 29.7], [22.4, 20.16], [17.4, 15.66], [21.2, 19.08], [22.8, 20.52], [34.8, 31.32], [7.8, 7.02]]) {
-    expect(card(deal({ ...SALE, price_before_commission_eur: price })).action).toMatchObject({ draft: { amount: net } });
-  }
-});
-
-test("only G2G's commission is known", () => {
-  expect(deal({ ...SALE, platform: 'eldorado', price_before_commission_eur: 27.75 })).toMatchObject({ isError: true, content: expect.stringContaining('after commission') });
-});
-
-test('dollars become euros at the rate of the day, and the card shows how', () => {
-  expect(card(deal({ ...SALE, platform: 'eldorado', gold: 300, amount_usd: 17.06 }))).toMatchObject({ note: '$17.06 × 0.94366 = €16.10, ECB rate of 30 Dec', action: { draft: { amount: 16.1 } } });
-});
-
-test('without a rate the euros are asked for', () => {
-  for (const usd of [null, undefined]) expect(deal({ ...SALE, amount_usd: 17.06 }, { usd })).toMatchObject({ isError: true, content: expect.stringContaining('in euros') });
-});
-
-test('one amount at a time, and an amount in euros needs no working out', () => {
-  expect(deal({ ...SALE, amount_eur: 24.98, price_before_commission_eur: 27.75 }).isError).toBe(true);
-  expect(card(deal({ ...SALE, amount_eur: 24.98 })).note).toBeUndefined();
-});
-
-test('a change can be given in either way too', () => {
-  expect(card(deal({ op: 'edit', id: 'd2', price_before_commission_eur: 27.75 })).action).toMatchObject({ draft: { amount: 24.98, gold: 200 } });
-  expect(deal({ op: 'edit', id: 'd1', price_before_commission_eur: 27.75 }).isError).toBe(true);
-});
-
-test('the rate is needed only for dollars, for the day of the deal', () => {
-  const day = (input: object, name = 'propose_deal') => rateDay(name, input, env());
-  expect(day({ ...SALE, amount_usd: 17.06 })).toBe('2026-12-30');
-  expect(day({ op: 'add', amount_usd: 17.06 })).toBe('2026-12-31');
-  expect(day({ op: 'edit', id: 'd1', amount_usd: 17.06 })).toBe('2026-12-29');
-  expect(day({ op: 'add', amount_usd: 17.06, date: '2027-05-01' })).toBeNull();
-  expect(day({ op: 'add', amount_usd: 17.06, date: 'yesterday' })).toBeNull();
-  expect(day({ ...SALE, amount_eur: 5 })).toBeNull();
-  expect(day({ amount_usd: 5 }, 'list_deals')).toBeNull();
-  expect(rateDay('propose_deal', null, env())).toBeNull();
 });

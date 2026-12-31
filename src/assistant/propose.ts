@@ -1,11 +1,11 @@
 import { bookingProblems, rowsOf, type BookingDraft } from '../computer/bookingActions';
 import type { DealDraft } from '../deals/dealActions';
 import { kyivDateOf, kyivMinutes, weekStart } from '../lib/dates';
-import { dm, eur, whereN } from '../lib/format';
+import { dm, whereN } from '../lib/format';
 import { clip, minutes } from '../lib/free';
 import { roundEur } from '../lib/money';
 import { nameOf } from '../lib/people';
-import { G2G_COMMISSION_PCT, PLATFORMS } from '../lib/platforms';
+import { PLATFORMS } from '../lib/platforms';
 import { DAY, span } from '../lib/schedule';
 import type { Booking, Platform } from '../lib/types';
 import { Bad, above0, answering, botBy, day, dayList, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
@@ -35,43 +35,9 @@ const replaced = (o: Input, env: ToolEnv): string | undefined => {
 };
 
 /** The card for an action, and what the model hears about it. */
-const shown = (action: Action, env: ToolEnv, replaces: string | undefined, { warning, twins, note, ...more }: { warning?: string; twins?: number; note?: string; amount_eur?: number; power_unknown_for?: string[] } = {}): ToolAnswer => {
-  const card = { id: env.nextId(), action, state: 'open' as const, ...(note && { note }), ...(warning && { warning }), ...(twins && { twins }) };
+const shown = (action: Action, env: ToolEnv, replaces: string | undefined, { warning, twins, ...more }: { warning?: string; twins?: number; power_unknown_for?: string[] } = {}): ToolAnswer => {
+  const card = { id: env.nextId(), action, state: 'open' as const, ...(warning && { warning }), ...(twins && { twins }) };
   return { content: JSON.stringify({ card: card.id, shown: true, saved: false, ...(warning && { warning }), ...more }), card, ...(replaces && { replaces }) };
-};
-
-const SUMS = ['amount_eur', 'price_before_commission_eur', 'amount_usd'];
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-
-/** What arrived, in euros, from whichever amount was seen; `note` shows the working when there was any. */
-const arrived = (o: Input, platform: Platform | undefined, env: ToolEnv): { amount?: number; note?: string } => {
-  const given = SUMS.filter((k) => above0(o, k) !== undefined);
-  if (given.length > 1) throw new Bad(`Give only one of ${given.join(', ')}.`);
-  if (given[0] === 'price_before_commission_eur') {
-    if (platform !== 'g2g') throw new Bad("Only G2G's commission is known here. Ask the person for the amount after commission.");
-    const price = above0(o, given[0])!, amount = roundEur((price * (100 - G2G_COMMISSION_PCT)) / 100);
-    return { amount, note: `${eur(price)} − ${G2G_COMMISSION_PCT}% commission = ${eur(amount)}` };
-  }
-  if (given[0] === 'amount_usd') {
-    if (!env.usd) throw new Bad("The exchange rate couldn't be loaded. Ask the person for the amount in euros.");
-    const dollars = above0(o, given[0])!, amount = roundEur(dollars * env.usd.perDollar);
-    return { amount, note: `${usd.format(dollars)} × ${env.usd.perDollar} = ${eur(amount)}, ECB rate of ${dm(env.usd.date)}` };
-  }
-  const amount = above0(o, 'amount_eur');
-  return { amount: amount === undefined ? undefined : roundEur(amount) };
-};
-
-/** The day whose exchange rate a call needs, or null when it needs none. Loading it takes a while and the tools don't
- *  wait, so whoever runs them loads it first. */
-export const rateDay = (name: string, input: unknown, env: ToolEnv): string | null => {
-  const o = fields(input);
-  if (name !== 'propose_deal' || typeof o.amount_usd !== 'number') return null;
-  try {
-    const old = env.data.deals.find((d) => d.id === o.id), date = day(o, 'date') ?? (old ? kyivDateOf(old.occurred_at) : todayOf(env));
-    return date <= todayOf(env) ? date : null;
-  } catch {
-    return null;
-  }
 };
 
 const proposeDeal: Tool = (input, env) => {
@@ -79,26 +45,23 @@ const proposeDeal: Tool = (input, env) => {
   const old = op === 'add' ? null : data.deals.find((d) => d.id === text(o, 'id'));
   if (old === undefined) throw new Bad('There is no deal with this id. Find it with list_deals.');
   if (op === 'delete') return shown({ type: 'deal', op, deal: old! }, env, replaces);
-  if (op === 'add') need(o, ['bot', 'platform', 'gold', ...(missing(o, SUMS).length === SUMS.length ? ['amount_eur'] : [])]);
+  if (op === 'add') need(o, ['bot', 'platform', 'gold', 'amount_eur']);
 
   const active = data.bots.filter((b) => !b.archived_at), name = text(o, 'bot'), bot = name && botBy(name, active);
   if (name && !bot) throw new Bad(`There is no active bot "${name}". Active bots: ${active.map((b) => whereN(b.name)).join(', ')}.`);
-  const before = old && draftOf(old), platform = oneOf<Platform>(o, 'platform', PLATFORMS.map((p) => p.id)) ?? before?.platform;
-  const { amount, note } = arrived(o, platform, env);
-  if (amount !== undefined && !(amount > 0)) throw new Bad('The amount has to be at least a cent.');
+  const before = old && draftOf(old), amount = above0(o, 'amount_eur');
+  if (amount !== undefined && !(roundEur(amount) > 0)) throw new Bad('amount_eur has to be at least a cent.');
   const draft: DealDraft = {
     bot_id: (bot ? bot.id : before?.bot_id)!,
-    platform: platform!,
+    platform: (oneOf<Platform>(o, 'platform', PLATFORMS.map((p) => p.id)) ?? before?.platform)!,
     date: day(o, 'date') ?? before?.date ?? todayOf(env),
     gold: (above0(o, 'gold') ?? before?.gold)!,
-    amount: amount ?? before!.amount,
+    amount: amount === undefined ? before!.amount : roundEur(amount),
   };
   if (draft.date > todayOf(env)) throw new Bad(`The date can't be in the future: today is ${todayOf(env)}.`);
-  // The model hears the euros too, so that it doesn't name the dollars or the price as what arrived.
-  const worked = note ? { note, amount_eur: draft.amount } : {};
-  if (!old) return shown({ type: 'deal', op: 'add', deal: null, draft }, env, replaces, { ...doubled(draft, data, env.cards, replaces), ...worked });
+  if (!old) return shown({ type: 'deal', op: 'add', deal: null, draft }, env, replaces, doubled(draft, data, env.cards, replaces));
   if (alike(draft, before!) && draft.date === before!.date) throw new Bad('Nothing changes: the deal is already like this.');
-  return shown({ type: 'deal', op: 'edit', deal: old, draft }, env, replaces, worked);
+  return shown({ type: 'deal', op: 'edit', deal: old, draft }, env, replaces);
 };
 
 /** The person's own booking, or a refusal. */

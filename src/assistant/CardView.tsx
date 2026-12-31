@@ -18,7 +18,6 @@ export function CardView({ card, onPress, onEdit }: { card: Card; onPress: () =>
           <div key={l.label}><dt>{l.label}</dt><dd>{l.was && <><s>{l.was}</s> </>}<b>{l.now}</b></dd></div>
         ))}
       </dl>
-      {card.note && <p className="hint">{card.note}</p>}
       {waits && card.warning && <p className="hint warn">{card.warning}</p>}
       <p className="err" role="alert">{card.error}</p>
       {waits ? (

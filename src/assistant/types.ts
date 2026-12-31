@@ -1,7 +1,6 @@
 import type { BookingDraft } from '../computer/bookingActions';
 import type { AllData } from '../data/api';
 import type { Power } from '../data/power';
-import type { Rate } from '../data/rates';
 import type { DealDraft } from '../deals/dealActions';
 import type { Booking, Deal, Profile } from '../lib/types';
 
@@ -22,8 +21,6 @@ export interface Card {
   id: string;
   action: Action;
   state: CardState;
-  /** How the amount was worked out, when it isn't the one on the screenshot. */
-  note?: string;
   /** Something to look at before saving; it doesn't stop it. */
   warning?: string;
   /** How many deals like this one were entered already when the card last looked. */
@@ -38,8 +35,6 @@ export interface ToolEnv {
   stale: boolean;
   me: Profile;
   power: Power | null;
-  /** What a dollar is worth on the day of the deal being made; null when it couldn't be loaded. Only there for dollars. */
-  usd?: Rate | null;
   now: number;
   cards: Card[];
   nextId: () => string;

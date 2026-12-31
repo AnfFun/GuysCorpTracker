@@ -4,13 +4,11 @@ import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { usePower } from '../data/PowerProvider';
 import type { AllData } from '../data/api';
-import { dollarRate } from '../data/rates';
 import { whereN } from '../lib/format';
 import { useToast } from '../shell/Toast';
 import { cardText, saveCard } from './cards';
 import type { Picture } from './images';
 import { contextLine, converse } from './loop';
-import { rateDay } from './propose';
 import { runTool } from './run';
 import { dropChat, loadChat, saveChat, type Chat, type Item } from './store';
 import { AssistantError, send, type Failure } from './transport';
@@ -128,10 +126,7 @@ export function useAssistant(version: string) {
         run: async (name, input) => {
           const fresh = await Promise.race([(looked ??= world.current.reload()), stopped]);
           const w = world.current;
-          const env = { data: fresh ?? w.data, stale: !fresh, me: w.me, power: w.power, now: Date.now(), cards: cards(), nextId };
-          const day = rateDay(name, input, env);
-          const usd = day ? await Promise.race([dollarRate(day).catch(() => null), stopped]) : null;
-          const answer = runTool(name, input, { ...env, usd });
+          const answer = runTool(name, input, { data: fresh ?? w.data, stale: !fresh, me: w.me, power: w.power, now: Date.now(), cards: cards(), nextId });
           if (answer.replaces) patchCard(answer.replaces, { state: 'replaced', error: undefined });
           if (answer.card) add({ kind: 'card', card: answer.card });
           return answer;
@@ -199,7 +194,7 @@ export function useAssistant(version: string) {
     stop: () => { if (performance.now() - asked.current > SETTLE) request.current?.abort(); },
     press: (card: Card) => saveCard(card, { data: world.current.data, reload: world.current.reload, show: toast.show }, (patch) => patchCard(card.id, patch)),
     /** A card saved through the form, with whatever was changed there. */
-    formSaved: (card: Card, action: Action) => patchCard(card.id, { state: 'changed', action, error: undefined, warning: undefined, note: undefined }),
+    formSaved: (card: Card, action: Action) => patchCard(card.id, { state: 'changed', action, error: undefined, warning: undefined }),
     formUndone: (card: Card) => patchCard(card.id, { state: 'undone' }),
     refuse: (card: Card, error: string) => patchCard(card.id, { error }),
   };

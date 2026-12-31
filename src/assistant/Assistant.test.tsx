@@ -14,8 +14,7 @@ import { AssistantError } from './transport';
 
 type Param = Anthropic.Beta.BetaMessageParam;
 type Opts = { onText: (t: string) => void; signal: AbortSignal };
-const { api, probe, send, readPicture, dollarRate } = vi.hoisted(() => ({
-  dollarRate: vi.fn(),
+const { api, probe, send, readPicture } = vi.hoisted(() => ({
   api: { saveDeal: vi.fn(), deleteRow: vi.fn(), restoreRow: vi.fn(), saveBooking: vi.fn(), addBookings: vi.fn(), deleteBookings: vi.fn() },
   probe: vi.fn(), send: vi.fn(), readPicture: vi.fn(),
 }));
@@ -23,7 +22,6 @@ vi.mock('../data/api', () => api);
 vi.mock('./probe', () => ({ probe }));
 vi.mock('./transport', async (real) => ({ ...(await real<typeof import('./transport')>()), send }));
 vi.mock('./images', () => ({ readPicture }));
-vi.mock('../data/rates', () => ({ dollarRate }));
 vi.mock('../lib/supabase', () => ({ supabase: {} }));
 let data: AllData;
 const reload = vi.fn();
@@ -43,7 +41,7 @@ beforeEach(async () => {
   await dropChat(M);
   data = world();
   script = [];
-  for (const f of [...Object.values(api), probe, send, readPicture, reload, dollarRate]) f.mockReset();
+  for (const f of [...Object.values(api), probe, send, readPicture, reload]) f.mockReset();
   probe.mockResolvedValue('v1');
   reload.mockImplementation(async () => data);
   api.saveDeal.mockResolvedValue({ ...deal({ id: 'new' }), bot_id: PVE, platform: 'eldorado', occurred_at: new Date(NOW).toISOString(), gold_qty: 300, amount_eur: 33 });
@@ -439,32 +437,6 @@ test('Undo pressed after New chat does not touch a card of the new one', async (
   await act(async () => {});
   expect(screen.queryByText('Undone')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Add deal' })).toBeInTheDocument();
-});
-
-test('dollars from a screenshot: the rate of its day is loaded, the card shows the sum, and the form drops it', async () => {
-  dollarRate.mockResolvedValue({ perDollar: 0.94366, date: '2026-12-30' });
-  script = [calls('propose_deal', { op: 'add', bot: 'EU-PVP-Alliance', platform: 'eldorado', gold: 300, date: '2026-12-30', amount_usd: 17.06 }), says('Ось.')];
-  await open();
-  await say('додай');
-  const card = await screen.findByRole('article', { name: 'New deal' });
-  expect(dollarRate).toHaveBeenCalledExactlyOnceWith('2026-12-30');
-  expect(card).toHaveTextContent('$17.06 × 0.94366 = €16.10, ECB rate of 30 Dec');
-  expect(card).toHaveTextContent('€16.10');
-  await log().findByText('Ось.');
-  await userEvent.click(within(card).getByRole('button', { name: 'Edit' }));
-  await userEvent.click(within(screen.getByLabelText('Gold in the deal, g').closest('form')!).getByRole('button', { name: 'Add deal' }));
-  expect(await within(card).findByText('Saved')).toBeInTheDocument();
-  expect(card).not.toHaveTextContent('0.94366');
-});
-
-test('when the rate cannot be loaded, Claude is told to ask for euros', async () => {
-  dollarRate.mockRejectedValue(new Error('offline'));
-  script = [calls('propose_deal', { op: 'add', bot: 'EU-PVP-Alliance', platform: 'eldorado', gold: 300, amount_usd: 17.06 }), says('Скільки це в євро?')];
-  await open();
-  await say('додай');
-  await log().findByText('Скільки це в євро?');
-  expect(screen.queryByRole('article')).not.toBeInTheDocument();
-  expect(JSON.stringify(send.mock.calls.at(-1)![1])).toContain('in euros');
 });
 
 test('what the microphone is doing is said in words, from the press to the end', async () => {
