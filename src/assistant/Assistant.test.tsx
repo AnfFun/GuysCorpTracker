@@ -16,7 +16,7 @@ import { AssistantError } from './transport';
 type Param = Anthropic.Beta.BetaMessageParam;
 type Opts = { onText: (t: string) => void; signal: AbortSignal };
 const { api, probe, send, readPicture } = vi.hoisted(() => ({
-  api: { saveExpense: vi.fn(), savePayout: vi.fn(), deletePayout: vi.fn(), saveDeal: vi.fn(), deleteRow: vi.fn(), restoreRow: vi.fn(), saveBooking: vi.fn(), addBookings: vi.fn(), deleteBookings: vi.fn() },
+  api: { updateMyProfile: vi.fn(), saveExpense: vi.fn(), savePayout: vi.fn(), deletePayout: vi.fn(), saveDeal: vi.fn(), deleteRow: vi.fn(), restoreRow: vi.fn(), saveBooking: vi.fn(), addBookings: vi.fn(), deleteBookings: vi.fn() },
   probe: vi.fn(), send: vi.fn(), readPicture: vi.fn(),
 }));
 vi.mock('../data/api', () => api);
@@ -29,7 +29,8 @@ const reload = vi.fn();
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data, error: null, reload }) }));
 vi.mock('../data/PowerProvider', () => ({ usePower: () => ({ power: null, failed: false }) }));
 let me = max;
-vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me }) }));
+const refreshMe = vi.fn();
+vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me, refreshMe }) }));
 
 /** What Claude answers, one step after another. */
 let script: ((m: Param[], o: Opts) => Promise<object> | object)[];
@@ -672,4 +673,15 @@ test('a payout card opens the payout form with what it returns, and shows what w
   expect(await within(card).findByText('Saved')).toBeInTheDocument();
   expect(card).toHaveTextContent('Max · Bot subscription €24.00, Bogdan · Proxy server €18.00');
   expect(card).not.toHaveTextContent('Not returned');
+});
+
+test('a card without a form has no Edit, and saving a profile renews the name everywhere', async () => {
+  script = [calls('propose_profile', { name: 'Maks' }), says('Ось.')];
+  await open();
+  await say('назви мене Maks');
+  const card = await screen.findByRole('article', { name: 'Your profile' });
+  expect(within(card).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  await userEvent.click(within(card).getByRole('button', { name: 'Save profile' }));
+  expect(await within(card).findByText('Saved')).toBeInTheDocument();
+  expect(refreshMe).toHaveBeenCalled();
 });

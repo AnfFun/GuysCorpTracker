@@ -6,11 +6,13 @@ import { kyivDateOf, kyivMinutes, weekStart } from '../lib/dates';
 import { dm, eur, whereN } from '../lib/format';
 import { clip, minutes } from '../lib/free';
 import { leftEur, roundEur, toCents } from '../lib/money';
-import { nameOf } from '../lib/people';
+import { nameOf, ordered } from '../lib/people';
 import { PLATFORMS } from '../lib/platforms';
 import { DAY, span } from '../lib/schedule';
+import { botProblem, profileProblem, sharesProblem } from '../settings/settingsActions';
 import type { Booking, ExpenseKind, Platform, Slug } from '../lib/types';
 import { Bad, above0, answering, botBy, day, dayList, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
+import { sameBot, sameShares, sharesNow } from './cards';
 import { payoutLines, returnsOf, tooMuch } from './payouts';
 import { alike, doubled, draftOf, draftOfExpense } from './twins';
 import type { Action, Tool, ToolAnswer, ToolEnv } from './types';
@@ -176,5 +178,55 @@ const proposeBooking: Tool = (input, env) => {
   return shown(booking ? { type: 'booking', op: 'edit', booking, draft } : { type: 'booking', op: 'add', booking: null, draft }, env, replaces, more);
 };
 
+const REGION: Record<string, string> = { eu: 'Europe', us: 'America', na: 'America' };
+const title = (s: string) => s[0].toUpperCase() + s.slice(1).toLowerCase();
+/** The name as bots are entered: "EU-PVP-Horde", which the site shows, is Horde-PvP-Europe. */
+const entered = (name: string): string => {
+  const m = /^(eu|us|na)-(pvp|pve)-(\w+)$/i.exec(name.trim());
+  return m ? `${title(m[3])}-${m[2].toLowerCase() === 'pvp' ? 'PvP' : 'PvE'}-${REGION[m[1].toLowerCase()]}` : name.trim();
+};
+
+const proposeBot: Tool = (input, env) => {
+  const o = fields(input), op = oneOf(o, 'op', ['add', 'archive'] as const), replaces = replaced(o, env), { data } = env;
+  if (!op) throw new Bad('Missing: op.');
+  const active = data.bots.filter((b) => !b.archived_at);
+  if (op === 'archive') {
+    need(o, ['bot']);
+    const bot = botBy(text(o, 'bot')!, active);
+    if (!bot) throw new Bad(`There is no active bot "${text(o, 'bot')}". Active bots: ${active.map((b) => whereN(b.name)).join(', ')}.`);
+    return shown({ type: 'bot', op, bot }, env, replaces);
+  }
+  need(o, ['name']);
+  const draft = { name: entered(text(o, 'name')!), vm: (text(o, 'vm') ?? '').trim() }, wrong = botProblem(draft, data);
+  if (wrong) throw new Bad(wrong);
+  const same = data.bots.filter((b) => sameBot(b.name, draft.name));
+  if (same.some((b) => !b.archived_at)) throw new Bad(`There is already a bot ${whereN(draft.name)}.`);
+  return shown({ type: 'bot', op, bot: null, draft }, env, replaces, { warning: same.length ? 'There was a bot with this name. It is archived, and its deals stay with it.' : undefined });
+};
+
+const proposeShares: Tool = (input, env) => {
+  onlyOwner(env, 'change the shares');
+  const o = fields(input), replaces = replaced(o, env);
+  need(o, ['vlad', 'max', 'bogdan']);
+  const draft = Object.fromEntries(ordered(env.data.profiles).map((p) => {
+    if (typeof o[p.slug] !== 'number') throw new Bad(`${p.slug} has to be a number, the percentage.`);
+    return [p.id, o[p.slug] as number];
+  }));
+  const wrong = sharesProblem(draft), was = sharesNow(env.data);
+  if (wrong) throw new Bad(wrong);
+  if (sameShares(was, draft)) throw new Bad('Nothing changes: these are the shares now.');
+  return shown({ type: 'shares', op: 'edit', was, draft }, env, replaces);
+};
+
+const proposeProfile: Tool = (input, env) => {
+  const o = fields(input), replaces = replaced(o, env), { me } = env, name = text(o, 'name'), initial = text(o, 'initial');
+  if (name === undefined && initial === undefined) throw new Bad("Missing: name or initial. Ask the person, don't guess.");
+  const draft = { name: (name ?? me.display_name).trim(), initial: (initial ?? me.initial).trim().toUpperCase() }, wrong = profileProblem(draft);
+  if (wrong) throw new Bad(wrong);
+  if (draft.name === me.display_name && draft.initial === me.initial) throw new Bad('Nothing changes: the profile is already like this.');
+  return shown({ type: 'profile', op: 'edit', profile: me, draft }, env, replaces);
+};
+
 /** The tools that act. They only make a card: a person's press saves it (see saveCard). */
-export const PROPOSE: Record<string, Tool> = { propose_deal: answering(proposeDeal), propose_expense: answering(proposeExpense), propose_payout: answering(proposePayout), propose_booking: answering(proposeBooking) };
+export const PROPOSE: Record<string, Tool> = { propose_deal: answering(proposeDeal), propose_expense: answering(proposeExpense), propose_payout: answering(proposePayout), propose_booking: answering(proposeBooking), propose_bot: answering(proposeBot),
+  propose_shares: answering(proposeShares), propose_profile: answering(proposeProfile) };

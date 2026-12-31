@@ -52,7 +52,7 @@ const eventOf = (card: Card, data: AllData): string | null => {
 
 /** One partner's chat with the assistant: what it shows, and what can be done in it. */
 export function useAssistant(version: string) {
-  const { me } = useAuth();
+  const { me, refreshMe } = useAuth();
   const { data, reload } = useData();
   const { power } = usePower();
   const toast = useToast();
@@ -204,7 +204,7 @@ export function useAssistant(version: string) {
     say, fresh,
     retry: () => { if (!request.current) void ask(); },
     stop: () => { if (performance.now() - asked.current > SETTLE) request.current?.abort(); },
-    press: (card: Card) => saveCard(card, { data: world.current.data, reload: world.current.reload, show: toast.show }, (patch) => patchCard(card.id, patch)),
+    press: (card: Card) => saveCard(card, { data: world.current.data, reload: world.current.reload, show: toast.show, refreshMe }, (patch) => patchCard(card.id, patch)),
     /** A card saved through the form, with whatever was changed there. */
     formSaved: (card: Card, action: Action) => patchCard(card.id, { state: 'changed', action, error: undefined, warning: undefined }),
     formUndone: (card: Card) => patchCard(card.id, { state: 'undone' }),

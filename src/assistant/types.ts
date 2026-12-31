@@ -4,7 +4,8 @@ import type { Power } from '../data/power';
 import type { DealDraft } from '../deals/dealActions';
 import type { ExpenseDraft } from '../deals/expenseActions';
 import type { PayoutDraft } from '../deals/payoutActions';
-import type { Booking, Deal, Expense, Payout, Profile } from '../lib/types';
+import type { Booking, Bot, Deal, Expense, Payout, Profile } from '../lib/types';
+import type { BotDraft, ProfileDraft, Shares } from '../settings/settingsActions';
 
 export interface CardLine {
   label: string;
@@ -27,7 +28,14 @@ export type Action =
   | { type: 'payout'; op: 'delete'; payout: Payout; lines: CardLine[] }
   | { type: 'booking'; op: 'add'; booking: null; draft: BookingDraft }
   | { type: 'booking'; op: 'edit'; booking: Booking; draft: BookingDraft }
-  | { type: 'booking'; op: 'delete'; booking: Booking };
+  | { type: 'booking'; op: 'delete'; booking: Booking }
+  | { type: 'bot'; op: 'add'; bot: null; draft: BotDraft }
+  | { type: 'bot'; op: 'archive'; bot: Bot }
+  | { type: 'shares'; op: 'edit'; was: Shares; draft: Shares }
+  | { type: 'profile'; op: 'edit'; profile: Profile; draft: ProfileDraft };
+
+/** The actions whose card opens a form of the site. */
+export const hasForm = (a: Action): boolean => a.op !== 'delete' && ['deal', 'expense', 'payout', 'booking'].includes(a.type);
 
 /** open: waits for a press. changed: saved through the form, maybe with other values. replaced: corrected in words. */
 export type CardState = 'open' | 'saving' | 'saved' | 'changed' | 'undone' | 'replaced';

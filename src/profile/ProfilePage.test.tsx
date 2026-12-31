@@ -8,17 +8,19 @@ import { ProfilePage } from './ProfilePage';
 const changePassword = vi.fn();
 const updateMyProfile = vi.fn();
 const refreshMe = vi.fn();
+let me = max;
 vi.mock('../data/api', () => ({
   changePassword: (...a: unknown[]) => changePassword(...a),
   updateMyProfile: (...a: unknown[]) => updateMyProfile(...a),
 }));
 vi.mock('../data/DataProvider', () => ({ useData: () => ({ data: baseData(), error: null, reload: vi.fn() }) }));
 vi.mock('../auth/AuthProvider', () => ({
-  useAuth: () => ({ me: max, session: { user: { email: 'max@test.local' } }, refreshMe, signOut: vi.fn() }),
+  useAuth: () => ({ me, session: { user: { email: 'max@test.local' } }, refreshMe, signOut: vi.fn() }),
 }));
 vi.mock('../shell/Toast', () => ({ useToast: () => ({ show: vi.fn() }) }));
 
 beforeEach(() => {
+  me = max;
   changePassword.mockReset().mockResolvedValue(undefined);
   updateMyProfile.mockReset().mockResolvedValue(undefined);
 });
@@ -47,4 +49,12 @@ test('mismatched passwords are caught before sending', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
   expect(screen.getByText("Passwords don't match.")).toBeInTheDocument();
   expect(changePassword).not.toHaveBeenCalled();
+});
+
+test('a name changed elsewhere, by the assistant, shows in the form', () => {
+  const { rerender } = page();
+  me = { ...max, display_name: 'Maks', initial: 'MK' };
+  rerender(<MemoryRouter><ProfilePage /></MemoryRouter>);
+  expect(screen.getByLabelText('Display name')).toHaveValue('Maks');
+  expect(screen.getByLabelText('Initial')).toHaveValue('MK');
 });

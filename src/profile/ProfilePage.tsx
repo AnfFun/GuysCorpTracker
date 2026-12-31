@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { NextTime } from '../computer/NextTime';
-import { changePassword, updateMyProfile } from '../data/api';
+import { changePassword } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivToday } from '../lib/dates';
 import { currentPeriod } from '../lib/money';
+import { profileProblem, storeProfile } from '../settings/settingsActions';
 import { useToast } from '../shell/Toast';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
@@ -19,19 +20,22 @@ export function ProfilePage() {
   const [pw1, setPw1] = useState('');
   const [pw2, setPw2] = useState('');
   const [wErr, setWErr] = useState('');
+  // The assistant can change them while this page is open: the old ones must not be saved over the new.
+  useEffect(() => {
+    setName(me?.display_name ?? '');
+    setInitial(me?.initial ?? '');
+  }, [me?.display_name, me?.initial]);
   if (!me) return null;
 
   const share = currentPeriod(data.periods, kyivToday())?.parts[me.id] ?? 0;
 
   async function saveProfile(e: FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return setPErr('Enter a display name.');
-    if (!initial.trim()) return setPErr('Enter an initial.');
+    const problem = profileProblem({ name, initial });
+    if (problem) return setPErr(problem);
     setPErr('');
     try {
-      await updateMyProfile(me!.id, { display_name: name.trim(), initial: initial.trim().toUpperCase() });
-      await Promise.all([refreshMe(), reload()]);
-      toast.show('Profile saved');
+      await storeProfile({ name, initial }, me!, { reload, show: toast.show, refreshMe });
     } catch (x) {
       setPErr(x instanceof Error ? x.message : String(x));
     }

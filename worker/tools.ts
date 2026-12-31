@@ -62,6 +62,15 @@ export const TOOLS: Tool[] = [
       op, id: { type: 'string', description: 'For edit and delete: the payout from list_payouts' }, platform, amount_eur: { type: 'number', description: 'What was withdrawn, exactly as given' },
       date: day('The day of the payout; today when nobody says'), note: { type: 'string' }, returns, replaces,
     }, ['op']),
+  tool('propose_bot', 'Shows a card for a new bot, or for archiving one: its deals stay, and it leaves the forms. Bots are not renamed or deleted.',
+    {
+      op: { type: 'string', enum: ['add', 'archive'] }, name: { type: 'string', description: 'For add: Faction-Type-Region, e.g. Horde-PvP-Europe. Ask for whatever of the three is missing.' },
+      vm: { type: 'string', description: 'For add, if the person names it: the Hyper-V machine, e.g. Project_12345678' }, bot, replaces,
+    }, ['op']),
+  tool('propose_shares', "Only for Vlad: shows a card for new shares of all three partners, in percent, exactly 100 together. They apply from today; earlier profit stays split by the old ones. If he names only one or two, ask for the rest.",
+    { vlad: { type: 'number' }, max: { type: 'number' }, bogdan: { type: 'number' }, replaces }, ['vlad', 'max', 'bogdan']),
+  tool('propose_profile', "Shows a card for the display name or the initial of the person asking, never of another partner. Give only what changes.",
+    { name: { type: 'string' }, initial: { type: 'string', description: 'One or two letters, shown in the round badge' }, replaces }),
   tool('propose_booking', "Shows a card for the shared computer: new hours on one day or several of one week, a move of the person's own booking, or its deletion. For edit give id and all of dates (one), from and to.",
     {
       op, id: { type: 'string', description: 'For edit and delete: the booking from list_bookings' }, dates: { type: 'array', items: { type: 'string' }, description: 'Days, YYYY-MM-DD, all in one week' },

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { PVE, PVP, baseData } from '../test/fixtures';
@@ -57,4 +57,15 @@ test('a bot is archived, so its deals stay, and Undo brings it back', async () =
   await show.mock.calls[0][1]();
   expect(unarchiveBot).toHaveBeenCalledWith(PVE);
   expect(archiveBot).not.toHaveBeenCalledWith(PVP);
+});
+
+test('a double press adds one bot', async () => {
+  addBot.mockReturnValue(new Promise(() => {}));
+  render(<Bots />);
+  await userEvent.click(screen.getByRole('button', { name: 'Add a bot' }));
+  await userEvent.type(screen.getByLabelText('Server and faction'), 'Horde-PvP-Europe');
+  const form = screen.getByRole('button', { name: 'Add bot' }).closest('form')!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect(addBot).toHaveBeenCalledTimes(1);
 });

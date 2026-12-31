@@ -4,13 +4,15 @@ import type { AllData } from '../data/api';
 import { removeDeal, storeDeal } from '../deals/dealActions';
 import { removeExpense, settled, storeExpense, type ExpenseDraft } from '../deals/expenseActions';
 import { draftOfPayout, removePayout, storePayout } from '../deals/payoutActions';
-import { kyivDateOf } from '../lib/dates';
+import { kyivDateOf, kyivToday } from '../lib/dates';
 import { dm, dmy, eur, whereN } from '../lib/format';
 import { KIND } from '../lib/kinds';
-import { nameOf } from '../lib/people';
+import { currentPeriod } from '../lib/money';
+import { nameOf, ordered } from '../lib/people';
 import { platformName } from '../lib/platforms';
 import { hm, span, weekday } from '../lib/schedule';
 import type { Booking, Deal } from '../lib/types';
+import { retireBot, storeBot, storeProfile, storeShares, type Shares } from '../settings/settingsActions';
 import { gram } from './gram';
 import { payoutLines } from './payouts';
 import { doubled, draftOfExpense } from './twins';
@@ -54,6 +56,18 @@ export const cardText = ({ action: a }: Card, data: AllData): CardText => {
     if (a.op === 'edit') return { title: 'Edit expense', button: 'Save expense', lines: changed(was, expenseRows(a.draft, data)) };
     return { title: 'Delete expense', button: 'Delete', lines: plain(was) };
   }
+  if (a.type === 'bot') {
+    if (a.op === 'archive') return { title: 'Archive bot', button: 'Archive', lines: plain([['Bot', whereN(a.bot.name)], ['Its deals', 'Stay']]) };
+    const { name, vm } = a.draft;
+    return { title: 'New bot', button: 'Add bot', lines: plain([['Server and faction', name], ...(whereN(name) === name ? [] : [['Shown as', whereN(name)] as [string, string]]), ...(vm ? [['VM', vm] as [string, string]] : [])]) };
+  }
+  if (a.type === 'shares') {
+    const line = (p: { id: string; display_name: string }): CardLine => ({ label: p.display_name, ...(a.was[p.id] !== a.draft[p.id] && { was: `${a.was[p.id] ?? 0}%` }), now: `${a.draft[p.id]}%` });
+    return { title: 'New shares', button: 'Save shares', lines: [...ordered(data.profiles).map(line), { label: 'Apply', now: 'From today' }] };
+  }
+  if (a.type === 'profile') {
+    return { title: 'Your profile', button: 'Save profile', lines: changed([['Display name', a.profile.display_name], ['Initial', a.profile.initial]], [['Display name', a.draft.name], ['Initial', a.draft.initial]]) };
+  }
   if (a.type === 'payout') return { title: PAYOUT[a.op][0], button: PAYOUT[a.op][1], lines: a.lines };
   if (a.op === 'delete') return { title: 'Delete the booking', button: 'Delete', lines: plain(bookingRows(a.booking)) };
   const { dates, from, len } = a.draft, hours = `${clock(from)}–${clock(from + len)}`;
@@ -64,10 +78,25 @@ export const cardText = ({ action: a }: Card, data: AllData): CardText => {
   };
 };
 
+/** The shares in force today. */
+export const sharesNow = (data: AllData): Shares => currentPeriod(data.periods, kyivToday())?.parts ?? {};
+export const sameShares = (a: Shares, b: Shares): boolean => [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => (a[k] ?? 0) === (b[k] ?? 0));
+export const sameBot = (a: string, b: string): boolean => whereN(a).toLowerCase() === whereN(b).toLowerCase();
+
 const sameTime = (a: string, b: string) => Date.parse(a) === Date.parse(b);
 
 /** Why a card must not be saved any more: the row it changes is no longer what it was when the card was made. */
 export const staleReason = ({ action: a }: Card, data: AllData): string | null => {
+  if (a.type === 'bot') {
+    if (a.op === 'add') return data.bots.some((b) => !b.archived_at && sameBot(b.name, a.draft.name)) ? 'There is already a bot with this name.' : null;
+    const b = data.bots.find((x) => x.id === a.bot.id);
+    return !b ? 'This bot was deleted in the meantime.' : b.archived_at ? 'This bot is archived already.' : null;
+  }
+  if (a.type === 'shares') return sameShares(sharesNow(data), a.was) ? null : 'The shares were changed in the meantime.';
+  if (a.type === 'profile') {
+    const p = data.profiles.find((x) => x.id === a.profile.id);
+    return p?.display_name === a.profile.display_name && p.initial === a.profile.initial ? null : 'Your profile was changed in the meantime.';
+  }
   if (a.op === 'add') return null;
   if (a.type === 'deal') {
     const d = data.deals.find((x) => x.id === a.deal.id), o = a.deal;
@@ -91,8 +120,14 @@ export const staleReason = ({ action: a }: Card, data: AllData): string | null =
   return sameTime(b.starts_at, a.booking.starts_at) && sameTime(b.ends_at, a.booking.ends_at) ? null : 'This booking was changed in the meantime.';
 };
 
-const perform = async ({ action: a }: Card, ctx: ActionCtx): Promise<void> => {
+/** What saving a card needs; refreshMe renews the name of the person signed in. */
+type CardCtx = ActionCtx & { data: AllData; refreshMe?: () => Promise<void> };
+
+const perform = async ({ action: a }: Card, ctx: CardCtx): Promise<void> => {
   if (a.type === 'deal') await (a.op === 'delete' ? removeDeal(a.deal, ctx) : storeDeal(a.draft, a.deal, ctx));
+  else if (a.type === 'bot') await (a.op === 'archive' ? retireBot(a.bot, ctx) : storeBot(a.draft, ctx.data, ctx));
+  else if (a.type === 'shares') await storeShares(a.draft, ctx);
+  else if (a.type === 'profile') await storeProfile(a.draft, a.profile, { ...ctx, refreshMe: ctx.refreshMe ?? (async () => {}) });
   else if (a.type === 'expense') await (a.op === 'delete' ? removeExpense(a.expense, ctx) : storeExpense(a.draft, a.expense, ctx));
   else if (a.type === 'payout') await (a.op === 'delete' ? removePayout(a.payout, ctx) : storePayout(a.draft, a.payout, ctx));
   else await (a.op === 'delete' ? removeBooking(a.booking, ctx) : storeBooking(a.draft, a.booking, ctx));
@@ -102,7 +137,7 @@ const perform = async ({ action: a }: Card, ctx: ActionCtx): Promise<void> => {
 const saving = new Set<string>();
 
 /** What the card's button does: saves through the same functions as the forms. `set` changes the card where it is kept. */
-export async function saveCard(card: Card, ctx: ActionCtx & { data: AllData }, set: (patch: Partial<Card>) => void): Promise<void> {
+export async function saveCard(card: Card, ctx: CardCtx, set: (patch: Partial<Card>) => void): Promise<void> {
   if (card.state !== 'open' || saving.has(card.id)) return;
   saving.add(card.id);
   set({ state: 'saving', error: undefined });
@@ -122,7 +157,7 @@ export async function saveCard(card: Card, ctx: ActionCtx & { data: AllData }, s
       }
     }
     await perform(card, {
-      reload: ctx.reload,
+      ...ctx,
       show: undoing(ctx.show, () => set({ state: 'undone' })),
     });
     set({ state: 'saved' });

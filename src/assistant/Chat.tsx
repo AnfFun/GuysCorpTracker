@@ -16,7 +16,7 @@ import { staleReason } from './cards';
 import { payoutLines } from './payouts';
 import { draftOfExpense } from './twins';
 import { readPicture, type Picture } from './images';
-import type { Card, Table } from './types';
+import { hasForm, type Card, type Table } from './types';
 import { useAssistant } from './useAssistant';
 import { canListen, listen } from './voice';
 
@@ -170,7 +170,7 @@ export function Chat({ version, open, onClose, onLeave, onBusy }: { version: str
           )}
           {/* What is being said stands where it will stay, so that it goes on as the same paragraph. */}
           {[...a.items, ...(a.live.trim() ? [{ kind: 'live' as const, text: a.live.trimStart() }] : [])].map((i, n) => {
-            if (i.kind === 'card') return <CardView key={n} card={i.card} onPress={() => void a.press(i.card)} onEdit={i.card.action.op === 'delete' ? undefined : () => edit(i.card)} />;
+            if (i.kind === 'card') return <CardView key={n} card={i.card} onPress={() => void a.press(i.card)} onEdit={hasForm(i.card.action) ? () => edit(i.card) : undefined} />;
             if (i.kind === 'table') return <TableView key={n} table={i.table} onOpen={() => setLooking(i.table)} onGo={onLeave} />;
             if (i.kind === 'assistant' || i.kind === 'live') return <p key={n} className="asays"><Words text={i.text} live={i.kind === 'live'} /></p>;
             return (
