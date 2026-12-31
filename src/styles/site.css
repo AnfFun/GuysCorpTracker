@@ -41,6 +41,11 @@ input[readonly],input[readonly]:hover,input[readonly]:focus{background:transpare
 .ph .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 /* Payouts: tap a row to see who gets what. */
 tr.clk{cursor:pointer}
+/* The record a link led to: it lights up, and keeps a quiet mark. */
+/* On the row and not on its cells: on a phone they lie apart. The shadows give it a margin. */
+tr.here{outline:0;background:var(--panel2);box-shadow:-8px 0 0 var(--panel2),8px 0 0 var(--panel2);animation:here 2.4s ease-out}
+@keyframes here{0%,35%{background:var(--line2);box-shadow:-8px 0 0 var(--line2),8px 0 0 var(--line2)}}
+@media(prefers-reduced-motion:reduce){tr.here{animation:none}}
 tr.clk:hover td{background:var(--panel2)}
 .rowlink{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted var(--mut);text-underline-offset:4px}
 .payto{list-style:none;margin:0;padding:0;display:grid}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf, kyivTimeOf, kyivToday } from '../lib/dates';
@@ -17,9 +17,10 @@ import { Gold } from '../ui/Gold';
 import { Icon } from '../ui/Icon';
 import { ShowMore, useShowMore } from '../ui/ShowMore';
 import { removeDeal } from './dealActions';
+import { reach, useLinkedRow, type Linked } from './linked';
 
 /** Every deal, with its own server, platform and period filters (everything by default). */
-export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit: (d: Deal) => void; period?: Period }) {
+export function DealsTable({ onEdit, period: start = { kind: 'all' }, link }: { onEdit: (d: Deal) => void; period?: Period; link?: Linked | null }) {
   const { data, reload } = useData();
   const { me } = useAuth();
   const toast = useToast();
@@ -34,7 +35,17 @@ export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit
   // What the partner looking gets of a deal, as on the dashboard.
   const mine = (d: Deal) => dealShare(d, data.periods, me?.id);
   const t = dealTotals(list, data.periods, me?.id);
-  const page = useShowMore(list, `${filter}|${platform}|${range.from}|${range.to}`);
+  const ids = list.map((d) => d.id);
+  const page = useShowMore(list, `${filter}|${platform}|${range.from}|${range.to}`, reach(link, ids));
+  const at = useLinkedRow(link, ids);
+  // Filters that hide the deal the page was opened for are taken off; picked later, they stay.
+  useEffect(() => {
+    if (!link || ids.includes(link.id)) return;
+    setFilter('all');
+    setPlatform('all');
+    setPeriod({ kind: 'all' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [link?.key]);
 
   async function remove(d: Deal) {
     try {
@@ -59,7 +70,7 @@ export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit
           <thead><tr><th>Date</th><th>Bot &amp; where</th><th className="n">Gold in the deal</th><th className="n">Final amount</th><th>By</th><th><span hidden>Actions</span></th></tr></thead>
           <tbody>
             {list.length ? page.visible.map((d) => (
-              <tr key={d.id}>
+              <tr key={d.id} {...at(d.id)}>
                 <td>{dm(kyivDateOf(d.occurred_at))} <span className="mut">{kyivTimeOf(d.occurred_at)}</span></td>
                 <td><BotTag bot={data.bots.find((b) => b.id === d.bot_id)} where /> <span className="tag2">{platformName(d.platform)}</span></td>
                 <td className="n">{d.gold_qty ? <Gold value={d.gold_qty} short /> : <span className="mut">—</span>}</td>

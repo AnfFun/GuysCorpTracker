@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import type Anthropic from '@anthropic-ai/sdk';
 import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { AllData } from '../data/api';
 import { ToastProvider } from '../shell/Toast';
@@ -53,7 +53,8 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-const page = () => render(<MemoryRouter initialEntries={['/deals']}><ToastProvider><Assistant /></ToastProvider></MemoryRouter>);
+const Where = () => { const { pathname, search } = useLocation(); return <output>{pathname + search}</output>; };
+const page = () => render(<MemoryRouter initialEntries={['/deals']}><ToastProvider><Where /><Assistant /></ToastProvider></MemoryRouter>);
 const open = async () => {
   const r = page();
   await userEvent.click(await screen.findByRole('button', { name: 'Assistant' }));
@@ -529,4 +530,41 @@ test('the tables are there after the page is loaded again', async () => {
   unmount();
   await open();
   expect(await region('Payouts')).toHaveTextContent('€100.00');
+});
+
+const where = () => screen.getByText(/^\/deals/, { selector: 'output' }).textContent;
+
+test('a row of the table leads to its deal, and the chat steps aside', async () => {
+  script = [calls('list_deals', {}), says('Три угоди.')];
+  await open();
+  await say('угоди?');
+  const t = await region('Deals');
+  await log().findByText('Три угоди.');
+  await userEvent.click(within(t).getByRole('link', { name: '29 Dec 2026' }));
+  expect(where()).toBe('/deals?at=d1');
+  expect(screen.queryByRole('dialog', { name: 'Assistant' })).not.toBeInTheDocument();
+  // It is there as it was. Anywhere on the row does the same, in the window too.
+  await userEvent.click(screen.getByRole('button', { name: 'Assistant' }));
+  await userEvent.click(within(await region('Deals')).getByRole('button', { name: /in full/ }));
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Deals' })).getByText('€500.00', { selector: 'tbody td' }));
+  expect(where()).toBe('/deals?at=d0');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('a row opened in a new tab leaves the chat as it is', async () => {
+  script = [calls('list_deals', {}), says('Три угоди.')];
+  await open();
+  await say('угоди?');
+  const t = await region('Deals');
+  await log().findByText('Три угоди.');
+  fireEvent.click(within(t).getByRole('link', { name: '29 Dec 2026' }), { metaKey: true });
+  expect(where()).toBe('/deals');
+  expect(screen.getByRole('dialog', { name: 'Assistant' })).toBeInTheDocument();
+});
+
+test('a row that is no record leads nowhere', async () => {
+  script = [calls('get_overview', {}), says('Ось.')];
+  await open();
+  await say('баланс?');
+  expect(within(await region('Balance')).queryByRole('link')).not.toBeInTheDocument();
 });

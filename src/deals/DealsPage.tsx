@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router';
 import { useData } from '../data/DataProvider';
 import { eur } from '../lib/format';
 import { currentPeriod, onPlatforms, sumEur } from '../lib/money';
 import { kyivToday } from '../lib/dates';
-import { periodRange, type Period } from '../lib/period';
+import { inRange, periodRange, type Period } from '../lib/period';
 import { ordered } from '../lib/people';
 import type { Deal } from '../lib/types';
+import { useToast } from '../shell/Toast';
 import { Icon } from '../ui/Icon';
 import { DealDialog } from './DealDialog';
 import { DealsByMonth } from './DealsByMonth';
@@ -13,6 +15,7 @@ import { DealsPeriod } from './DealsPeriod';
 import { DealsTable } from './DealsTable';
 import { NetDiagram } from './NetDiagram';
 import { Operations } from './Operations';
+import type { Linked } from './linked';
 
 const pctFmt = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 
@@ -22,6 +25,19 @@ export function DealsPage() {
   const [pulse, setPulse] = useState(0);
   const [period, setPeriod] = useState<Period>({ kind: 'all' });
   const range = periodRange(period, kyivToday());
+  const toast = useToast();
+  // Opened for one record: a deal is shown in the list of deals, an expense or a payout among the operations.
+  const { search, key } = useLocation(), id = new URLSearchParams(search).get('at');
+  const link: Linked | null = id ? { id, key } : null;
+  const isDeal = data.deals.some((d) => d.id === id);
+  useEffect(() => {
+    if (!id || isDeal) return;
+    const other = [...data.expenses, ...data.payouts].find((x) => x.id === id);
+    if (!other) toast.show('This record was deleted.');
+    else if (!inRange(other.date, range)) setPeriod({ kind: 'all' });
+    // Only when a link was followed: a period picked later stays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, key]);
   const pickMonth = (month: string) => {
     setPeriod({ kind: 'month', month });
     document.querySelector('.period')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
@@ -58,8 +74,8 @@ export function DealsPage() {
         </p>
       </div>
 
-      <Operations onEditDeal={edit} range={range} />
-      <DealsTable onEdit={edit} />
+      <Operations onEditDeal={edit} range={range} link={isDeal ? null : link} />
+      <DealsTable onEdit={edit} link={isDeal ? link : null} />
       <DealsByMonth onPick={pickMonth} />
       <DealDialog open={dlg.open} deal={dlg.deal} onClose={() => setDlg({ open: false, deal: null })} onSaved={() => setPulse((n) => n + 1)} />
     </section>

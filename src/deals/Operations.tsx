@@ -14,6 +14,7 @@ import { useToast } from '../shell/Toast';
 import { Icon } from '../ui/Icon';
 import { ShowMore, useShowMore } from '../ui/ShowMore';
 import { ExpenseDialog, KIND } from './ExpenseDialog';
+import { reach, useLinkedRow, type Linked } from './linked';
 import { PayoutDetails } from './PayoutDetails';
 import { PayoutDialog } from './PayoutDialog';
 
@@ -35,7 +36,7 @@ const OP = { income: 'Income', expense: 'Expense', payout: 'Payout' };
 
 const ALL: Range = { from: null, to: null };
 
-export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) => void; range?: Range }) {
+export function Operations({ onEditDeal, range = ALL, link }: { onEditDeal: (d: Deal) => void; range?: Range; link?: Linked | null }) {
   const { data, reload } = useData();
   const { me } = useAuth();
   const toast = useToast();
@@ -78,7 +79,9 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
     }),
   ].filter((o) => inRange(o.date, range))
     .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || b.key.localeCompare(a.key));
-  const page = useShowMore(rows, `${range.from}|${range.to}`);
+  const ids = rows.map((o) => o.key);
+  const page = useShowMore(rows, `${range.from}|${range.to}`, reach(link, ids));
+  const at = useLinkedRow(link, ids);
   // Income and Paid out follow the period; On platforms now is always the whole balance.
   const { income, paidOut } = moneyIn(data, range);
 
@@ -128,7 +131,7 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
           <thead><tr><th>Date</th><th>Operation</th><th className="n">Amount</th><th>Description</th><th><span hidden>Actions</span></th></tr></thead>
           <tbody>
             {rows.length ? page.visible.map((o) => (
-              <tr key={o.key} className={o.payout ? 'clk' : undefined} onClick={o.payout ? () => setShown(o.payout!) : undefined}>
+              <tr key={o.key} {...at(o.key)} className={[o.payout && 'clk', o.key === link?.id && 'here'].filter(Boolean).join(' ') || undefined} onClick={o.payout ? () => setShown(o.payout!) : undefined}>
                 <td>{dm(o.date)}</td>
                 <td className={o.kind === 'income' ? 'op-in' : o.kind === 'payout' ? 'op-out' : 'mut'}>{OP[o.kind]}</td>
                 {o.kind === 'expense'

@@ -140,3 +140,14 @@ test('every row and foot is as wide as its head, and something of each table is 
 test('a card brings no table', () => {
   expect(PROPOSE.propose_deal({ op: 'add', bot: 'EU-PVE-Alliance', platform: 'eldorado', gold: 300, amount_eur: 33 }, env()).table).toBeUndefined();
 });
+
+test('a row that is a record on the Deals page leads to it', () => {
+  const to = (name: string, input: object = {}) => table(name, input)!.parts.map((p) => p.to);
+  expect(to('list_deals', DEC)).toEqual([['/deals?at=d2', '/deals?at=d1']]);
+  expect(to('list_expenses', DEC)).toEqual([['/deals?at=e1', '/deals?at=e2']]);
+  expect(to('list_payouts')).toEqual([['/deals?at=p1']]);
+  // The partners are no records; what is to be returned is.
+  expect(to('get_overview')).toEqual([undefined, ['/deals?at=e2'], ['/deals?at=e1']]);
+  expect(to('summarize_period', DEC)).toEqual([['/deals?at=d2', '/deals?at=d1'], ['/deals?at=e1', '/deals?at=e2'], ['/deals?at=p1']]);
+  expect(to('list_bookings')).toEqual([undefined]);
+});

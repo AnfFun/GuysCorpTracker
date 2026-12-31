@@ -1,4 +1,5 @@
 import type { AllData } from '../data/api';
+import { linkTo } from '../deals/linked';
 import { kyivDateOf, kyivTimeOf } from '../lib/dates';
 import { dealTotals, expenseTotal, less, type PeriodSummary } from '../lib/figures';
 import { dm, dmy, eur, whereN } from '../lib/format';
@@ -19,6 +20,7 @@ const parts = (...all: Part[]): Part[] => all.filter((p) => p.rows.length > 0);
 const about = (...what: (string | undefined)[]): string => what.filter(Boolean).join(' · ');
 const col = (label: string, how: 'brief' | '' = ''): Column => ({ label, ...(how && { brief: true }) });
 const num = (label: string, how: 'brief' | '' = ''): Column => ({ ...col(label, how), n: true });
+const links = (list: { id: string }[]) => list.map((x) => linkTo(x.id));
 const what = (x: Expense) => x.note || KIND[x.kind];
 
 const dealPart = (list: Deal[], data: AllData, me: Profile): Part => {
@@ -30,6 +32,7 @@ const dealPart = (list: Deal[], data: AllData, me: Profile): Part => {
       dmy(kyivDateOf(d.occurred_at)), whereN(data.bots.find((b) => b.id === d.bot_id)?.name ?? 'Unknown'),
       platformName(d.platform) + (d.status === 'in_progress' ? ', in progress' : ''), gram(d.gold_qty), eur(d.amount_eur), eur(dealShare(d, data.periods, me.id)),
     ]),
+    to: links(list),
     foot: ['Total', '', '', gram(t.gold), eur(t.amount), eur(t.mine)],
   };
 };
@@ -44,6 +47,7 @@ const expensePart = (list: Expense[], data: AllData): Part => ({
   caption: 'Expenses',
   head: [col('Date', 'brief'), col('What', 'brief'), col('Paid by'), num('Amount', 'brief'), col('Status')],
   rows: list.map((x) => [dmy(x.date), what(x), nameOf(data.profiles, x.paid_by), eur(x.amount_eur), expenseStatus(x)]),
+  to: links(list),
   foot: ['Total', '', '', eur(expenseTotal(list)), ''],
 });
 
@@ -56,6 +60,7 @@ const payoutPart = (list: Payout[], data: AllData): Part => {
     caption: 'Payouts',
     head: [col('Date', 'brief'), col('Platform', 'brief'), num('Amount', 'brief'), ...people.map((p) => num(p.display_name)), ...filled.map(([label]) => col(label))],
     rows: list.map((p, i) => [dmy(p.date), platformName(p.platform), eur(p.amount_eur), ...people.map((q) => eur(split[i].total[q.id] ?? 0)), ...filled.map(([, cells]) => cells[i])]),
+    to: links(list),
     foot: ['Total', '', eur(sumEur(list, (p) => p.amount_eur)), ...people.map((q) => eur(sumEur(split, (s) => s.total[q.id] ?? 0))), ...filled.map(() => '')],
   };
 };
@@ -90,7 +95,8 @@ interface Balance {
 
 const owedPart = (caption: string, list: Expense[], left: (x: Expense) => number, data: AllData): Part => ({
   caption, head: [col('Date', 'brief'), col('What', 'brief'), col('Paid by'), num('Amount', 'brief')],
-  rows: list.map((x) => [dmy(x.date), what(x), nameOf(data.profiles, x.paid_by), eur(left(x))]), foot: ['Total', '', '', eur(sumEur(list, left))],
+  rows: list.map((x) => [dmy(x.date), what(x), nameOf(data.profiles, x.paid_by), eur(left(x))]),
+  to: links(list), foot: ['Total', '', '', eur(sumEur(list, left))],
 });
 
 export const balanceTable = (b: Balance, data: AllData): Table => ({

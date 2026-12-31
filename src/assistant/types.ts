@@ -52,6 +52,8 @@ export interface Part {
   caption?: string;
   head: Column[];
   rows: string[][];
+  /** Where each row leads, when the rows are records with a place on a page. */
+  to?: string[];
   foot?: string[];
 }
 

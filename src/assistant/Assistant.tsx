@@ -8,7 +8,7 @@ import { probe } from './probe';
 const Chat = lazy(() => import('./Chat').then((m) => ({ default: m.Chat }), () => ({ default: NoChat })));
 
 /** In the chat's place when it can't be loaded, so that the page under it stays. */
-function NoChat({ open, onClose }: { version: string; open: boolean; onClose: () => void }) {
+function NoChat({ open, onClose }: { version: string; open: boolean; onClose: () => void; onLeave: () => void }) {
   return (
     <div className="achat" id="assistant" role="dialog" aria-label="Assistant" hidden={!open}>
       <header><h2>Assistant</h2><button className="ib" type="button" aria-label="Close" onClick={onClose}><Icon name="del" size={20} /></button></header>
@@ -45,7 +45,7 @@ export function Assistant() {
       >
         <img src="/assistant.webp" alt="" width={60} height={60} />
       </button>
-      {used && <Suspense fallback={null}><Chat key={me.id} version={version} open={open} onClose={close} /></Suspense>}
+      {used && <Suspense fallback={null}><Chat key={me.id} version={version} open={open} onClose={close} onLeave={() => setOpen(false)} /></Suspense>}
     </>
   );
 }

@@ -24,7 +24,8 @@ const bookingDraft = (card: Card): Draft | null => {
   return a.op === 'edit' ? { booking: a.booking, to: a.draft } : { date: a.draft.dates[0], dates: a.draft.dates, from: a.draft.from, len: a.draft.len };
 };
 
-export function Chat({ version, open, onClose }: { version: string; open: boolean; onClose: () => void }) {
+/** `onLeave` closes it because a page is to be looked at: the cursor goes there and not back to the circle. */
+export function Chat({ version, open, onClose, onLeave }: { version: string; open: boolean; onClose: () => void; onLeave: () => void }) {
   const a = useAssistant(version);
   const { data } = useData();
   const [text, setText] = useState('');
@@ -155,7 +156,7 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
           )}
           {a.items.map((i, n) => {
             if (i.kind === 'card') return <CardView key={n} card={i.card} onPress={() => void a.press(i.card)} onEdit={i.card.action.op === 'delete' ? undefined : () => edit(i.card)} />;
-            if (i.kind === 'table') return <TableView key={n} table={i.table} onOpen={() => setLooking(i.table)} />;
+            if (i.kind === 'table') return <TableView key={n} table={i.table} onOpen={() => setLooking(i.table)} onGo={onLeave} />;
             if (i.kind === 'assistant') return <p key={n} className="asays">{i.text}</p>;
             return (
               <div key={n} className="you">
@@ -198,7 +199,7 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
           </div>
         </div>
       </div>
-      <TableDialog table={looking} onClose={() => setLooking(null)} />
+      <TableDialog table={looking} onClose={() => setLooking(null)} onGo={() => { setLooking(null); onLeave(); }} />
       {/* The forms stand outside the window: what is pressed or pasted in them is not the chat's. */}
       {editing && act?.type === 'deal' && act.op !== 'delete' && (
         <DealDialog
