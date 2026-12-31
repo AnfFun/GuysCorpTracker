@@ -6,11 +6,13 @@ interface Props {
   onClose: () => void;
   /** For a form with long typing: Esc and the backdrop do nothing, only the X closes it. */
   onlyX?: boolean;
+  /** The id of its heading, which names it. */
+  labelledBy?: string;
   children: ReactNode;
 }
 
 /** The native <dialog>, opened as a modal while `open` is true. Esc and the backdrop close it, unless `onlyX`. */
-export function Dialog({ open, onClose, onlyX = false, children }: Props) {
+export function Dialog({ open, onClose, onlyX = false, labelledBy, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   /** The press began on the backdrop. Selecting text and letting go outside also ends in a click there. */
   const pressed = useRef(false);
@@ -30,6 +32,7 @@ export function Dialog({ open, onClose, onlyX = false, children }: Props) {
   return (
     <dialog
       ref={ref}
+      aria-labelledby={labelledBy}
       // `close` comes a moment later: by then the dialog may be open again, and that one must stay.
       onClose={() => { if (!ref.current?.open) onClose(); }}
       onCancel={(e) => { e.preventDefault(); if (!onlyX) onClose(); }}

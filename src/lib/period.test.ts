@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { dealStats, dealsByMonth, inRange, monthLabel, periodLabel, periodRange } from './period';
+import { dealStats, dealsByMonth, inRange, monthLabel, periodLabel, periodRange, rangeLabel } from './period';
 import type { Deal, Payout } from './types';
 
 const today = '2026-12-17';
@@ -74,4 +74,13 @@ test('a month adds money in whole cents: payouts of 0.10 and 0.20 make 0.30, not
   const [row] = dealsByMonth([deal('a', '2026-12-02T10:00:00Z', 1, 0.1), deal('b', '2026-12-03T10:00:00Z', 1, 0.2)], [payout('p', '2026-12-01', 0.1), payout('q', '2026-12-05', 0.2)]);
   expect(row.earned).toBe(0.3);
   expect(row.paidOut).toBe(0.3);
+});
+
+test('a range is called what a person would call it', () => {
+  expect(rangeLabel({ from: null, to: null })).toBe('All time');
+  expect(rangeLabel({ from: '2026-12-01', to: null })).toBe('From 1 Dec 2026');
+  expect(rangeLabel({ from: null, to: '2026-12-09' })).toBe('Until 9 Dec 2026');
+  expect(rangeLabel({ from: '2026-02-01', to: '2026-02-28' })).toBe('Feb 2026');
+  expect(rangeLabel({ from: '2026-12-01', to: '2026-12-30' })).toBe('1 Dec 2026 – 30 Dec 2026');
+  expect(rangeLabel({ from: '2026-12-30', to: '2026-12-30' })).toBe('30 Dec 2026');
 });

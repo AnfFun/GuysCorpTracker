@@ -40,9 +40,34 @@ export interface ToolEnv {
   nextId: () => string;
 }
 
+export interface Column {
+  label: string;
+  /** A number: it stands on the right. */
+  n?: boolean;
+  /** Shown in the chat too, which has room for three or so. */
+  brief?: boolean;
+}
+
+export interface Part {
+  caption?: string;
+  head: Column[];
+  rows: string[][];
+  foot?: string[];
+}
+
+/** What a tool found, for the person to see. All of it is text ready to show, as it was when they asked. */
+export interface Table {
+  title: string;
+  /** What was looked for: the period, the bot… */
+  about?: string;
+  figures: { label: string; value: string }[];
+  parts: Part[];
+}
+
 export interface ToolAnswer {
   content: string;
   isError?: boolean;
+  table?: Table;
   card?: Card;
   /** The id of the open card this one takes the place of. */
   replaces?: string;

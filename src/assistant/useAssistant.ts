@@ -12,7 +12,7 @@ import { contextLine, converse } from './loop';
 import { runTool } from './run';
 import { dropChat, loadChat, saveChat, type Chat, type Item } from './store';
 import { AssistantError, send, type Failure } from './transport';
-import type { Action, Card } from './types';
+import type { Action, Card, Table } from './types';
 
 /** Why the last answer isn't there, and what can be done about it. */
 export interface Problem {
@@ -112,6 +112,12 @@ export function useAssistant(version: string) {
       said = '';
       setLive('');
     };
+    // What was looked up waits for the words about it: if a card comes instead, it was looked up for the card.
+    let found: Table[] = [];
+    const show = () => {
+      if (found.length) change({ items: [...chat.current.items, ...found.map((table): Item => ({ kind: 'table', table }))] });
+      found = [];
+    };
     // Loading can hang on a bad connection, and Stop must not wait for it.
     const stopped = new Promise<never>((_ok, no) => ctl.signal.addEventListener('abort', () => no(new DOMException('Stopped', 'AbortError'))));
     stopped.catch(() => {});
@@ -121,26 +127,32 @@ export function useAssistant(version: string) {
       const { stop, tokens } = await converse(chat.current.messages, {
         send: (messages) => {
           setDoing(THINKING);
-          return send(version, messages, { signal: ctl.signal, onText: (piece) => { if (!gone()) { said += piece; setLive(said); } } });
+          return send(version, messages, { signal: ctl.signal, onText: (piece) => { if (!gone()) { show(); said += piece; setLive(said); } } });
         },
         run: async (name, input) => {
           const fresh = await Promise.race([(looked ??= world.current.reload()), stopped]);
           const w = world.current;
           const answer = runTool(name, input, { data: fresh ?? w.data, stale: !fresh, me: w.me, power: w.power, now: Date.now(), cards: cards(), nextId });
           if (answer.replaces) patchCard(answer.replaces, { state: 'replaced', error: undefined });
-          if (answer.card) add({ kind: 'card', card: answer.card });
+          if (answer.card) {
+            found = [];
+            add({ kind: 'card', card: answer.card });
+          }
+          const { table } = answer;
+          if (table && !found.some((t) => JSON.stringify(t) === JSON.stringify(table))) found.push(table);
           return answer;
         },
         onMessages: (messages) => { if (!gone()) change({ messages }); },
         onTool: (name) => { keep(); setDoing(DOING[name] ?? THINKING); },
       });
       if (stop === 'refused') said = '';
+      else show();
       keep();
       change({ tokens });
       if (stop === 'refused') setProblem({ text: "I can't help with that." });
       else if (stop !== 'done') setProblem({ text: 'The answer was cut off.', way: 'retry' });
     } catch (e) {
-      if (request.current === ctl) keep();
+      if (request.current === ctl) { show(); keep(); }
       if (!gone()) {
         if (!(e instanceof AssistantError)) console.error('assistant:', e);
         setProblem(e instanceof AssistantError ? WHY[e.kind] : NO_ANSWER);

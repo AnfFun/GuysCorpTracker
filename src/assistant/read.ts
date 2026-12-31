@@ -2,19 +2,22 @@ import { addDays, kyivAt, kyivDateOf, kyivTimeOf, weekStart } from '../lib/dates
 import { dealTotals, expenseTotal, less, myShareNow, periodSummary, type PeriodSummary } from '../lib/figures';
 import { eur, whereN } from '../lib/format';
 import { gaps, minutes, soon } from '../lib/free';
-import { currentPeriod, dealShare, invested, isShared, leftEur, onPlatforms, payoutBreakdown, sumEur, waitingShared } from '../lib/money';
+import { currentPeriod, dealShare, doneDeals, invested, isShared, leftEur, onPlatforms, payoutBreakdown, sumEur, waitingShared } from '../lib/money';
 import { nameOf, ordered } from '../lib/people';
 import { inRange, type Range } from '../lib/period';
 import { PLATFORMS, platformName } from '../lib/platforms';
+import { KIND } from '../lib/kinds';
 import { DAY, during, type Times } from '../lib/schedule';
 import type { Expense, ExpenseKind, Platform, Slug } from '../lib/types';
 import { Bad, answering, botBy, day, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
-import type { Tool, ToolAnswer, ToolEnv } from './types';
+import { balanceTable, computerTable, dealsTable, expensesTable, freeTable, payoutsTable, summaryTable } from './tables';
+import type { Table, Tool, ToolAnswer, ToolEnv } from './types';
 
 const LONGEST = 50;
 const PLATFORM_IDS = PLATFORMS.map((p) => p.id);
 
-const answer = (o: object, env: ToolEnv): ToolAnswer => ({ content: JSON.stringify(env.stale ? { ...o, stale: true } : o) });
+/** What Claude reads, and the same as a table for the person. */
+const answer = (o: object, env: ToolEnv, table?: Table): ToolAnswer => ({ content: JSON.stringify(env.stale ? { ...o, stale: true } : o), ...(table && { table }) });
 const range = (o: Input, from = 'from', to = 'to'): Range => {
   const r = { from: day(o, from) ?? null, to: day(o, to) ?? null };
   if (r.from && r.to && r.from > r.to) throw new Bad(`${from} is after ${to}.`);
@@ -28,6 +31,11 @@ const overview: Tool = (_input, env) => {
   const { data, me } = env, today = todayOf(env), people = ordered(data.profiles);
   const t = onPlatforms(data.deals, data.payouts), cur = currentPeriod(data.periods, today);
   const inProgress = data.deals.filter((d) => d.status === 'in_progress'), put = invested(data.expenses);
+  const returned = waitingShared(data.expenses, today), owed = data.expenses.filter((x) => !isShared(x.kind) && leftEur(x) > 0);
+  const table = balanceTable({
+    total: t.balance, platforms: PLATFORMS.map((p) => ({ name: p.name, eur: t.by[p.id] })), inProgress: sumEur(inProgress, (d) => d.amount_eur), returned, owed,
+    partners: people.map((p) => ({ name: p.display_name, pct: cur?.parts[p.id] ?? 0, now: myShareNow(data, p.id, today), invested: put[p.id] ?? 0 })),
+  }, data);
   return answer({
     asking: { name: me.display_name, owner: me.is_owner },
     today,
@@ -37,11 +45,10 @@ const overview: Tool = (_input, env) => {
     ...(inProgress.length && { in_progress_not_counted_eur: sumEur(inProgress, (d) => d.amount_eur) }),
     share_now_eur: Object.fromEntries(people.map((p) => [p.display_name, myShareNow(data, p.id, today)])),
     share_now_is: 'the percentage of the total after the shared costs waiting to be returned are taken off, plus the shared costs this partner paid. Not a plain percentage of the total.',
-    returned_by_the_next_payout: waitingShared(data.expenses, today).map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), amount_eur: x.amount_eur })),
+    returned_by_the_next_payout: returned.map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), amount_eur: x.amount_eur })),
     invested_eur: Object.fromEntries(people.map((p) => [p.display_name, put[p.id] ?? 0])),
-    other_spending_to_return: data.expenses.filter((x) => !isShared(x.kind) && leftEur(x) > 0)
-      .map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), left_eur: leftEur(x) })),
-  }, env);
+    other_spending_to_return: owed.map((x) => ({ id: x.id, date: x.date, paid_by: nameOf(data.profiles, x.paid_by), what: what(x), left_eur: leftEur(x) })),
+  }, env, table);
 };
 
 const deals: Tool = (input, env) => {
@@ -58,7 +65,7 @@ const deals: Tool = (input, env) => {
       id: d.id, date: kyivDateOf(d.occurred_at), bot: whereN(data.bots.find((b) => b.id === d.bot_id)?.name ?? ''), platform: platformName(d.platform),
       gold: d.gold_qty, amount_eur: d.amount_eur, your_share_eur: dealShare(d, data.periods, me.id), ...(d.status === 'in_progress' && { status: 'in progress' }),
     }))),
-  }, env);
+  }, env, dealsTable(list, data, me, r, bot ? whereN(bot.name) : undefined, platform && platformName(platform)));
 };
 
 const status = (x: Expense): string => {
@@ -75,7 +82,7 @@ const expenses: Tool = (input, env) => {
   return answer({
     total_eur: expenseTotal(list),
     ...cut('expenses', list.map((x) => ({ id: x.id, date: x.date, what: what(x), kind: x.kind, amount_eur: x.amount_eur, paid_by: nameOf(data.profiles, x.paid_by), status: status(x) }))),
-  }, env);
+  }, env, expensesTable(list, data, r, kind && KIND[kind], payer && nameOf(data.profiles, payer)));
 };
 
 const payouts: Tool = (input, env) => {
@@ -91,7 +98,7 @@ const payouts: Tool = (input, env) => {
         got_eur: Object.fromEntries(ordered(data.profiles).map((q) => [q.display_name, s.total[q.id] ?? 0])),
       };
     })),
-  }, env);
+  }, env, payoutsTable(list, data, r, platform && platformName(platform)));
 };
 
 const inWords = (s: PeriodSummary) => ({ income_eur: s.income, expenses_eur: s.expenses, paid_out_eur: s.paidOut, deals: s.deals, gold: s.gold });
@@ -102,7 +109,7 @@ const summary: Tool = (input, env) => {
   return answer({
     period: { ...r, ...inWords(s) },
     ...(against && { compared_with: { ...other, ...inWords(against) }, difference: inWords(less(s, against)) }),
-  }, env);
+  }, env, summaryTable({ range: r, sum: s }, against && { range: other, sum: against }, doneDeals(env.data.deals), env.data, env.me));
 };
 
 const hours = (t: Times) => ({ date: kyivDateOf(t.starts_at), from: kyivTimeOf(t.starts_at), to: kyivTimeOf(t.ends_at) });
@@ -122,13 +129,13 @@ const daysOf = ({ from, to }: { from: string; to: string }): string[] => {
 
 const bookings: Tool = (input, env) => {
   const { data, me, power } = env, r = within(fields(input), env), span = { starts_at: kyivAt(r.from, 0), ends_at: kyivAt(r.to, DAY) };
+  const booked = during(data.bookings, span).sort((a, b) => a.starts_at.localeCompare(b.starts_at)), cuts = during(power?.cuts ?? [], span);
   return answer({
-    bookings: during(data.bookings, span).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
-      .map((b) => ({ id: b.id, who: nameOf(data.profiles, b.profile_id), yours: b.profile_id === me.id, ...hours(b) })),
-    power_cuts: during(power?.cuts ?? [], span).map(hours),
+    bookings: booked.map((b) => ({ id: b.id, who: nameOf(data.profiles, b.profile_id), yours: b.profile_id === me.id, ...hours(b) })),
+    power_cuts: cuts.map(hours),
     power_known_for: power?.days ?? [],
     ...(power && { power_schedule_updated: `${kyivDateOf(power.updatedAt)} ${kyivTimeOf(power.updatedAt)}`, ...(power.stale && { power_schedule_may_be_old: true }) }),
-  }, env);
+  }, env, computerTable(booked, cuts, data, r));
 };
 
 const freeTime: Tool = (input, env) => {
@@ -149,7 +156,7 @@ const freeTime: Tool = (input, env) => {
       return { ...hours(t), minutes: minutes(t), ...(ends !== kyivDateOf(t.starts_at) && { ends }) };
     })),
     ...(unknown.length && { power_unknown_for: unknown }),
-  }, env);
+  }, env, freeTable(free, r, o.minutes));
 };
 
 /** The tools that only look. Figures come from the same functions the pages use. */

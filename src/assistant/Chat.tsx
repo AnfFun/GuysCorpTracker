@@ -7,9 +7,10 @@ import { minutes } from '../lib/free';
 import { pastedFiles } from '../transfer/clipboard';
 import { Icon } from '../ui/Icon';
 import { CardView } from './CardView';
+import { TableDialog, TableView } from './TableView';
 import { staleReason } from './cards';
 import { readPicture, type Picture } from './images';
-import type { Card } from './types';
+import type { Card, Table } from './types';
 import { useAssistant } from './useAssistant';
 import { canListen, listen } from './voice';
 
@@ -33,6 +34,8 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
   /** The microphone is on, not only asked for. */
   const [hears, setHears] = useState(false);
   const [editing, setEditing] = useState<Card | null>(null);
+  /** The table open in full. */
+  const [looking, setLooking] = useState<Table | null>(null);
   const root = useRef<HTMLDivElement>(null), field = useRef<HTMLTextAreaElement>(null), log = useRef<HTMLDivElement>(null), file = useRef<HTMLInputElement>(null);
   const hearing = useRef<object | null>(null);
 
@@ -152,6 +155,7 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
           )}
           {a.items.map((i, n) => {
             if (i.kind === 'card') return <CardView key={n} card={i.card} onPress={() => void a.press(i.card)} onEdit={i.card.action.op === 'delete' ? undefined : () => edit(i.card)} />;
+            if (i.kind === 'table') return <TableView key={n} table={i.table} onOpen={() => setLooking(i.table)} />;
             if (i.kind === 'assistant') return <p key={n} className="asays">{i.text}</p>;
             return (
               <div key={n} className="you">
@@ -194,6 +198,7 @@ export function Chat({ version, open, onClose }: { version: string; open: boolea
           </div>
         </div>
       </div>
+      <TableDialog table={looking} onClose={() => setLooking(null)} />
       {/* The forms stand outside the window: what is pressed or pasted in them is not the chat's. */}
       {editing && act?.type === 'deal' && act.op !== 'delete' && (
         <DealDialog

@@ -51,6 +51,16 @@ export const periodLabel = (p: Period): string => {
   }
 };
 
+/** A range as a person would say it: "All time", "Dec 2026" for a whole month, "30 Dec 2026" for a day. */
+export const rangeLabel = ({ from, to }: Range): string => {
+  if (!from && !to) return 'All time';
+  if (!from) return `Until ${dmy(to!)}`;
+  if (!to) return `From ${dmy(from)}`;
+  const month = whole(from.slice(0, 7));
+  if (month.from === from && month.to === to) return monthLabel(from.slice(0, 7));
+  return from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`;
+};
+
 export interface DealMonth {
   month: string;
   deals: number;

@@ -4,6 +4,7 @@ import { useData } from '../data/DataProvider';
 import { useAuth } from '../auth/AuthProvider';
 import { kyivToday } from '../lib/dates';
 import { eur, parseNum } from '../lib/format';
+import { KIND } from '../lib/kinds';
 import { isShared, roundEur } from '../lib/money';
 import { ordered } from '../lib/people';
 import type { Expense, ExpenseKind } from '../lib/types';
@@ -12,7 +13,7 @@ import { useToast } from '../shell/Toast';
 import { DatePicker } from '../ui/DatePicker';
 import { Dropdown } from '../ui/Dropdown';
 
-export const KIND: Record<ExpenseKind, string> = { sub: 'Subscription', services: 'Services', other: 'Other', fee: 'G2G payout fee' };
+export { KIND };
 const SHARED_HINT = "A shared cost: it comes off everyone's share right away and goes back to whoever paid in the next payout.";
 const OTHER_HINT = 'Shows as “invested” for whoever paid, and goes back when Vlad picks it in a payout.';
 

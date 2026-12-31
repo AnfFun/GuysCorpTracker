@@ -6,7 +6,7 @@ import { env } from '../../test/assistant';
 import { bogdan, max, vlad } from '../../test/fixtures';
 import { contextLine, converse } from '../loop';
 import { runTool } from '../run';
-import type { Card } from '../types';
+import type { Card, Table } from '../types';
 import { BOTS, NOW, PAGES, PHRASES, SHOTS, type Case } from './cases';
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }));
@@ -25,9 +25,10 @@ const picture = (path: string) => ({
 
 async function play({ who = 'max', say, shot }: Pick<Case, 'who' | 'say' | 'shot'>) {
   const me = PEOPLE[who], cards: Card[] = [];
-  let history: Param[] = [], text = '', cost = 0;
+  let history: Param[] = [], text = '', cost = 0, tables: Table[] = [];
   const began = Date.now();
   for (const [i, words] of say.entries()) {
+    tables = [];
     history.push({ role: 'user', content: [
       { type: 'text', text: contextLine({ now: NOW, me, page: '/deals', bots: BOTS, events: cards.filter((c) => c.state === 'open').map((c) => `${c.id} not pressed`) }) },
       ...(shot && i === 0 ? [picture(shot)] : []), { type: 'text', text: words },
@@ -42,7 +43,8 @@ async function play({ who = 'max', say, shot }: Pick<Case, 'who' | 'say' | 'shot
       run: async (name, input) => {
         const a = runTool(name, input, env({ me, cards }));
         if (a.replaces) Object.assign(cards.find((c) => c.id === a.replaces)!, { state: 'replaced' });
-        if (a.card) cards.push(a.card);
+        if (a.card) { cards.push(a.card); tables = []; }
+        if (a.table) tables.push(a.table);
         return a;
       },
       onMessages: (m) => { history = [...m]; }, onTool: () => {},
@@ -51,11 +53,11 @@ async function play({ who = 'max', say, shot }: Pick<Case, 'who' | 'say' | 'shot
   }
   spent += cost;
   messages += say.length;
-  return { cards: cards.filter((c) => c.state === 'open'), text, seconds: (Date.now() - began) / 1000, cost };
+  return { cards: cards.filter((c) => c.state === 'open'), text, tables, seconds: (Date.now() - began) / 1000, cost };
 }
 
 const check = (c: Case) => test.concurrent(c.id, async () => {
-  const r = await play({ ...c, ...(c.shot && { shot: `${DIR}/shots/${c.shot}` }) }), wrong = c.want(r.cards, r.text);
+  const r = await play({ ...c, ...(c.shot && { shot: `${DIR}/shots/${c.shot}` }) }), wrong = c.want(r.cards, r.text, r.tables);
   if (!wrong) right++;
   lines.push(`## ${wrong ? 'WRONG' : 'right'} ${c.id} (${r.seconds.toFixed(1)} s, $${r.cost.toFixed(4)})\n\n${c.say.join(' / ')}\n\n> ${r.text.replace(/\n/g, '\n> ')}\n${wrong ? `\n${wrong}\n` : ''}`);
   expect(wrong).toBeNull();

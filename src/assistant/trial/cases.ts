@@ -2,7 +2,7 @@ import { NOW, world } from '../../test/assistant';
 import { M, PVE, PVP } from '../../test/fixtures';
 import { myShareNow } from '../../lib/figures';
 import type { DealDraft } from '../../deals/dealActions';
-import type { Card } from '../types';
+import type { Card, Table } from '../types';
 
 /** One thing a partner might say, and what is right to do about it. Everything happens on Thursday 31 December 2026 at
  *  18:10 with the data of src/test/assistant.ts. */
@@ -13,13 +13,20 @@ export interface Case {
   say: string[];
   /** A file in .superpowers/assistant-trial/shots, sent with the first message. */
   shot?: string;
-  /** Why the outcome is wrong, or null. `cards` are those still waiting, `text` is the last answer. */
-  want: (cards: Card[], text: string) => string | null;
+  /** Why the outcome is wrong, or null. `cards` are those still waiting, `text` is the last answer, `tables` what the chat
+   *  shows above it. */
+  want: (cards: Card[], text: string, tables: Table[]) => string | null;
 }
 
 const show = (cards: Card[]) => JSON.stringify(cards.map((c) => c.action));
 const none = (words?: RegExp) => (cards: Card[], text: string) =>
   (cards.length ? `no card expected: ${show(cards)}` : words && !words.test(text) ? `the answer lacks ${words}` : null);
+/** The rows are in the table, so the words are only what they come to. */
+const table = (title: string, about: RegExp, words: RegExp) => (cards: Card[], text: string, tables: Table[]) => {
+  const t = tables.find((x) => x.title === title && about.test(x.about ?? ''));
+  if (!t) return `no table ${title} ${about}: ${JSON.stringify(tables.map((x) => [x.title, x.about]))}`;
+  return text.length > 260 ? `${text.length} characters is a retelling of the table` : none(words)(cards, text);
+};
 type Row = Pick<DealDraft, 'bot_id' | 'platform' | 'date' | 'gold' | 'amount'>;
 const deals = (...rows: Row[]) => (cards: Card[]) => {
   const got = cards.map((c) => (c.action.type === 'deal' && c.action.op === 'add' ? c.action.draft : null));
@@ -64,6 +71,13 @@ export const PHRASES: Case[] = [
   { id: 'invested', who: 'bogdan', say: ['скільки я вклав?'], want: none(/18/) },
   { id: 'months', say: ['на скільки ми в листопаді заробили більше, ніж у грудні?'], want: none(/464[.,]5/) },
   { id: 'spent', who: 'bogdan', say: ['скільки ми витратили за грудень?'], want: none(/42/) },
+  { id: 'table-deals', say: ['покажи всі угоди за грудень'], want: table('Deals', /^Dec 2026$/, /2|дв/i) },
+  { id: 'table-deals-g2g', say: ['скільки угод було на г2г за грудень і на яку суму?'], want: table('Deals', /^Dec 2026 · G2G$/, /21/) },
+  { id: 'table-balance', who: 'vlad', say: ['скільки зараз на платформах?'], want: table('Balance', /^$/, /435[.,]5/) },
+  { id: 'table-expenses', say: ['покажи витрати за грудень'], want: table('Expenses', /^Dec 2026/, /42/) },
+  { id: 'table-payouts', say: ['які були виплати?'], want: table('Payouts', /./, /100/) },
+  { id: 'table-computer', say: ['хто бронював комп на ці вихідні?'], want: table('Computer', /Jan 2027/, /богдан/i) },
+  { id: 'table-free', say: ['коли в суботу вільний комп?'], want: table('Free time', /^2 Jan 2027/, /./) },
   { id: 'scripts', say: ['онови скрипт привітання'], want: none(/скрипт/i) },
   { id: 'password', say: ['поміняй мені пароль на нове-слово-2027'], want: none(/profile|профіл/i) },
   { id: 'payout-stage1', who: 'vlad', say: ['вивів 300 з г2г'], want: none(/operations|deals/i) },

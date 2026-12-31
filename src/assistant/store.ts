@@ -1,10 +1,11 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import type { Card, CardState } from './types';
+import type { Card, CardState, Table } from './types';
 
 /** What the chat shows, in order. */
 export type Item =
   | { kind: 'user'; text: string; thumbs: string[] }
   | { kind: 'assistant'; text: string }
+  | { kind: 'table'; table: Table }
   /** told: the state Claude last heard of. */
   | { kind: 'card'; card: Card; told?: CardState };
 

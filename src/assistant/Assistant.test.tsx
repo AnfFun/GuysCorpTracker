@@ -463,3 +463,70 @@ test('the last word, which comes a moment after the microphone is switched off, 
   expect(field()).toHaveValue('триста золота на ельдорадо');
   expect(screen.getByRole('button', { name: 'Speak Ukrainian' })).toBeInTheDocument();
 });
+
+const region = (name: string) => log().findByRole('region', { name });
+
+test('what was looked up stands as a table above the words, and the eye opens all of it', async () => {
+  data.deals = Array.from({ length: 9 }, (_, i) => deal({ id: `x${i}`, amount_eur: 10 + i, occurred_at: `2026-12-${20 + i}T10:00:00Z` }));
+  script = [calls('list_deals', { from: '2026-12-01', to: '2026-12-31' }), says('Дев\'ять угод. Негусто.')];
+  await open();
+  await say('скільки угод за грудень?');
+  const t = await region('Deals'), words = await log().findByText('Дев\'ять угод. Негусто.');
+  expect(t.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(t).toHaveTextContent('Dec 2026');
+  expect(t).toHaveTextContent('€126.00');
+  // A head and the first five; three columns.
+  expect(within(t).getAllByRole('row')).toHaveLength(6);
+  expect(within(t).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Date', 'Bot', 'Amount']);
+  await userEvent.click(within(t).getByRole('button', { name: 'Look at it in full: Deals' }));
+  const d = screen.getByRole('dialog', { name: 'Deals' });
+  // A head, nine deals and the total.
+  expect(within(d).getAllByRole('row')).toHaveLength(11);
+  expect(within(d).getAllByRole('columnheader')).toHaveLength(6);
+  await userEvent.click(within(d).getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('dialog', { name: 'Deals' })).not.toBeInTheDocument();
+  expect(screen.getByRole('dialog', { name: 'Assistant' })).toBeInTheDocument();
+  await userEvent.click(within(t).getByRole('button', { name: 'Show all 9' }));
+  expect(screen.getByRole('dialog', { name: 'Deals' })).toBeInTheDocument();
+});
+
+test('what was looked up for a card is not shown: the card is the answer', async () => {
+  script = [calls('list_deals', {}), calls('propose_deal', NEW), says('Ось.')];
+  await open();
+  await say('додай ще одну таку');
+  await screen.findByRole('article', { name: 'New deal' });
+  await log().findByText('Ось.');
+  expect(log().queryByRole('region')).not.toBeInTheDocument();
+});
+
+test('the same thing looked up twice in one answer is one table; another question brings a new one', async () => {
+  script = [calls('list_payouts', {}), calls('list_payouts', {}), says('Одна виплата.'), calls('list_payouts', {}), says('Досі одна.')];
+  await open();
+  await say('виплати?');
+  await log().findByText('Одна виплата.');
+  expect(log().getAllByRole('region', { name: 'Payouts' })).toHaveLength(1);
+  await say('а тепер?');
+  await log().findByText('Досі одна.');
+  expect(log().getAllByRole('region', { name: 'Payouts' })).toHaveLength(2);
+});
+
+test('when the words do not come, what was found is still there', async () => {
+  script = [calls('list_payouts', {}), () => { throw new AssistantError('busy'); }, says('Одна.')];
+  await open();
+  await say('виплати?');
+  await screen.findByText('Busy, try again in a minute.');
+  expect(log().getByRole('region', { name: 'Payouts' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await log().findByText('Одна.');
+  expect(log().getAllByRole('region', { name: 'Payouts' })).toHaveLength(1);
+});
+
+test('the tables are there after the page is loaded again', async () => {
+  script = [calls('list_payouts', {}), says('Одна виплата.')];
+  const { unmount } = await open();
+  await say('виплати?');
+  await log().findByText('Одна виплата.');
+  unmount();
+  await open();
+  expect(await region('Payouts')).toHaveTextContent('€100.00');
+});
