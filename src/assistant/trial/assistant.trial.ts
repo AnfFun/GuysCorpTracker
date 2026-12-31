@@ -2,10 +2,11 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import Anthropic from '@anthropic-ai/sdk';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { requestOf } from '../../../worker/index';
-import { env } from '../../test/assistant';
+import { env, world } from '../../test/assistant';
 import { bogdan, max, vlad } from '../../test/fixtures';
 import { contextLine, converse } from '../loop';
 import { runTool } from '../run';
+import { weekMessage, weekSummary } from '../week';
 import type { Card, Table } from '../types';
 import { BOTS, NOW, PAGES, PHRASES, SHOTS, STAGE2, type Case } from './cases';
 
@@ -66,6 +67,27 @@ const check = (c: Case) => test.concurrent(c.id, async () => {
 describe('phrases', () => PHRASES.forEach(check));
 describe('stage 2', () => STAGE2.forEach(check));
 describe('drawn screenshots', () => SHOTS.forEach(check));
+/** The site speaks first, on a Monday with two deals behind it and after a week without any. */
+const WEEKS = [{ id: 'week-deals', today: '2027-01-04', has: /35[.,]5/ }, { id: 'week-empty', today: '2026-12-31', has: /жодн|нуль|нічого|без|0/i }];
+describe('last week', () => WEEKS.forEach((w) => test.concurrent(w.id, async () => {
+  const tools: string[] = [];
+  let text = '';
+  await converse([{ role: 'user', content: [
+    { type: 'text', text: contextLine({ now: Date.parse(`${w.today}T08:00:00Z`), me: max, page: '/dashboard', bots: BOTS, events: [] }) },
+    { type: 'text', text: weekMessage(weekSummary(world(), max, w.today).facts) },
+  ] }], {
+    send: async (m) => {
+      const answer = await client.beta.messages.stream(requestOf(m)).finalMessage();
+      text = answer.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n') || text;
+      return answer;
+    },
+    run: async (name) => { tools.push(name); return { content: 'Not needed.' }; }, onMessages: () => {}, onTool: () => {},
+  });
+  const wrong = tools.length ? `it called ${tools}` : text.length > 520 ? `${text.length} characters` : !/підсумок/i.test(text) ? 'it does not say what this is' : !w.has.test(text) ? `the answer lacks ${w.has}` : null;
+  if (!wrong) right++;
+  lines.push(`## ${wrong ? 'WRONG' : 'right'} ${w.id}\n\n> ${text.replace(/\n/g, '\n> ')}\n${wrong ? `\n${wrong}\n` : ''}`);
+  expect(wrong).toBeNull();
+})));
 const HERE = PAGES.filter((c) => existsSync(`${DIR}/shots/${c.shot}`));
 describe.runIf(HERE.length)('real pages', () => HERE.forEach(check));
 // Nobody but Max knows what is right for these: they are only answered, for him to read.
@@ -78,7 +100,7 @@ describe.runIf(existsSync(REAL))('real screenshots', () => {
 });
 
 afterAll(() => {
-  const total = `${right} of ${PHRASES.length + STAGE2.length + SHOTS.length + HERE.length} right, $${(spent / Math.max(1, messages)).toFixed(4)} a message, $${spent.toFixed(2)} in all`;
+  const total = `${right} of ${PHRASES.length + STAGE2.length + WEEKS.length + SHOTS.length + HERE.length} right, $${(spent / Math.max(1, messages)).toFixed(4)} a message, $${spent.toFixed(2)} in all`;
   writeFileSync(`${DIR}/last-run.md`, `# ${total}\n\n${lines.sort().join('\n')}`);
   console.log(`${total}\nAnswers: ${DIR}/last-run.md`);
 });
