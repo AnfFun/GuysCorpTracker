@@ -3,8 +3,9 @@ import { useAuth } from '../auth/AuthProvider';
 import { deleteRow, restoreRow } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf, kyivTimeOf, kyivToday } from '../lib/dates';
+import { dealTotals } from '../lib/figures';
 import { dm, eur, whereN } from '../lib/format';
-import { dealShare, sumEur } from '../lib/money';
+import { dealShare } from '../lib/money';
 import { initialOf, nameOf } from '../lib/people';
 import { inRange, periodRange, type Period } from '../lib/period';
 import { PeriodPicker } from '../ui/PeriodPicker';
@@ -32,7 +33,7 @@ export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit
     .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
   // What the partner looking gets of a deal, as on the dashboard.
   const mine = (d: Deal) => dealShare(d, data.periods, me?.id);
-  const withGold = list.filter((d) => d.gold_qty > 0);
+  const t = dealTotals(list, data.periods, me?.id);
   const page = useShowMore(list, `${filter}|${platform}|${range.from}|${range.to}`);
 
   async function remove(d: Deal) {
@@ -81,8 +82,8 @@ export function DealsTable({ onEdit, period: start = { kind: 'all' } }: { onEdit
           <tfoot>
             <tr>
               <td colSpan={2}>Total</td>
-              <td className="n">{withGold.length ? <Gold value={withGold.reduce((s, d) => s + d.gold_qty, 0)} short /> : ''}</td>
-              <td className="n">{eur(sumEur(list, (d) => d.amount_eur))}{list.length > 0 && <small>your share {eur(sumEur(list, mine))}</small>}</td>
+              <td className="n">{t.gold > 0 ? <Gold value={t.gold} short /> : ''}</td>
+              <td className="n">{eur(t.amount)}{list.length > 0 && <small>your share {eur(t.mine)}</small>}</td>
               <td colSpan={2} />
             </tr>
           </tfoot>

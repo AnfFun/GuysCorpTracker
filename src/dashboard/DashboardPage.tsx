@@ -6,8 +6,9 @@ import { useData } from '../data/DataProvider';
 import { KIND } from '../deals/ExpenseDialog';
 import { PayoutDetails } from '../deals/PayoutDetails';
 import { kyivDateOf, kyivToday } from '../lib/dates';
+import { myShareNow } from '../lib/figures';
 import { dm, eur, eurParts, int, shortN } from '../lib/format';
-import { balanceShares, balanceSplit, currentPeriod, dealShare, doneDeals, invested, isShared, leftEur, onPlatforms, payoutBreakdown, toCents } from '../lib/money';
+import { balanceSplit, currentPeriod, dealShare, doneDeals, invested, isShared, leftEur, onPlatforms, payoutBreakdown, toCents } from '../lib/money';
 import { nameOf } from '../lib/people';
 import { platformName } from '../lib/platforms';
 import type { Payout } from '../lib/types';
@@ -53,8 +54,7 @@ export function DashboardPage() {
   const t = onPlatforms(data.deals, data.payouts);
   const cur = currentPeriod(data.periods, today);
   const myPct = me ? cur?.parts[me.id] ?? 0 : 0;
-  // Subscriptions and services waiting already count; below zero (less on the platforms than they add up to) shows as 0.
-  const myShare = me ? Math.max(0, balanceShares(t.balance, data.expenses, cur)[me.id] ?? 0) : 0;
+  const myShare = myShareNow(data, me?.id, today);
   const split = balanceSplit(t.balance, data.expenses, cur);
   const pending = invested(data.expenses);
   const myInvested = me ? pending[me.id] ?? 0 : 0;

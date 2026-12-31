@@ -4,7 +4,8 @@ import { loadAll, type AllData } from './api';
 interface DataState {
   data: AllData | null;
   error: string | null;
-  reload: () => Promise<void>;
+  /** Loads everything again: what it loaded, or null when it failed and the old data stays. */
+  reload: () => Promise<AllData | null>;
 }
 
 const Ctx = createContext<DataState | null>(null);
@@ -22,8 +23,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setData(d);
         setError(null);
       }
+      return d;
     } catch (e) {
       if (my === seq.current) setError(e instanceof Error ? e.message : String(e));
+      return null;
     }
   }, []);
 

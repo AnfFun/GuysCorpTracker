@@ -3,8 +3,9 @@ import { useAuth } from '../auth/AuthProvider';
 import { deletePayout, deleteRow, restoreRow, savePayout } from '../data/api';
 import { useData } from '../data/DataProvider';
 import { kyivDateOf } from '../lib/dates';
+import { moneyIn } from '../lib/figures';
 import { dm, eur, int, whereN } from '../lib/format';
-import { doneDeals, isShared, leftEur, onPlatforms, payoutBreakdown, sumEur, toCents } from '../lib/money';
+import { doneDeals, isShared, leftEur, onPlatforms, payoutBreakdown, toCents } from '../lib/money';
 import { inRange, type Range } from '../lib/period';
 import { nameOf } from '../lib/people';
 import { platformName } from '../lib/platforms';
@@ -79,8 +80,7 @@ export function Operations({ onEditDeal, range = ALL }: { onEditDeal: (d: Deal) 
     .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at) || b.key.localeCompare(a.key));
   const page = useShowMore(rows, `${range.from}|${range.to}`);
   // Income and Paid out follow the period; On platforms now is always the whole balance.
-  const income = sumEur(rows.filter((o) => o.kind === 'income'), (o) => o.amount);
-  const paidOut = sumEur(rows.filter((o) => o.kind === 'payout'), (o) => -o.amount);
+  const { income, paidOut } = moneyIn(data, range);
 
   async function remove(x: Expense) {
     try {

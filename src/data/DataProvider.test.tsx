@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { DataProvider, useData } from './DataProvider';
@@ -32,4 +32,21 @@ test('data reloads when the tab becomes visible again', async () => {
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
   document.dispatchEvent(new Event('visibilitychange'));
   await waitFor(() => expect(loadAll).toHaveBeenCalledTimes(2));
+});
+
+test('reload gives the new data, and null when loading fails while the old data stays on the page', async () => {
+  const bot = { id: 'b', line_id: 'l', name: 'Bot', vm: null, color: '#fff', archived_at: null, created_by: null };
+  const later = { ...empty, bots: [bot] };
+  loadAll.mockResolvedValueOnce(empty).mockResolvedValueOnce(later).mockRejectedValueOnce(new Error('Failed to fetch'));
+  let reload!: () => Promise<api.AllData | null>;
+  function Grab() { reload = useData().reload; return <Probe />; }
+  render(<DataProvider><Grab /></DataProvider>);
+  await screen.findByText('bots: 0');
+  let got: api.AllData | null = null;
+  await act(async () => { got = await reload(); });
+  expect(got).toBe(later);
+  expect(screen.getByText('bots: 1')).toBeInTheDocument();
+  await act(async () => { got = await reload(); });
+  expect(got).toBeNull();
+  expect(screen.getByText('bots: 1')).toBeInTheDocument();
 });
