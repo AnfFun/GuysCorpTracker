@@ -8,7 +8,7 @@ import { inRange, type Range } from '../lib/period';
 import { PLATFORMS, platformName } from '../lib/platforms';
 import { KIND } from '../lib/kinds';
 import { DAY, during, type Times } from '../lib/schedule';
-import type { Expense, ExpenseKind, Platform, Slug } from '../lib/types';
+import type { Deal, Expense, ExpenseKind, Platform, Slug } from '../lib/types';
 import { Bad, answering, botBy, day, fields, lastBookable, missing, oneOf, powerUnknown, text, time, todayOf, type Input } from './input';
 import { balanceTable, computerTable, dealsTable, expensesTable, freeTable, payoutsTable, summaryTable } from './tables';
 import type { Table, Tool, ToolAnswer, ToolEnv } from './types';
@@ -26,6 +26,29 @@ const range = (o: Input, from = 'from', to = 'to'): Range => {
 /** The first rows of a long list, and how many are left out. */
 const cut = <T>(name: string, rows: T[]) => ({ [name]: rows.slice(0, LONGEST), ...(rows.length > LONGEST && { more: rows.length - LONGEST }) });
 const what = (x: Expense) => x.note || x.kind;
+
+const SORT = ['newest', 'oldest', 'largest', 'smallest'] as const;
+type Sort = (typeof SORT)[number];
+const LIMITED: Record<Sort, string> = { newest: 'latest', oldest: 'first', largest: 'largest', smallest: 'smallest' };
+
+/** Picks out what was asked for: these very records, or the last, largest… so many. Everything after this, the totals and
+ *  the table, is about the picked ones only. `said` names the choice for the person. */
+const pick = <T extends { id: string; amount_eur: number }>(o: Input, list: T[], when: (x: T) => string): { list: T[]; said?: string } => {
+  const sort = oneOf<Sort>(o, 'sort', SORT) ?? 'newest', limit = o.limit ?? undefined;
+  if (limit !== undefined && !(typeof limit === 'number' && Number.isInteger(limit) && limit > 0)) throw new Bad('limit has to be a whole number above 0.');
+  const ids = o.ids ?? undefined;
+  if (ids !== undefined && !Array.isArray(ids)) throw new Bad('ids has to be a list of ids.');
+  const lost = (ids as unknown[] | undefined)?.filter((id) => !list.some((x) => x.id === id)) ?? [];
+  if (lost.length) throw new Bad(`Not among those that match: ${lost.join(', ')}.`);
+  const by: Record<Sort, (a: T, b: T) => number> = {
+    newest: (a, b) => when(b).localeCompare(when(a)), oldest: (a, b) => when(a).localeCompare(when(b)),
+    largest: (a, b) => b.amount_eur - a.amount_eur || by.newest(a, b), smallest: (a, b) => a.amount_eur - b.amount_eur || by.newest(a, b),
+  };
+  const all = list.filter((x) => !ids || ids.includes(x.id)).sort(by[sort]), cut = limit !== undefined && limit < all.length;
+  return { list: cut ? all.slice(0, limit) : all, said: [ids && 'picked out', cut ? `${LIMITED[sort]} ${limit}` : sort !== 'newest' && `${LIMITED[sort]} first`].filter(Boolean).join(', ') || undefined };
+};
+const sums = <T>(list: T[], of: (x: T) => string, eur: (x: T) => number): Record<string, number> =>
+  Object.fromEntries([...new Set(list.map(of))].map((k) => [k, sumEur(list.filter((x) => of(x) === k), eur)]));
 
 const overview: Tool = (_input, env) => {
   const { data, me } = env, today = todayOf(env), people = ordered(data.profiles);
@@ -55,17 +78,19 @@ const deals: Tool = (input, env) => {
   const o = fields(input), { data, me } = env, r = range(o);
   const platform = oneOf<Platform>(o, 'platform', PLATFORM_IDS), name = text(o, 'bot'), bot = name && botBy(name, data.bots);
   if (name && !bot) throw new Bad(`There is no bot "${name}". Bots: ${data.bots.map((b) => whereN(b.name)).join(', ')}.`);
-  const list = data.deals
-    .filter((d) => (!bot || d.bot_id === bot.id) && (!platform || d.platform === platform) && inRange(kyivDateOf(d.occurred_at), r))
-    .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
+  const { list, said } = pick(o, data.deals
+    .filter((d) => (!bot || d.bot_id === bot.id) && (!platform || d.platform === platform) && inRange(kyivDateOf(d.occurred_at), r)), (d) => d.occurred_at);
+  const botOf = (d: Deal) => whereN(data.bots.find((b) => b.id === d.bot_id)?.name ?? '');
   const t = dealTotals(list, data.periods, me.id);
   return answer({
-    totals: { deals: t.count, gold: t.gold, amount_eur: t.amount, your_share_eur: t.mine, average_eur_per_gram: t.perGram === null ? null : Number(t.perGram.toFixed(4)) },
+    totals: { deals: t.count, gold: t.gold, amount_eur: t.amount, your_share_eur: t.mine, average_eur_per_gram: t.perGram === null ? null : Number(t.perGram.toFixed(4)),
+      average_deal_eur: t.count ? Number((t.amount / t.count).toFixed(2)) : null, by_bot_eur: sums(list, botOf, (d) => d.amount_eur), by_platform_eur: sums(list, (d) => platformName(d.platform), (d) => d.amount_eur),
+    },
     ...cut('deals', list.map((d) => ({
-      id: d.id, date: kyivDateOf(d.occurred_at), bot: whereN(data.bots.find((b) => b.id === d.bot_id)?.name ?? ''), platform: platformName(d.platform),
+      id: d.id, date: kyivDateOf(d.occurred_at), bot: botOf(d), platform: platformName(d.platform),
       gold: d.gold_qty, amount_eur: d.amount_eur, your_share_eur: dealShare(d, data.periods, me.id), ...(d.status === 'in_progress' && { status: 'in progress' }),
     }))),
-  }, env, dealsTable(list, data, me, r, bot ? whereN(bot.name) : undefined, platform && platformName(platform)));
+  }, env, dealsTable(list, data, me, r, bot ? whereN(bot.name) : undefined, platform && platformName(platform), said));
 };
 
 const status = (x: Expense): string => {
@@ -78,16 +103,16 @@ const expenses: Tool = (input, env) => {
   const o = fields(input), { data } = env, r = range(o);
   const kind = oneOf<ExpenseKind>(o, 'kind', ['sub', 'services', 'other']), who = oneOf<Slug>(o, 'paid_by', ['vlad', 'max', 'bogdan']);
   const payer = who && data.profiles.find((p) => p.slug === who)?.id;
-  const list = data.expenses.filter((x) => (!kind || x.kind === kind) && (!who || x.paid_by === payer) && inRange(x.date, r)).sort((a, b) => b.date.localeCompare(a.date));
+  const { list, said } = pick(o, data.expenses.filter((x) => (!kind || x.kind === kind) && (!who || x.paid_by === payer) && inRange(x.date, r)), (x) => x.date);
   return answer({
     total_eur: expenseTotal(list),
     ...cut('expenses', list.map((x) => ({ id: x.id, date: x.date, what: what(x), kind: x.kind, amount_eur: x.amount_eur, paid_by: nameOf(data.profiles, x.paid_by), status: status(x) }))),
-  }, env, expensesTable(list, data, r, kind && KIND[kind], payer && nameOf(data.profiles, payer)));
+  }, env, expensesTable(list, data, r, kind && KIND[kind], payer && nameOf(data.profiles, payer), said));
 };
 
 const payouts: Tool = (input, env) => {
   const o = fields(input), { data } = env, r = range(o), platform = oneOf<Platform>(o, 'platform', PLATFORM_IDS);
-  const list = data.payouts.filter((p) => (!platform || p.platform === platform) && inRange(p.date, r)).sort((a, b) => b.date.localeCompare(a.date));
+  const { list, said } = pick(o, data.payouts.filter((p) => (!platform || p.platform === platform) && inRange(p.date, r)), (p) => p.date);
   return answer({
     total_eur: sumEur(list, (p) => p.amount_eur),
     ...cut('payouts', list.map((p) => {
@@ -98,7 +123,7 @@ const payouts: Tool = (input, env) => {
         got_eur: Object.fromEntries(ordered(data.profiles).map((q) => [q.display_name, s.total[q.id] ?? 0])),
       };
     })),
-  }, env, payoutsTable(list, data, r, platform && platformName(platform)));
+  }, env, payoutsTable(list, data, r, platform && platformName(platform), said));
 };
 
 const inWords = (s: PeriodSummary) => ({ income_eur: s.income, expenses_eur: s.expenses, paid_out_eur: s.paidOut, deals: s.deals, gold: s.gold });

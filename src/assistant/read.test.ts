@@ -38,7 +38,7 @@ test('the overview says how a share is made up, so nobody is told it is a plain 
 test('deals of a period come newest first with the totals of the page', () => {
   const l = read('list_deals', { from: '2026-12-01', to: '2026-12-31' });
   const t = dealTotals(world().deals.slice(0, 2), world().periods, M);
-  expect(l.totals).toEqual({ deals: 2, gold: 350, amount_eur: 35.5, your_share_eur: t.mine, average_eur_per_gram: 0.1014 });
+  expect(l.totals).toMatchObject({ deals: 2, gold: 350, amount_eur: 35.5, your_share_eur: t.mine, average_eur_per_gram: 0.1014 });
   expect(l.deals.map((d: { id: string }) => d.id)).toEqual(['d2', 'd1']);
   expect(l.deals[0]).toEqual({ id: 'd2', date: '2026-12-30', bot: 'EU-PVP-Alliance', platform: 'G2G', gold: 200, amount_eur: 21, your_share_eur: 5.25 });
 });
@@ -134,4 +134,39 @@ test('a period in short, compared with another when asked', () => {
   expect(s.difference).toEqual({ income_eur: -464.5, expenses_eur: 42, paid_out_eur: 100, deals: 1, gold: -650 });
   expect(read('summarize_period', { from: '2026-12-01' }).difference).toBeUndefined();
   expect(READ.summarize_period({ compare_from: '2026-13-01' }, env()).isError).toBe(true);
+});
+
+test('the last few, the largest or any chosen deals have totals of their own', () => {
+  const ids = (l: { deals: { id: string }[] }) => l.deals.map((d) => d.id);
+  const last = read('list_deals', { limit: 2 });
+  expect(ids(last)).toEqual(['d2', 'd1']);
+  expect(last.totals).toMatchObject({ deals: 2, amount_eur: 35.5 });
+  expect(ids(read('list_deals', { sort: 'largest', limit: 1 }))).toEqual(['d0']);
+  expect(ids(read('list_deals', { sort: 'smallest' }))).toEqual(['d1', 'd2', 'd0']);
+  expect(ids(read('list_deals', { sort: 'oldest', limit: 1 }))).toEqual(['d0']);
+  const chosen = read('list_deals', { ids: ['d0', 'd1'] });
+  expect(ids(chosen)).toEqual(['d1', 'd0']);
+  expect(chosen.totals.amount_eur).toBe(514.5);
+  // Filters come first: the last deal on Eldorado, not the last deal if it is on Eldorado.
+  expect(ids(read('list_deals', { platform: 'eldorado', limit: 1 }))).toEqual(['d1']);
+});
+
+test('expenses and payouts can be picked out the same way', () => {
+  expect(read('list_expenses', { limit: 1 })).toMatchObject({ total_eur: 18, expenses: [{ id: 'e1' }] });
+  expect(read('list_expenses', { sort: 'largest', limit: 1 })).toMatchObject({ total_eur: 24, expenses: [{ id: 'e2' }] });
+  expect(read('list_payouts', { ids: ['p1'] }).total_eur).toBe(100);
+});
+
+test('what cannot be picked out is said', () => {
+  for (const [input, word] of [[{ limit: 0 }, 'limit'], [{ limit: 1.5 }, 'limit'], [{ sort: 'best' }, 'largest'], [{ ids: ['d1', 'zzz'] }, 'zzz'], [{ ids: 'd1' }, 'ids']] as const) {
+    expect(READ.list_deals(input, env())).toMatchObject({ isError: true, content: expect.stringContaining(word) });
+  }
+});
+
+test('deals are also added up by bot and by platform, and have an average', () => {
+  const t = read('list_deals', { from: '2026-12-01', to: '2026-12-31' }).totals;
+  expect(t.average_deal_eur).toBe(17.75);
+  expect(t.by_bot_eur).toEqual({ 'EU-PVP-Alliance': 21, 'EU-PVE-Alliance': 14.5 });
+  expect(t.by_platform_eur).toEqual({ G2G: 21, Eldorado: 14.5 });
+  expect(read('list_deals', { from: '2025-01-01', to: '2025-01-31' }).totals.average_deal_eur).toBeNull();
 });

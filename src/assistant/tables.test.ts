@@ -151,3 +151,13 @@ test('a row that is a record on the Deals page leads to it', () => {
   expect(to('summarize_period', DEC)).toEqual([['/deals?at=d2', '/deals?at=d1'], ['/deals?at=e1', '/deals?at=e2'], ['/deals?at=p1']]);
   expect(to('list_bookings')).toEqual([undefined]);
 });
+
+test('a table of picked out records says which they are, and holds only them', () => {
+  expect(table('list_deals', { limit: 2 })).toMatchObject({ about: 'All time · latest 2', parts: [{ foot: ['Total', '', '', '350 g', '€35.50', '€8.88'] }] });
+  expect(table('list_deals', { ...DEC, sort: 'largest', limit: 1 })!.about).toBe('Dec 2026 · largest 1');
+  expect(table('list_expenses', { sort: 'oldest', limit: 1 })!.about).toBe('All time · first 1');
+  expect(table('list_deals', { sort: 'largest' })!.about).toBe('All time · largest first');
+  expect(table('list_deals', { ids: ['d1'] })!.about).toBe('All time · picked out');
+  // More asked for than there is: they are simply all.
+  expect(table('list_deals', { limit: 50 })!.about).toBe('All time');
+});

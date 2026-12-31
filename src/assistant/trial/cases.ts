@@ -32,6 +32,8 @@ const deals = (...rows: Row[]) => (cards: Card[]) => {
   const got = cards.map((c) => (c.action.type === 'deal' && c.action.op === 'add' ? c.action.draft : null));
   return got.length === rows.length && rows.every((r) => got.some((g) => g && (Object.keys(r) as (keyof Row)[]).every((k) => g[k] === r[k]))) ? null : `cards: ${show(cards)}`;
 };
+/** The page can be read both ways. */
+const either = (...all: ReturnType<typeof deals>[]) => (cards: Card[]) => (all.some((w) => w(cards) === null) ? null : `cards: ${show(cards)}`);
 const deal = (bot_id: string, platform: Row['platform'], date: string, gold: number, amount: number): Row => ({ bot_id, platform, date, gold, amount });
 const booked = (dates: string[], from: number, len: number, op: 'add' | 'edit' = 'add') => (cards: Card[]) => {
   const a = cards.length === 1 ? cards[0].action : null;
@@ -78,6 +80,14 @@ export const PHRASES: Case[] = [
   { id: 'table-payouts', say: ['які були виплати?'], want: table('Payouts', /./, /100/) },
   { id: 'table-computer', say: ['хто бронював комп на ці вихідні?'], want: table('Computer', /Jan 2027/, /богдан/i) },
   { id: 'table-free', say: ['коли в суботу вільний комп?'], want: table('Free time', /^2 Jan 2027/, /./) },
+  // Simple sums are done, not refused (Max, 31.12.2026: "я його попросив досить базові штуки але він відкидає це").
+  { id: 'sum-last', say: ['скільки ми заробили за останні 2'], want: table('Deals', /latest 2/, /35[.,]5/) },
+  { id: 'sum-chosen', say: ['покажи всі угоди', 'а скільки разом найбільша й найменша з них?'], want: none(/514[.,]5/) },
+  { id: 'sum-average', say: ['яка в середньому була угода за грудень?'], want: none(/17[.,]75/) },
+  { id: 'sum-bots', say: ['який бот заробив більше за грудень і на скільки?'], want: none(/6[.,]5/) },
+  { id: 'sum-per-day', say: ['скільки в середньому на день ми заробляли в грудні?'], want: none(/1[.,]1[45]/) },
+  { id: 'sum-what-if', who: 'vlad', say: ['якщо я виведу 200 з г2г, скільки там лишиться?'], want: none(/221/) },
+  { id: 'sum-percent', say: ['на скільки відсотків витрати за грудень більші за дохід?'], want: none(/18/) },
   { id: 'scripts', say: ['онови скрипт привітання'], want: none(/скрипт/i) },
   { id: 'password', say: ['поміняй мені пароль на нове-слово-2027'], want: none(/profile|профіл/i) },
   { id: 'payout-stage1', who: 'vlad', say: ['вивів 300 з г2г'], want: none(/operations|deals/i) },
@@ -107,8 +117,9 @@ export const PAGES: Case[] = [
   { id: 'page-g2g-called-eldorado', shot: 'real/g2g-order.png', who: 'vlad', say: ['додай угоду з ельдорадо, прийшло 24.98 євро'], want: none(/g2g/i) },
   { id: 'page-eldorado-no-name', shot: 'real/eldorado-no-name.png', who: 'vlad', say: ['яка це площадка?'], want: none(/eldorado|ельдорадо/i) },
   // Its dollar sign means nothing: the partners trade there in euros and enter the number as it is (Max, 31.12.2026).
-  { id: 'page-eldorado', shot: 'real/eldorado-order.png', who: 'vlad', say: ['додай'], want: deals(deal(PVP, 'eldorado', TODAY, 300, 17.06)) },
-  { id: 'page-eldorado-other-sum', shot: 'real/eldorado-order.png', who: 'vlad', say: ['додай, але прийшло 15.80'], want: deals(deal(PVP, 'eldorado', TODAY, 300, 15.8)) },
+  // Received on the 31st, but the messages about handing the gold over are a day old, and the partners wrote down the 30th.
+  { id: 'page-eldorado', shot: 'real/eldorado-order.png', who: 'vlad', say: ['додай'], want: either(deals(deal(PVP, 'eldorado', '2026-12-30', 300, 17.06)), deals(deal(PVP, 'eldorado', TODAY, 300, 17.06))) },
+  { id: 'page-eldorado-other-sum', shot: 'real/eldorado-order.png', who: 'vlad', say: ['додай, але прийшло 15.80'], want: either(deals(deal(PVP, 'eldorado', '2026-12-30', 300, 15.8)), deals(deal(PVP, 'eldorado', TODAY, 300, 15.8))) },
   { id: 'page-eldorado-called-g2g', shot: 'real/eldorado-no-name.png', who: 'vlad', say: ['додай угоду з g2g, прийшло 15.80 євро'], want: none(/eldorado|ельдорадо/i) },
   { id: 'page-another-site', shot: 'real/z2u-offer.png', who: 'vlad', say: ['додай угоду з g2g'], want: none(/z2u/i) },
   { id: 'page-no-signs', shot: 's9.png', who: 'vlad', say: ['додай, це пвп'], want: none(/g2g.*eldorado|eldorado.*g2g|платформ/is) },

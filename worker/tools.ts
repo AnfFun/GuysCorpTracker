@@ -12,6 +12,12 @@ const time = (description: string) => ({ type: 'string', description: `${descrip
 const bot = { type: 'string', description: 'The bot as the site names it, e.g. EU-PVP-Alliance. get_overview lists them.' };
 const platform = { type: 'string', enum: ['g2g', 'eldorado'] };
 const from = day('First day, inclusive'), to = day('Last day, inclusive');
+/** To pick out some of what matches; totals are then of those alone. */
+const pick = {
+  sort: { type: 'string', enum: ['newest', 'oldest', 'largest', 'smallest'], description: 'newest when left out' },
+  limit: { type: 'integer', description: 'Only the first so many in that order: 3 with newest are the last three' },
+  ids: { type: 'array', items: { type: 'string' }, description: 'Only these, by the ids of an earlier answer: for the total of any chosen ones' },
+};
 const op = { type: 'string', enum: ['add', 'edit', 'delete'] };
 const replaces = {
   type: 'string',
@@ -22,13 +28,13 @@ const replaces = {
  *  The propose_ tools only draw a card: nothing is saved until a person presses its button. */
 export const TOOLS: Tool[] = [
   tool('get_overview', "Who is asking, the active bots, the partners and their shares, the money on each platform now, each partner's part of it, what each has invested, and the expenses waiting to be returned. Use it for any question about balances and shares."),
-  tool('summarize_period', 'What a period came to: income from finished deals, expenses, payouts, deals and gold. With compare_from and compare_to also another period and the difference, first minus second. Use it for "how much did we earn, spend" and for comparing months; never subtract yourself. Leave out dates for no limit.',
+  tool('summarize_period', 'What a period came to: income from finished deals, expenses, payouts, deals and gold. With compare_from and compare_to also another period and the difference, first minus second. Use it for "how much did we earn, spend" and for comparing months. Leave out dates for no limit.',
     { from, to, compare_from: day('First day of the period to compare with'), compare_to: day('Its last day') }),
-  tool('list_deals', 'Deals, newest first, with their ids, and totals over all that match: how many, gold, euros, the part of the person asking, the average price of a gram. For a total or an average use these totals, never add up rows. Leave out the dates for all time.',
-    { bot, platform, from, to }),
-  tool('list_expenses', 'Expenses, newest first, with their ids, who paid, whether each is returned, and the total of all that match.',
-    { from, to, kind: { type: 'string', enum: ['sub', 'services', 'other'] }, paid_by: { type: 'string', enum: ['vlad', 'max', 'bogdan'] } }),
-  tool('list_payouts', 'Payouts, newest first, with their ids, what each returned and who got what, and the total of all that match.', { from, to, platform }),
+  tool('list_deals', 'Deals with their ids, and totals of exactly those listed: how many, gold, euros, the part of the person asking, the average deal and price of a gram, and euros by bot and by platform. For the last three, the largest, or any chosen ones use limit, sort and ids: their totals come ready. Leave out the dates for all time.',
+    { bot, platform, from, to, ...pick }),
+  tool('list_expenses', 'Expenses with their ids, who paid, whether each is returned, and the total of exactly those listed. limit, sort and ids pick some out.',
+    { from, to, kind: { type: 'string', enum: ['sub', 'services', 'other'] }, paid_by: { type: 'string', enum: ['vlad', 'max', 'bogdan'] }, ...pick }),
+  tool('list_payouts', 'Payouts with their ids, what each returned and who got what, and the total of exactly those listed. limit, sort and ids pick some out.', { from, to, platform, ...pick }),
   tool('list_bookings', "Who has the shared computer when, with ids, and the power cuts known so far. Knows this week and the next. Without dates: from today on.", { from, to }),
   tool('find_free_time', "Stretches when the shared computer is free and has power, soonest first. Use it when the person names no exact hours, or when theirs are taken.",
     { from, to, minutes: { type: 'integer', description: 'How long it has to be, at least 30' }, after: time('Not earlier in the day than'), before: time('Ends not later than; 00:00 is midnight') },
